@@ -68,14 +68,12 @@ Only one download channel exists: **GCP Artifact Registry**.
 >   `brew install samuraisatoshi/tap/tlc-rs`. No Java runtime is necessary.
 >   `tlc-rs` has no Windows build. On Windows, model checking stays off unless
 >   `UKAR_TLC_RS_BIN` names a binary.
-> - **Parabok is the official external hypothesis-exploration plugin (`>= 1.1.0`).**
->   ACVC was discontinued and the legacy `acvc_*` tools of `ukar-code` were removed in `v0.6.0`.
->   Install [samuraisatoshi/parabok](https://github.com/samuraisatoshi/parabok)
+> - **ACVC was discontinued and replaced by Parabok.** The `acvc_*` tools of
+>   `ukar-code` were removed in `v0.6.0`. Use
+>   [samuraisatoshi/parabok](https://github.com/samuraisatoshi/parabok)
 >   (`brew install samuraisatoshi/tap/parabok` on macOS/Linux,
->   `scoop install samuraisatoshi/parabok` on Windows) and register it alongside
->   Ukar with `node scripts/register-all.js --with-parabok` (stdio `parabok mcp`,
->   or `--with-parabok=http` for a `parabok mcp --http 127.0.0.1:6589` sidecar).
->   `ukar-core` detects it automatically in `GET /tools/healthcheck` under `plugins.parabok`.
+>   `scoop install samuraisatoshi/parabok` on Windows) and register its MCP
+>   server (`parabok mcp`).
 > - **Local use only.** Each developer runs `ukar-core` on their own machine
 >   (`127.0.0.1`). This release does not support remote deployment.
 

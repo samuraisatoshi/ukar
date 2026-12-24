@@ -616,9 +616,9 @@ export AZURE_DEVOPS_PAT=<span class="s">"$(security find-generic-password -s uka
     <!-- q) Parabok -->
     <section id="parabok">
       <div class="eyebrow"><span class="n">q</span>Parabok</div>
-      <h2>Parabok — plugin oficial externo de exploração de hipóteses</h2>
-      <p>O <strong>Parabok</strong> (<code>&gt;= 1.1.0</code>, BSD-3-Clause) é o plugin oficial externo do Ukar para explorar hipóteses e fronteira de Pareto fora do git, substituindo o antigo ACVC. A origem é <a href="https://github.com/samuraisatoshi/parabok" target="_blank" rel="noopener">samuraisatoshi/parabok</a>. Instale via <code>brew install samuraisatoshi/tap/parabok</code> (ou <code>scoop install samuraisatoshi/parabok</code> no Windows) e registre junto aos 6 harnesses do Ukar com <code>node scripts/register-all.js --with-parabok</code> (stdio <code>parabok mcp</code> ou <code>--with-parabok=http</code> para <code>parabok mcp --http 127.0.0.1:6589</code>). O <code>healthcheck</code> do Ukar detecta o plugin em <code>plugins.parabok</code>.</p>
-      <p>O Ukar não vendoriza o Parabok para manter separação limpa de licenças. Versões anteriores à v0.6.0 tinham um port nativo do antigo ACVC no ukar-code, removido na v0.6.0 por causa da licença. As tools <code>acvc_*</code> do ukar-code não existem mais.</p>
+      <h2>Parabok — uma ferramenta externa</h2>
+      <p>O <strong>Parabok</strong> substituiu o ACVC (descontinuado) e guarda as tentativas de um agente num grafo fora do git. A origem é <a href="https://github.com/samuraisatoshi/parabok" target="_blank" rel="noopener">samuraisatoshi/parabok</a>. Instale via <code>brew install samuraisatoshi/tap/parabok</code> (ou <code>scoop install samuraisatoshi/parabok</code> no Windows) e registre o servidor dele (<code>parabok mcp</code>) no seu cliente de agente.</p>
+      <p>O Ukar não contém o Parabok. Versões anteriores à v0.6.0 tinham um port nativo do antigo ACVC no ukar-code, removido na v0.6.0 por causa da licença. As tools <code>acvc_*</code> do ukar-code não existem mais.</p>
     </section>
 
     <!-- r) TLA+ -->
