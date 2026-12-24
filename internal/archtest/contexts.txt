@@ -36,6 +36,7 @@ context envset
 context envsnap
 context evals
 context eventworkflow
+context extplugin
 technical extractor code extractors, adapters of the domainmap context
 context fileformat
 context filemanager

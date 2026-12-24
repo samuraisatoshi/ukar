@@ -83,11 +83,11 @@ See [docs/Distribution.md](docs/Distribution.md) for checksum verification and c
 
 Download the archive for your platform from [GitHub Releases](https://github.com/samuraisatoshi/ukar/releases):
 
-- `ukar-v1.12.0-mac-apple-silicon.tar.gz` (`darwin/arm64`)
-- `ukar-v1.12.0-mac-intel.tar.gz` (`darwin/amd64`)
-- `ukar-v1.12.0-linux-x86_64.tar.gz` (`linux/amd64`)
-- `ukar-v1.12.0-linux-arm64.tar.gz` (`linux/arm64`)
-- `ukar-v1.12.0-windows.zip` (`windows/amd64`)
+- `ukar-v1.13.0-mac-apple-silicon.tar.gz` (`darwin/arm64`)
+- `ukar-v1.13.0-mac-intel.tar.gz` (`darwin/amd64`)
+- `ukar-v1.13.0-linux-x86_64.tar.gz` (`linux/amd64`)
+- `ukar-v1.13.0-linux-arm64.tar.gz` (`linux/arm64`)
+- `ukar-v1.13.0-windows.zip` (`windows/amd64`)
 
 Verify checksums with `SHA256SUMS`.
 Extract the archive.
@@ -112,7 +112,7 @@ Supported local zero-key providers: `none`, `magnitude`, or `ollama`.
 ```bash
 CGO_ENABLED=0 go build ./...                          # compile all Go packages
 make build                                            # host binary -> dist/ukar-core
-bash scripts/package.sh --version v1.12.0              # build all 5 archives + SHA256SUMS
+bash scripts/package.sh --version v1.13.0              # build all 5 archives + SHA256SUMS
 bash scripts/release-vuln-gate.sh dist/release        # toolchain + govulncheck binary scan
 ```
 

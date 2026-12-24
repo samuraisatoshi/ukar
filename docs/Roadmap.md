@@ -1,6 +1,6 @@
 # Roadmap
 
-Current release target: **Ukar v1.12.0 — Zero-Trust Strict Workspace Isolation** (`v1.12.0`).
+Current release target: **Ukar v1.13.0 — Cross-Workspace Boundary Gate and Generic External Plugin Contract** (`v1.13.0`).
 
 ## Epics
 

@@ -2,6 +2,26 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.13.0] - 2026-12-24
+
+Minor release that enforces cross-workspace harness/Git boundaries (`EP-WS-BOUNDARY-01`) and introduces a generic external plugin contract consumer (`EP-PLUGIN-CONTRACT-01`).
+
+### Security
+- Block native `Write`, `Edit`, and mutating `Bash` `git`/`gh` commands targeting repositories outside the session workspace and its registered orchestrator/component group (`CD-WSBND-01`).
+- Enforce an active-card ownership gate in `scripts/hooks/pre-push` so external agents cannot push uncarded commits into registered workspaces (`CD-WSBND-02`).
+- Require explicit `--workspace` and verify `--repo` resolves to that exact workspace directory in `ukar-cli plugin sync` (`CD-PLUG-02`).
+
+### Added
+- Add generic `extplugin` bounded context (`internal/domain/extplugin`, `internal/infra/extplugin`), declarative `config/external-plugins.yaml` registry, and TTL-cached healthcheck probing (`CD-PLUG-01`).
+- Add generic `ukar-cli plugin list|status|doctor|sync` commands with idempotent deduplication (`CD-PLUG-02`).
+- Add declarative `--with-plugin` registration across all 6 harnesses in `scripts/register-all.js` and `docs/oracle-guides/external-plugins.md` (`CD-PLUG-03`).
+
+### Changed
+- Bump `ukar-mcp`, `ukar-web`, embedded MCP catalog, `harness/README.md`, `README.md`, and `docs/Roadmap.md` to `1.13.0` (`CD-PLUG-03`).
+
+### Compatibility and Rollback
+- Zero database migrations are added. Roll back by re-pointing the daemon binary to `v1.12.0`.
+
 ## [1.12.0] - 2026-12-24
 
 Minor release that enforces zero-trust strict workspace isolation across MCP schemas, `ukar-core` handlers, PTY sessions, artifact refs, and global admin mutations (`EP-WS-ISOLATION-01`).

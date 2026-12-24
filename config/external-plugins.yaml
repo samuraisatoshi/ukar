@@ -1,0 +1,21 @@
+# Declarative registry of external out-of-process plugins implementing Ukar's
+# subscribed canonical plugin contracts.
+plugins:
+  - name: parabok
+    binary: parabok
+    env_bin: UKAR_PARABOK_BIN
+    min_version: "1.1.0"
+    required_features:
+      - capabilities
+      - doctor
+      - multi_workspace_roots
+      - refs
+      - export
+    install_hint: "brew install samuraisatoshi/tap/parabok (macOS/Linux) or scoop install samuraisatoshi/parabok (Windows)"
+    mcp_args:
+      - mcp
+    default_http_url: "http://127.0.0.1:6589/mcp"
+    contract_ids:
+      - docs/contracts/plugin-cli-contract.md
+      - docs/contracts/mcp-transport-and-workspace-contract.md
+      - docs/contracts/governance-export-and-refs-contract.md

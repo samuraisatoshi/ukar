@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/samuraisatoshi/ukar/internal/domain/extplugin"
 	"github.com/samuraisatoshi/ukar/internal/domain/lsp"
 	"github.com/samuraisatoshi/ukar/internal/infra/magnitude"
 )
@@ -35,15 +36,23 @@ type LSPServerStatus struct {
 
 // HealthcheckResponse is the full system health payload.
 type HealthcheckResponse struct {
-	Status     string                  `json:"status"` // "healthy" | "degraded" | "unhealthy"
-	Components map[string]HealthStatus `json:"components"`
-	LSPServers []LSPServerStatus       `json:"lsp_servers"`
-	CheckedAt  string                  `json:"checked_at"`
+	Status     string                            `json:"status"` // "healthy" | "degraded" | "unhealthy"
+	Components map[string]HealthStatus           `json:"components"`
+	Plugins    map[string]extplugin.PluginStatus `json:"plugins,omitempty"`
+	LSPServers []LSPServerStatus                 `json:"lsp_servers"`
+	CheckedAt  string                            `json:"checked_at"`
 }
 
 // HealthcheckHandlers exposes GET /tools/healthcheck.
 type HealthcheckHandlers struct {
-	ollamaURL string
+	ollamaURL    string
+	pluginProber extplugin.ProbePort
+}
+
+// WithPluginProber attaches an optional cached external plugin prober.
+func (h *HealthcheckHandlers) WithPluginProber(p extplugin.ProbePort) *HealthcheckHandlers {
+	h.pluginProber = p
+	return h
 }
 
 // NewHealthcheckHandlers creates the handler; pass empty ollamaURL to use the default.
@@ -120,10 +129,15 @@ func (h *HealthcheckHandlers) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	lspStatuses := h.buildLSPStatuses()
+	var plugins map[string]extplugin.PluginStatus
+	if h.pluginProber != nil {
+		plugins = h.pluginProber.ProbeAll(ctx)
+	}
 
 	httputil.WriteJSON(w, http.StatusOK, HealthcheckResponse{
 		Status:     overall,
 		Components: components,
+		Plugins:    plugins,
 		LSPServers: lspStatuses,
 		CheckedAt:  time.Now().UTC().Format(time.RFC3339),
 	})
