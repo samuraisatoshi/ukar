@@ -3,7 +3,6 @@ package kbhttp
 
 import (
 	"net/http"
-	"os"
 
 	ctapp "github.com/samuraisatoshi/ukar/internal/app/cardtask"
 	domain "github.com/samuraisatoshi/ukar/internal/domain/cardtask"
@@ -38,7 +37,7 @@ func NewCardTaskValidateHandlers(cardsFactory func(string) kanban.CardReader, re
 	return &CardTaskValidateHandlers{
 		repoFor:         repoFor,
 		cardsFactory:    cardsFactory,
-		bootWorkspaceID: os.Getenv("UKAR_WORKSPACE_ID"),
+		bootWorkspaceID: "",
 	}
 }
 

@@ -200,11 +200,9 @@ func TestFileManagerWrite_unknownWorkspaceHeader_refusedNotBasePath(t *testing.T
 	wantFile(t, filepath.Join(known, "x.txt"), "hello")
 	wantAbsent(t, filepath.Join(base, "x.txt"))
 
-	// No header at all keeps writing under the base path.
-	if rec := postJSON(mux, "/tools/file.create", body, ""); rec.Code >= 300 {
-		t.Fatalf("no header: status = %d, body=%s", rec.Code, rec.Body.String())
-	}
-	wantFile(t, filepath.Join(base, "x.txt"), "hello")
+	// No header at all with a wired resolver must refuse (fail closed) and never write to base path.
+	wantStatus(t, postJSON(mux, "/tools/file.create", body, ""), http.StatusForbidden)
+	wantAbsent(t, filepath.Join(base, "x.txt"))
 }
 
 func TestFileManagerRead_safeFMFor_escapingLink_refused(t *testing.T) {

@@ -2,6 +2,25 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.12.0] - 2026-12-24
+
+Minor release that enforces zero-trust strict workspace isolation across MCP schemas, `ukar-core` handlers, PTY sessions, artifact refs, and global admin mutations (`EP-WS-ISOLATION-01`).
+
+### Security
+- Require explicit `workspace_id` on unpinned MCP `tools/list` schemas for scoped tools without implicit entity IDs, and reject conflicting workspace IDs across headers, query parameters, sessions, and arguments (`CD-WSISO-01`).
+- Remove silent `UKAR_WORKSPACE_ID` daemon/handler defaults and `FILE_BASE_PATH` fallbacks when resolvers are wired (`CD-WSISO-02`).
+- Remove `pty.session-*` from the workspace-free tool list and enforce caller workspace ownership on start, write, read, close, and list (`CD-WSISO-03`).
+- Expose optional `workspace_id` on `ref.put` and `ref.read` MCP schemas and restrict `oracle.guide-factory-*` and `config.set`/`config.reset` mutations to admin API keys (`CD-WSISO-03`).
+
+### Added
+- Add adversarial multi-tenant E2E test suite verifying zero cross-workspace reads or writes between `client-a` and `client-b` (`CD-WSISO-04`).
+
+### Changed
+- Bump `ukar-mcp`, `ukar-web`, embedded MCP catalog, `harness/README.md`, `README.md`, and `docs/Roadmap.md` to `1.12.0` (`CD-WSISO-04`).
+
+### Compatibility and Rollback
+- Zero database migrations are added. Unpinned Streamable HTTP clients must pass explicit `workspace_id` on scoped tool calls. Roll back by re-pointing the daemon binary to `v1.11.3`.
+
 ## [1.11.3] - 2026-12-24
 
 Patch release that removes remaining legacy traces and resets Git history to one clean orphan root commit (`CD-HYGIENE-ORPHAN-01`).

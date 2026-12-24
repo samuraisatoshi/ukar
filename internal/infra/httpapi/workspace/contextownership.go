@@ -3,7 +3,6 @@ package wshttp
 import (
 	"errors"
 	"net/http"
-	"os"
 
 	"github.com/samuraisatoshi/ukar/internal/domain/contextownership"
 )
@@ -22,7 +21,7 @@ type ContextOwnershipHandlers struct {
 func NewContextOwnershipHandlers() *ContextOwnershipHandlers {
 	return &ContextOwnershipHandlers{
 		svc:             contextownership.NewContextOwnershipService(),
-		bootWorkspaceID: os.Getenv("UKAR_WORKSPACE_ID"),
+		bootWorkspaceID: "",
 	}
 }
 

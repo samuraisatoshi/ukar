@@ -15,7 +15,12 @@ import { join } from "node:path";
 import { UKAR_CORE_URL } from "./config.js";
 import { currentCaller, OPENCODE_SESSION_PREFIX } from "./callerContext.js";
 import { ToolPolicy } from "./policy/toolPolicy.js";
-import { extractExplicitWorkspace, needsResolvedWorkspace, unresolvedWorkspaceError } from "./workspaceGuard.js";
+import {
+  detectExplicitWorkspaceConflict,
+  extractExplicitWorkspace,
+  needsResolvedWorkspace,
+  unresolvedWorkspaceError,
+} from "./workspaceGuard.js";
 
 /** Supplies filesystem paths for MCP client roots when cwd is not registered. */
 export type RootsProvider = () => Promise<readonly string[]>;
@@ -307,6 +312,8 @@ export class CoreClient {
   };
 
   async #post(name: string, body: unknown, extra: Record<string, string>): Promise<CoreResult> {
+    const conflict = detectExplicitWorkspaceConflict(body, UKAR_WS_ENV || null, name);
+    if (conflict) return { isError: true, content: [{ type: "text", text: conflict }] };
     let ws = await this.#wsHeaders();
     if (!ws["X-Ukar-Workspace"]) {
       const explicit = extractExplicitWorkspace(body, name);
@@ -336,6 +343,8 @@ export class CoreClient {
   }
 
   async #get(name: string, params: Record<string, string>): Promise<CoreResult> {
+    const conflict = detectExplicitWorkspaceConflict(params, UKAR_WS_ENV || null, name);
+    if (conflict) return { isError: true, content: [{ type: "text", text: conflict }] };
     let ws = await this.#wsHeaders();
     if (!ws["X-Ukar-Workspace"]) {
       const explicit = extractExplicitWorkspace(params, name);

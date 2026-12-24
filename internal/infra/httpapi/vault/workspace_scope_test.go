@@ -93,3 +93,38 @@ func TestVaultCreateDocument_WorkspaceScope(t *testing.T) {
 		t.Error("doc must NOT have been written into the default/boot vault for an unresolved workspace")
 	}
 }
+
+type fakeSingleWorkspaceRoot map[string]string
+
+func (f fakeSingleWorkspaceRoot) RootForWorkspace(_ context.Context, workspaceID string) (string, bool) {
+	root, ok := f[workspaceID]
+	return root, ok
+}
+
+func TestFileManagerWriteHandlers_RefusesEmptyWorkspaceWhenResolverWired(t *testing.T) {
+	baseDir := t.TempDir()
+	wsDir := t.TempDir()
+	target := filepath.Join(baseDir, "leak.md")
+	if err := os.WriteFile(target, []byte("original\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("FILE_BASE_PATH", baseDir)
+	h := NewFileManagerWriteHandlers(fakeSingleWorkspaceRoot{"WS-A": wsDir})
+	mux := http.NewServeMux()
+	h.Register(mux)
+
+	body, _ := json.Marshal(map[string]any{"path": "leak.md", "start_line": 1, "end_line": 1, "new_content": "leaked\n"})
+	req := httptest.NewRequest(http.MethodPost, "/tools/file.edit-lines", bytes.NewReader(body))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 refusal when X-Ukar-Workspace is empty and resolver is wired, got %d: %s", rec.Code, rec.Body.String())
+	}
+	got, err := os.ReadFile(target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != "original\n" {
+		t.Fatalf("FILE_BASE_PATH file was modified: %q", string(got))
+	}
+}

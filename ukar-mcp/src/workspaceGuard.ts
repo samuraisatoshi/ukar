@@ -21,8 +21,6 @@ export const WORKSPACE_FREE_TOOLS: ReadonlySet<string> = new Set([
   "config.get", "config.list", "config.set", "config.reset",
   "ref.put", "ref.read",
   "security.api-key-create", "security.api-key-list", "security.api-key-revoke",
-  "pty.session-close", "pty.session-list", "pty.session-read", "pty.session-start",
-  "pty.session-write",
   "terminal.capabilities", "terminal.session-close", "terminal.session-input",
   "terminal.session-list", "terminal.session-resize", "terminal.session-start",
   "terminal.session-stream",
@@ -70,6 +68,80 @@ function explicitWorkspace(body: unknown, toolName?: string): boolean {
 export function needsResolvedWorkspace(name: string, body: unknown): boolean {
   if (WORKSPACE_FREE_TOOLS.has(name)) return false;
   return !explicitWorkspace(body, name);
+}
+
+function foldedStringValues(b: Record<string, unknown>, targetKey: string): string[] {
+  const lowerTarget = targetKey.toLowerCase();
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(b)) {
+    if (k.toLowerCase() !== lowerTarget || typeof v !== "string") continue;
+    const trimmed = v.trim();
+    if (!trimmed) continue;
+    const lk = trimmed.toLowerCase();
+    if (!seen.has(lk)) {
+      seen.add(lk);
+      out.push(trimmed);
+    }
+  }
+  return out;
+}
+
+/**
+ * Returns an error string when workspace identifiers conflict across body keys,
+ * implicit entity fields, or strict UKAR_WORKSPACE_ID pinning.
+ */
+export function detectExplicitWorkspaceConflict(
+  body: unknown,
+  pinnedWorkspace: string | null,
+  toolName?: string,
+): string | null {
+  if (body === null || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  const explicitList = [
+    ...foldedStringValues(b, "workspace_id"),
+    ...foldedStringValues(b, "workspaceId"),
+  ];
+  const uniqueExplicit: string[] = [];
+  const seenExp = new Set<string>();
+  for (const v of explicitList) {
+    const lk = v.toLowerCase();
+    if (!seenExp.has(lk)) {
+      seenExp.add(lk);
+      uniqueExplicit.push(v);
+    }
+  }
+  if (uniqueExplicit.length > 1) {
+    return "workspace conflict: conflicting workspace_id values in arguments";
+  }
+  const explicit = uniqueExplicit[0] ?? null;
+  let impVal: string | null = null;
+
+  if (toolName) {
+    const field = IMPLICIT_WORKSPACE_FIELD[toolName];
+    if (field) {
+      const impVals = foldedStringValues(b, field);
+      if (impVals.length > 1) {
+        return `workspace conflict: conflicting ${field} values in arguments`;
+      }
+      impVal = impVals[0] ?? null;
+      if (explicit && impVal && explicit.toLowerCase() !== impVal.toLowerCase()) {
+        return `workspace conflict: target ${field} "${impVal}" does not match workspace "${explicit}"`;
+      }
+    }
+  }
+
+  const pinned = pinnedWorkspace?.trim() ?? "";
+  const target = explicit ?? impVal;
+  if (
+    process.env.UKAR_STRICT_WORKSPACE === "1" &&
+    pinned !== "" &&
+    target !== null &&
+    pinned.toLowerCase() !== target.toLowerCase()
+  ) {
+    return `workspace conflict: pinned workspace "${pinned}" does not match argument workspace_id "${target}"`;
+  }
+  return null;
 }
 
 /** The error returned instead of a call with no workspace. */

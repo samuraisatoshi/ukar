@@ -92,13 +92,16 @@ func (h *FileManagerWriteHandlers) Register(mux *http.ServeMux) {
 }
 
 // rootsForW resolves the effective filesystem roots for a write request: group roots first
-// (X-Ukar-Workspace → GroupRootsResolver, CD-FSGRP-A1), then the single workspace root, then FILE_BASE_PATH
-// when the request names no workspace. A header naming a workspace the core does not know yields no roots,
-// so the write is refused instead of landing in the base path (CD-FSGRP-CONFINE-SYMLINK-ESCAPE).
+// (X-Ukar-Workspace → GroupRootsResolver, CD-FSGRP-A1), then the single workspace root.
+// When workspace resolvers are wired, an empty or unknown workspace header yields nil roots
+// so the write fails closed instead of landing in FILE_BASE_PATH (CD-WSISO-02).
 func (h *FileManagerWriteHandlers) rootsForW(r *http.Request) []string {
-	wsID := r.Header.Get("X-Ukar-Workspace")
-	if wsID == "" || (h.groupResolver == nil && h.wsResolver == nil) {
+	wsID := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+	if h.groupResolver == nil && h.wsResolver == nil {
 		return []string{h.basePath}
+	}
+	if wsID == "" {
+		return nil
 	}
 	if h.groupResolver != nil {
 		if roots, err := h.groupResolver.RootsForWorkspace(r.Context(), wsID); err == nil && len(roots) > 0 {

@@ -1,12 +1,15 @@
 package syshttp
 
 import (
-	"github.com/samuraisatoshi/ukar/internal/infra/httputil"
+	"context"
 	"errors"
+	"fmt"
 	"net/http"
+	"strings"
 	"time"
 
 	domainpty "github.com/samuraisatoshi/ukar/internal/domain/pty"
+	"github.com/samuraisatoshi/ukar/internal/infra/httputil"
 )
 
 // PtySessionHandlers exposes interactive PTY session tools over HTTP.
@@ -27,6 +30,27 @@ func (h *PtySessionHandlers) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /tools/pty.session-list", h.handleList)
 }
 
+func ptyCallerWorkspace(r *http.Request) string {
+	return strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+}
+
+func (h *PtySessionHandlers) authorizeSession(ctx context.Context, callerWS, sessionID string) (*domainpty.PTYSession, int, string) {
+	if callerWS == "" {
+		return nil, http.StatusBadRequest, "workspace not resolved: X-Ukar-Workspace is required"
+	}
+	sess, err := h.mgr.Get(ctx, sessionID)
+	if err != nil {
+		if errors.Is(err, domainpty.ErrSessionNotFound) {
+			return nil, http.StatusNotFound, err.Error()
+		}
+		return nil, http.StatusBadRequest, err.Error()
+	}
+	if !strings.EqualFold(strings.TrimSpace(sess.WorkspaceID), callerWS) {
+		return nil, http.StatusForbidden, fmt.Sprintf("workspace isolation: session %q does not belong to workspace %q", sessionID, callerWS)
+	}
+	return sess, 0, ""
+}
+
 type ptyStartReq struct {
 	WorkspaceID    string `json:"workspace_id"`
 	Command        string `json:"command"`
@@ -36,8 +60,17 @@ type ptyStartReq struct {
 }
 
 func (h *PtySessionHandlers) handleStart(w http.ResponseWriter, r *http.Request) {
+	callerWS := ptyCallerWorkspace(r)
+	if callerWS == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "workspace not resolved: X-Ukar-Workspace is required")
+		return
+	}
 	var req ptyStartReq
 	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	if reqWS := strings.TrimSpace(req.WorkspaceID); reqWS != "" && !strings.EqualFold(reqWS, callerWS) {
+		httputil.WriteError(w, http.StatusForbidden, fmt.Sprintf("workspace isolation: workspace_id %q does not match caller workspace %q", reqWS, callerWS))
 		return
 	}
 	if req.Command == "" {
@@ -48,7 +81,7 @@ func (h *PtySessionHandlers) handleStart(w http.ResponseWriter, r *http.Request)
 	if req.TTLMinutes > 0 {
 		ttl = time.Duration(req.TTLMinutes) * time.Minute
 	}
-	id, err := h.mgr.Start(r.Context(), req.WorkspaceID, req.Command, req.Context, req.ExpectedResult, ttl)
+	id, err := h.mgr.Start(r.Context(), callerWS, req.Command, req.Context, req.ExpectedResult, ttl)
 	if err != nil {
 		httputil.WriteError(w, http.StatusBadRequest, err.Error())
 		return
@@ -62,12 +95,21 @@ type ptyWriteReq struct {
 }
 
 func (h *PtySessionHandlers) handleWrite(w http.ResponseWriter, r *http.Request) {
+	callerWS := ptyCallerWorkspace(r)
+	if callerWS == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "workspace not resolved: X-Ukar-Workspace is required")
+		return
+	}
 	var req ptyWriteReq
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
 	if req.SessionID == "" {
 		httputil.WriteError(w, http.StatusBadRequest, "session_id is required")
+		return
+	}
+	if _, status, msg := h.authorizeSession(r.Context(), callerWS, req.SessionID); status != 0 {
+		httputil.WriteError(w, status, msg)
 		return
 	}
 	if err := h.mgr.Write(r.Context(), req.SessionID, req.Data); err != nil {
@@ -83,6 +125,11 @@ type ptyReadReq struct {
 }
 
 func (h *PtySessionHandlers) handleRead(w http.ResponseWriter, r *http.Request) {
+	callerWS := ptyCallerWorkspace(r)
+	if callerWS == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "workspace not resolved: X-Ukar-Workspace is required")
+		return
+	}
 	var req ptyReadReq
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
@@ -91,18 +138,17 @@ func (h *PtySessionHandlers) handleRead(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteError(w, http.StatusBadRequest, "session_id is required")
 		return
 	}
+	session, status, msg := h.authorizeSession(r.Context(), callerWS, req.SessionID)
+	if status != 0 {
+		httputil.WriteError(w, status, msg)
+		return
+	}
 	out, err := h.mgr.Read(r.Context(), req.SessionID)
 	if err != nil {
 		httputil.WriteError(w, ptyErr(err), err.Error())
 		return
 	}
 	if req.Summarize && h.summarizer != nil {
-		session, getErr := h.mgr.Get(r.Context(), req.SessionID)
-		if getErr != nil {
-			// Session closed between Read and Get — return raw only.
-			httputil.WriteJSON(w, http.StatusOK, domainpty.PTYReadResult{Raw: out, Verdict: "warn", Summary: "session ended before summarization"})
-			return
-		}
 		result, sumErr := h.summarizer.Summarize(r.Context(), out, session.Context, session.ExpectedResult)
 		if sumErr != nil {
 			httputil.WriteJSON(w, http.StatusOK, domainpty.PTYReadResult{Raw: out, Verdict: "warn", Summary: "summarization failed: " + sumErr.Error()})
@@ -119,12 +165,25 @@ type ptyCloseReq struct {
 }
 
 func (h *PtySessionHandlers) handleClose(w http.ResponseWriter, r *http.Request) {
+	callerWS := ptyCallerWorkspace(r)
+	if callerWS == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "workspace not resolved: X-Ukar-Workspace is required")
+		return
+	}
 	var req ptyCloseReq
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
 	if req.SessionID == "" {
 		httputil.WriteError(w, http.StatusBadRequest, "session_id is required")
+		return
+	}
+	if _, status, msg := h.authorizeSession(r.Context(), callerWS, req.SessionID); status != 0 {
+		if status == http.StatusNotFound {
+			httputil.WriteJSON(w, http.StatusOK, true)
+			return
+		}
+		httputil.WriteError(w, status, msg)
 		return
 	}
 	if err := h.mgr.Close(r.Context(), req.SessionID); err != nil && !errors.Is(err, domainpty.ErrSessionNotFound) {
@@ -139,11 +198,20 @@ type ptyListReq struct {
 }
 
 func (h *PtySessionHandlers) handleList(w http.ResponseWriter, r *http.Request) {
+	callerWS := ptyCallerWorkspace(r)
+	if callerWS == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "workspace not resolved: X-Ukar-Workspace is required")
+		return
+	}
 	var req ptyListReq
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	sessions, err := h.mgr.List(r.Context(), req.WorkspaceID)
+	if reqWS := strings.TrimSpace(req.WorkspaceID); reqWS != "" && !strings.EqualFold(reqWS, callerWS) {
+		httputil.WriteError(w, http.StatusForbidden, fmt.Sprintf("workspace isolation: workspace_id %q does not match caller workspace %q", reqWS, callerWS))
+		return
+	}
+	sessions, err := h.mgr.List(r.Context(), callerWS)
 	if err != nil {
 		httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 		return

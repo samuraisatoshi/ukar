@@ -103,7 +103,7 @@ func TestWorkspaceFreeTools_AreExactNames(t *testing.T) {
 			t.Errorf("free tool %q is not an exact tool name", n)
 		}
 	}
-	for _, scoped := range []string{"workspace.kb-add", "workspace.tip-add", "workspace.delete", "agent.spawn", "kanban.card-create"} {
+	for _, scoped := range []string{"workspace.kb-add", "workspace.tip-add", "workspace.delete", "agent.spawn", "kanban.card-create", "pty.session-start", "pty.session-read"} {
 		if IsWorkspaceFreeTool(scoped) {
 			t.Errorf("%s must need a workspace", scoped)
 		}

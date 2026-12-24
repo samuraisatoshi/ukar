@@ -1,6 +1,6 @@
 # Roadmap
 
-Current release target: **Ukar v1.11.3 — Clean History Baseline and Final Legacy Hygiene Scrub** (`v1.11.3`).
+Current release target: **Ukar v1.12.0 — Zero-Trust Strict Workspace Isolation** (`v1.12.0`).
 
 ## Epics
 

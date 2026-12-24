@@ -27,7 +27,7 @@ type CardTargetReader interface {
 type WorktreeHandlers struct {
 	baseDir         string
 	defaultRepo     string
-	bootWorkspaceID string // boot-time default workspace (from X-Ukar-Workspace or env)
+	bootWorkspaceID string // boot-time default workspace (empty in daemon for multi-tenant isolation)
 	wsRepo          wsdomain.WorkspaceRepository
 	cardReader      CardTargetReader
 	recorder        envregistry.Recorder
@@ -53,7 +53,7 @@ func NewWorktreeHandlers(wsRepo wsdomain.WorkspaceRepository, cardReader CardTar
 	return &WorktreeHandlers{
 		baseDir:         baseDir,
 		defaultRepo:     repoRoot,
-		bootWorkspaceID: os.Getenv("UKAR_WORKSPACE_ID"),
+		bootWorkspaceID: "",
 		wsRepo:          wsRepo,
 		cardReader:      cardReader,
 	}
