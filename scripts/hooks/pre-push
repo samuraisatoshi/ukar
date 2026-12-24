@@ -9,6 +9,10 @@ trap 'rm -rf "$TMP"' EXIT
 git -C "$ROOT" archive HEAD | tar -x -C "$TMP"
 bash "$ROOT/scripts/public-hygiene-gate.sh" --root "$TMP" --strict
 
+if [[ -f "$ROOT/scripts/hooks/pre-push-card-gate.mjs" ]] && command -v node >/dev/null 2>&1; then
+  node "$ROOT/scripts/hooks/pre-push-card-gate.mjs" --root "$ROOT"
+fi
+
 UKAR_BIN=""
 if [[ -x "${HOME}/.ukar/bin/ukar-core" ]]; then
   UKAR_BIN="${HOME}/.ukar/bin/ukar-core"

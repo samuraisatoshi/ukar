@@ -156,6 +156,7 @@ assemble() {
     # by register_claude_hooks().
     "scripts/hooks/guardrails.js"
     "scripts/hooks/pre-push"
+    "scripts/hooks/pre-push-card-gate.mjs"
   )
   # Shared policy engine — imported by scripts/hooks/guardrails.js (Claude Code)
   # and by .opencode/plugins/ukar.ts (OpenCode). Both clients must ship these or
