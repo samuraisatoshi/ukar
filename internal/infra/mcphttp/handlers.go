@@ -99,9 +99,16 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 	var resp rpcResp
 	switch req.Method {
 	case "initialize":
+		if err := detectWorkspaceConflict(r, "", nil, nil); err != nil {
+			httputil.WriteError(w, http.StatusBadRequest, err.Error())
+			s.auditLog(r, profile, req.Method, "", "", http.StatusBadRequest, time.Since(start))
+			return
+		}
 		initialWS := strings.TrimSpace(r.Header.Get(httpapi.WorkspaceHeaderName))
 		if initialWS == "" {
-			initialWS = strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+			if qVals := distinctFolded(queryWorkspaceValues(r)); len(qVals) > 0 {
+				initialWS = qVals[0]
+			}
 		}
 		auditWS = initialWS
 		if err := s.authorizeWorkspace(r, initialWS); err != nil {
@@ -143,7 +150,9 @@ func (s *Server) handleInitialize(w http.ResponseWriter, r *http.Request, profil
 	_ = json.Unmarshal(req.Params, &params)
 	initialWS := strings.TrimSpace(r.Header.Get(httpapi.WorkspaceHeaderName))
 	if initialWS == "" {
-		initialWS = strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+		if qVals := distinctFolded(queryWorkspaceValues(r)); len(qVals) > 0 {
+			initialWS = qVals[0]
+		}
 	}
 	sess := s.Sessions.CreateWithKey(profile, initialWS, s.callerKeyID(r), params.Capabilities.Roots != nil)
 	s.Sessions.SetToolStyle(sess.ID, toolStyle)
@@ -173,7 +182,7 @@ func (s *Server) requiresExplicitWorkspaceSchema(r *http.Request, sess *Session)
 		if strings.TrimSpace(r.Header.Get(httpapi.WorkspaceHeaderName)) != "" {
 			return false
 		}
-		if strings.TrimSpace(r.URL.Query().Get("workspace_id")) != "" {
+		if len(distinctFolded(queryWorkspaceValues(r))) > 0 {
 			return false
 		}
 		if claims, ok := httpapi.APIKeyClaimsFromContext(r.Context()); ok && !claims.IsAdmin && len(claims.AllowedWorkspaces) == 1 {

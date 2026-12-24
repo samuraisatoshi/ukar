@@ -97,6 +97,25 @@ func distinctFolded(vals []string) []string {
 	return out
 }
 
+func queryWorkspaceValues(r *http.Request) []string {
+	if r == nil || r.URL == nil {
+		return nil
+	}
+	q := r.URL.Query()
+	keys := make([]string, 0, len(q))
+	for k := range q {
+		if strings.EqualFold(k, "workspace_id") || strings.EqualFold(k, "workspaceId") {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	var out []string
+	for _, k := range keys {
+		out = append(out, q[k]...)
+	}
+	return out
+}
+
 func detectWorkspaceConflict(r *http.Request, toolName string, args map[string]any, sess *Session) error {
 	var argCandidates []string
 	argCandidates = append(argCandidates, foldedStringValues(args, "workspace_id")...)
@@ -108,8 +127,8 @@ func detectWorkspaceConflict(r *http.Request, toolName string, args map[string]a
 
 	var pinCandidates []string
 	if r != nil {
-		pinCandidates = append(pinCandidates, r.Header.Get(httpapi.WorkspaceHeaderName))
-		pinCandidates = append(pinCandidates, r.URL.Query().Get("workspace_id"))
+		pinCandidates = append(pinCandidates, r.Header.Values(httpapi.WorkspaceHeaderName)...)
+		pinCandidates = append(pinCandidates, queryWorkspaceValues(r)...)
 	}
 	if sess != nil {
 		pinCandidates = append(pinCandidates, sess.WorkspaceID)

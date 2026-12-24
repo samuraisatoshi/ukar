@@ -115,6 +115,7 @@ export function detectExplicitWorkspaceConflict(
     return "workspace conflict: conflicting workspace_id values in arguments";
   }
   const explicit = uniqueExplicit[0] ?? null;
+  let impVal: string | null = null;
 
   if (toolName) {
     const field = IMPLICIT_WORKSPACE_FIELD[toolName];
@@ -123,7 +124,7 @@ export function detectExplicitWorkspaceConflict(
       if (impVals.length > 1) {
         return `workspace conflict: conflicting ${field} values in arguments`;
       }
-      const impVal = impVals[0] ?? null;
+      impVal = impVals[0] ?? null;
       if (explicit && impVal && explicit.toLowerCase() !== impVal.toLowerCase()) {
         return `workspace conflict: target ${field} "${impVal}" does not match workspace "${explicit}"`;
       }
@@ -131,13 +132,14 @@ export function detectExplicitWorkspaceConflict(
   }
 
   const pinned = pinnedWorkspace?.trim() ?? "";
+  const target = explicit ?? impVal;
   if (
     process.env.UKAR_STRICT_WORKSPACE === "1" &&
     pinned !== "" &&
-    explicit !== null &&
-    pinned.toLowerCase() !== explicit.toLowerCase()
+    target !== null &&
+    pinned.toLowerCase() !== target.toLowerCase()
   ) {
-    return `workspace conflict: pinned workspace "${pinned}" does not match argument workspace_id "${explicit}"`;
+    return `workspace conflict: pinned workspace "${pinned}" does not match argument workspace_id "${target}"`;
   }
   return null;
 }

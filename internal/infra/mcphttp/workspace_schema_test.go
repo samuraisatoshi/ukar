@@ -212,7 +212,11 @@ func TestAdminOnlyGlobalToolsRBAC(t *testing.T) {
 		tool    string
 	}{
 		{"data", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"oracle_guide-factory-run","arguments":{"tool_name":"kanban.card-get"}}}`, "oracle.guide-factory-run"},
-		{"code", `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"config_set","arguments":{"key":"k","value":"v"}}}`, "config.set"},
+		{"data", `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"oracle_guide-factory-batch","arguments":{"tool_names":["kanban.card-get"]}}}`, "oracle.guide-factory-batch"},
+		{"data", `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"oracle_guide-factory-approve","arguments":{"id":"gf-1"}}}`, "oracle.guide-factory-approve"},
+		{"data", `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"oracle_guide-factory-reject","arguments":{"id":"gf-1","reason":"nope"}}}`, "oracle.guide-factory-reject"},
+		{"code", `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"config_set","arguments":{"key":"k","value":"v"}}}`, "config.set"},
+		{"code", `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"config_reset","arguments":{"key":"k"}}}`, "config.reset"},
 	} {
 		out := call(tc.profile, tc.rpc, nonAdmin)
 		if !strings.Contains(out, "rbac: "+tc.tool+" requires an admin API key") {
@@ -290,6 +294,67 @@ func TestWorkspaceConflictAndFailClosed(t *testing.T) {
 			}
 			if len(*calls) != before {
 				t.Fatalf("expected 0 dispatches on failure, got %d", len(*calls)-before)
+			}
+		})
+	}
+
+	// M1: multi-value headers, multi-value/case-variant query params, and conflicting initialize pin.
+	m1Cases := []struct {
+		name    string
+		path    string
+		headers []string
+		rpc     string
+		want400 bool
+	}{
+		{
+			name:    "duplicate X-Ukar-Workspace headers conflict",
+			path:    "/mcp/workspace?tool_style=underscore",
+			headers: []string{"WS-A", "WS-B"},
+			rpc:     `{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"memory_audit","arguments":{"verify":false}}}`,
+		},
+		{
+			name: "duplicate query workspace_id conflict",
+			path: "/mcp/workspace?tool_style=underscore&workspace_id=WS-A&workspace_id=WS-B",
+			rpc:  `{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"memory_audit","arguments":{"verify":false}}}`,
+		},
+		{
+			name: "mixed camelCase query workspace_id and workspaceId conflict",
+			path: "/mcp/workspace?tool_style=underscore&workspace_id=WS-A&workspaceId=WS-B",
+			rpc:  `{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"memory_audit","arguments":{"verify":false}}}`,
+		},
+		{
+			name:    "header WS-A conflicts with upper-case WORKSPACE_ID query",
+			path:    "/mcp/workspace?tool_style=underscore&WORKSPACE_ID=WS-B",
+			headers: []string{"WS-A"},
+			rpc:     `{"jsonrpc":"2.0","id":10,"method":"tools/call","params":{"name":"memory_audit","arguments":{"verify":false}}}`,
+		},
+		{
+			name:    "initialize rejects conflicting header and query workspace",
+			path:    "/mcp/workspace?tool_style=underscore&workspace_id=WS-B",
+			headers: []string{"WS-A"},
+			rpc:     `{"jsonrpc":"2.0","id":11,"method":"initialize","params":{}}`,
+			want400: true,
+		},
+	}
+	for _, tc := range m1Cases {
+		t.Run(tc.name, func(t *testing.T) {
+			before := len(*calls)
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(http.MethodPost, tc.path, strings.NewReader(tc.rpc))
+			req.Header.Set("Content-Type", "application/json")
+			for _, h := range tc.headers {
+				req.Header.Add(httpapi.WorkspaceHeaderName, h)
+			}
+			mux.ServeHTTP(rec, req)
+			if tc.want400 {
+				if rec.Code != http.StatusBadRequest || !strings.Contains(rec.Body.String(), "workspace conflict") {
+					t.Fatalf("expected HTTP 400 workspace conflict, got %d %s", rec.Code, rec.Body.String())
+				}
+			} else if !strings.Contains(rec.Body.String(), `"isError":true`) || !strings.Contains(rec.Body.String(), "workspace conflict") {
+				t.Fatalf("expected isError workspace conflict, got %s", rec.Body.String())
+			}
+			if len(*calls) != before {
+				t.Fatalf("expected 0 dispatches on conflict, got %d", len(*calls)-before)
 			}
 		})
 	}

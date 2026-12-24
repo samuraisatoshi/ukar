@@ -69,5 +69,14 @@ describe("workspaceGuard implicit workspace entity IDs", () => {
     expect(
       detectExplicitWorkspaceConflict({ workspace_id: "ws-a" }, "WS-A", "memory.audit"),
     ).toBeNull();
+    expect(
+      detectExplicitWorkspaceConflict({ id: "WS-B" }, "WS-A", "workspace.update"),
+    ).toContain("workspace conflict");
+    expect(
+      detectExplicitWorkspaceConflict({ oldId: "WS-B", newId: "WS-C" }, "WS-A", "workspace.rename"),
+    ).toContain("workspace conflict");
+    expect(
+      detectExplicitWorkspaceConflict({ id: "ws-a" }, "WS-A", "workspace.update"),
+    ).toBeNull();
   });
 });
