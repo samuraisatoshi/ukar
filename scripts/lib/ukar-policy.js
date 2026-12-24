@@ -21,6 +21,7 @@ import {
   SENSITIVE_FILE_PATTERNS,
 } from "./ukar-policy-shell.js";
 import { annotateToolNames } from "./ukar-tool-ref.js";
+import { checkWorkspaceBoundary } from "./ukar-workspace-boundary.js";
 
 export { findShellCodeFileWrite };
 
@@ -680,6 +681,14 @@ export const POLICIES = [
         `Create a feature branch first: git checkout -b feature/CD-XXX-description\n` +
         `Emergency bypass: /recovery-mode on`
       );
+    },
+  },
+  {
+    // CD-WSBND-01: prevent native Write/Edit/Bash mutations targeting unrelated
+    // Git repositories or GitHub repos outside the session workspace group.
+    id: "workspace.block-cross-repo-mutation",
+    evaluate({ toolName, args, cwd }) {
+      return checkWorkspaceBoundary({ toolName, args, cwd: cwd || process.cwd() });
     },
   },
   {
