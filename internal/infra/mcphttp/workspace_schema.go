@@ -10,8 +10,27 @@ import (
 	"github.com/samuraisatoshi/ukar/internal/infra/httpapi"
 )
 
+func isOptionalWorkspaceRefTool(toolName string) bool {
+	return toolName == "ref.put" || toolName == "ref.read"
+}
+
+func isAdminOnlyGlobalTool(toolName string) bool {
+	switch toolName {
+	case "oracle.guide-factory-run",
+		"oracle.guide-factory-batch",
+		"oracle.guide-factory-approve",
+		"oracle.guide-factory-reject",
+		"config.set",
+		"config.reset":
+		return true
+	default:
+		return false
+	}
+}
+
 func injectWorkspaceIDSchema(raw json.RawMessage, toolName string, requireExplicit bool) json.RawMessage {
-	if httpapi.IsWorkspaceFreeTool(toolName) {
+	optionalRef := isOptionalWorkspaceRefTool(toolName)
+	if httpapi.IsWorkspaceFreeTool(toolName) && !optionalRef {
 		return raw
 	}
 	var obj map[string]any
@@ -36,7 +55,7 @@ func injectWorkspaceIDSchema(raw json.RawMessage, toolName string, requireExplic
 		}
 		changed = true
 	}
-	if requireExplicit && httpapi.ImplicitWorkspaceField(toolName) == "" {
+	if requireExplicit && !optionalRef && httpapi.ImplicitWorkspaceField(toolName) == "" {
 		reqList, _ := obj["required"].([]any)
 		alreadyRequired := false
 		for _, item := range reqList {

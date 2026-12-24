@@ -172,6 +172,57 @@ func TestWorkspaceSchemaInjection_UnderscoreToolsList(t *testing.T) {
 	if !hasReq(handoff.required, "workspace_id") {
 		t.Errorf("unpinned handoff_generate on /mcp/code must require workspace_id, got %v", handoff.required)
 	}
+	refRead, ok := codeTools["ref_read"]
+	if !ok {
+		t.Fatalf("missing ref_read on /mcp/code")
+	}
+	if _, hasWS := refRead.props["workspace_id"]; !hasWS {
+		t.Errorf("ref_read on /mcp/code must expose optional workspace_id")
+	}
+	if hasReq(refRead.required, "workspace_id") {
+		t.Errorf("ref_read on /mcp/code must keep workspace_id optional, got %v", refRead.required)
+	}
+}
+
+func TestAdminOnlyGlobalToolsRBAC(t *testing.T) {
+	mux, _ := newWorkspaceSchemaMux(t)
+	call := func(profile, rpc string, claims rbac.APIKeyClaims) string {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, "/mcp/"+profile+"?tool_style=underscore", strings.NewReader(rpc))
+		req.Header.Set("Content-Type", "application/json")
+		req = req.WithContext(httpapi.WithAPIKeyClaims(context.Background(), claims))
+		mux.ServeHTTP(rec, req)
+		return rec.Body.String()
+	}
+
+	nonAdmin := rbac.APIKeyClaims{
+		KeyID:             "key-scoped",
+		IsAdmin:           false,
+		AllowedProfiles:   []string{"data", "code"},
+		AllowedWorkspaces: []string{"WS-A"},
+	}
+	admin := rbac.APIKeyClaims{
+		KeyID:   "key-admin",
+		IsAdmin: true,
+	}
+
+	for _, tc := range []struct {
+		profile string
+		rpc     string
+		tool    string
+	}{
+		{"data", `{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"oracle_guide-factory-run","arguments":{"tool_name":"kanban.card-get"}}}`, "oracle.guide-factory-run"},
+		{"code", `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"config_set","arguments":{"key":"k","value":"v"}}}`, "config.set"},
+	} {
+		out := call(tc.profile, tc.rpc, nonAdmin)
+		if !strings.Contains(out, "rbac: "+tc.tool+" requires an admin API key") {
+			t.Fatalf("%s non-admin: expected admin RBAC error, got %s", tc.tool, out)
+		}
+		adminOut := call(tc.profile, tc.rpc, admin)
+		if strings.Contains(adminOut, "requires an admin API key") {
+			t.Fatalf("%s admin: unexpectedly blocked by admin RBAC check: %s", tc.tool, adminOut)
+		}
+	}
 }
 
 func TestWorkspaceConflictAndFailClosed(t *testing.T) {

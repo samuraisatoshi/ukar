@@ -21,8 +21,6 @@ export const WORKSPACE_FREE_TOOLS: ReadonlySet<string> = new Set([
   "config.get", "config.list", "config.set", "config.reset",
   "ref.put", "ref.read",
   "security.api-key-create", "security.api-key-list", "security.api-key-revoke",
-  "pty.session-close", "pty.session-list", "pty.session-read", "pty.session-start",
-  "pty.session-write",
   "terminal.capabilities", "terminal.session-close", "terminal.session-input",
   "terminal.session-list", "terminal.session-resize", "terminal.session-start",
   "terminal.session-stream",

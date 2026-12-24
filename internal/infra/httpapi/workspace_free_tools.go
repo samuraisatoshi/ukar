@@ -25,9 +25,7 @@ var workspaceFreeTools = map[string]struct{}{
 	"ref.put": {}, "ref.read": {},
 	// Persistent MCP API keys are server-scoped rather than workspace-scoped.
 	"security.api-key-create": {}, "security.api-key-list": {}, "security.api-key-revoke": {},
-	// PTY and terminal sessions.
-	"pty.session-close": {}, "pty.session-list": {}, "pty.session-read": {}, "pty.session-start": {},
-	"pty.session-write":     {},
+	// Terminal sessions (PTY sessions require a workspace — CD-WSISO-03).
 	"terminal.capabilities": {}, "terminal.session-close": {}, "terminal.session-input": {},
 	"terminal.session-list": {}, "terminal.session-resize": {}, "terminal.session-start": {},
 	"terminal.session-stream": {},

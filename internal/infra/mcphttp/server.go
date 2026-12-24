@@ -167,6 +167,9 @@ func (s *Server) authorizeAllWorkspaces(r *http.Request, toolName, primaryWS str
 	if !ok || claims.IsAdmin {
 		return nil
 	}
+	if isAdminOnlyGlobalTool(toolName) {
+		return fmt.Errorf("rbac: %s requires an admin API key", toolName)
+	}
 	if primaryWS != "" && !claims.AllowsWorkspace(primaryWS) {
 		return fmt.Errorf("rbac: API key is not authorized for workspace %q", primaryWS)
 	}
