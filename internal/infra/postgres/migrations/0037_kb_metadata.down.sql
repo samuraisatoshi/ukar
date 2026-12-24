@@ -1,0 +1,2 @@
+ALTER TABLE kb_cards DROP COLUMN IF EXISTS metadata;
+ALTER TABLE kb_epics DROP COLUMN IF EXISTS metadata;

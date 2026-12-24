@@ -1,0 +1,1 @@
+../../.ukar/skills/ukar-azure-sync.md

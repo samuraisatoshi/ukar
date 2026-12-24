@@ -1,0 +1,11 @@
+id: bucket-no-legacy-project
+domain: storage
+severity: violation
+description: "GCS buckets must not reference a legacy or personal GCP project in metadata.project — only the canonical project for the environment is allowed."
+active: true
+rule:
+  check: metadata_not_contains
+  for_type: bucket
+  field: project
+  forbidden: legacy-sandbox-project
+  message: "Bucket references a legacy GCP project (legacy-sandbox-project) — must use the canonical env project"

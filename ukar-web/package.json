@@ -1,0 +1,22 @@
+{
+  "name": "ukar-web",
+  "private": true,
+  "version": "1.11.3",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "node --test src/api/*.test.ts"
+  },
+  "dependencies": {
+    "cytoscape": "^3.30.2",
+    "lit": "^3.2.0"
+  },
+  "devDependencies": {
+    "@types/cytoscape": "^3.21.4",
+    "@types/node": "^20.12.0",
+    "typescript": "^5.4.0",
+    "vite": "^6.4.3"
+  }
+}

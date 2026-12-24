@@ -1,0 +1,10 @@
+id: no-cross-env-iam
+domain: iam
+severity: violation
+description: "Service accounts from one environment must not be granted roles on resources in a different environment."
+active: true
+rule:
+  check: must_have_relation
+  for_type: iam_binding
+  condition: "from_env == to_env"
+  message: "IAM bindings must not cross environment boundaries"

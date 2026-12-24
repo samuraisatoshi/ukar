@@ -1,0 +1,39 @@
+{
+  "mcp": {
+    "ukar-code": {
+      "type": "remote",
+      "url": "http://127.0.0.1:6583/mcp/code",
+      "enabled": true
+    },
+    "ukar-data": {
+      "type": "remote",
+      "url": "http://127.0.0.1:6583/mcp/data",
+      "enabled": true
+    },
+    "ukar-infra": {
+      "type": "remote",
+      "url": "http://127.0.0.1:6583/mcp/infra",
+      "enabled": true
+    },
+    "ukar-kanban": {
+      "type": "remote",
+      "url": "http://127.0.0.1:6583/mcp/kanban",
+      "enabled": true
+    },
+    "ukar-workspace": {
+      "type": "remote",
+      "url": "http://127.0.0.1:6583/mcp/workspace",
+      "enabled": true
+    },
+    "ukar-system": {
+      "type": "remote",
+      "url": "http://127.0.0.1:6583/mcp/system",
+      "enabled": true
+    },
+    "ukar-security": {
+      "type": "remote",
+      "url": "http://127.0.0.1:6583/mcp/security",
+      "enabled": true
+    }
+  }
+}

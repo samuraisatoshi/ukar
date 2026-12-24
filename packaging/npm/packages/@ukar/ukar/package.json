@@ -1,0 +1,36 @@
+{
+  "name": "@ukar/ukar",
+  "version": "0.2.3",
+  "description": "Ukar — zero-touch install for Claude Code (macOS/Linux/Windows)",
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/samuraisatoshi/ukar"
+  },
+  "scripts": {
+    "build": "node scripts/sync-opencode-plugin.js",
+    "postinstall": "node postinstall.js"
+  },
+
+  "optionalDependencies": {
+    "@ukar/ukar-core-darwin-arm64": "0.2.3",
+    "@ukar/ukar-core-darwin-x64": "0.2.3",
+    "@ukar/ukar-core-linux-x64": "0.2.3",
+    "@ukar/ukar-core-linux-arm64": "0.2.3",
+    "@ukar/ukar-core-win32-x64": "0.2.3"
+  },
+  "dependencies": {
+    "@ukar/ukar-mcp": "0.2.3"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "bin": {
+    "ukar-code": "./bin/ukar-code.js"
+  },
+  "files": [
+    "postinstall.js",
+    "bin/",
+    "governance/"
+  ]
+}

@@ -1,0 +1,187 @@
+name: UKAR Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Dry-run version string (never publishes a GitHub Release)'
+        required: false
+        default: 'v0.0.0-dryrun'
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run public hygiene gate
+        run: bash scripts/public-hygiene-gate.sh --strict
+      - name: Run Gitleaks secret scan
+        run: |
+          set -euo pipefail
+          VER="8.24.2"
+          BASE_URL="https://github.com/gitleaks/gitleaks/releases/download/v${VER}"
+          curl -fsSL -o /tmp/gitleaks.tar.gz "${BASE_URL}/gitleaks_${VER}_linux_x64.tar.gz"
+          curl -fsSL -o /tmp/gitleaks_checksums.txt "${BASE_URL}/gitleaks_${VER}_checksums.txt"
+          (cd /tmp && grep "gitleaks_${VER}_linux_x64.tar.gz" gitleaks_checksums.txt | sed "s/gitleaks_${VER}_linux_x64.tar.gz/gitleaks.tar.gz/" | sha256sum -c -)
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --config .gitleaks.toml --redact --no-banner --exit-code 1
+      - name: Verify harnesses and roadmap docs
+        run: |
+          set -euo pipefail
+          node scripts/compile-harnesses.mjs --check
+          node scripts/compile-harnesses.test.js
+          node scripts/register-all.test.js
+          bash scripts/check-docs-roadmap.sh
+          bash packaging/render_test.sh
+      - name: Build and test ukar-mcp
+        run: |
+          set -euo pipefail
+          cd ukar-mcp
+          npm ci
+          npm run build
+          npm test
+      - name: Check embedded MCP catalog for drift
+        run: |
+          set -euo pipefail
+          npm --prefix ukar-mcp run export-catalog
+          git diff --exit-code internal/infra/mcphttp/catalog/tool-catalog.json
+      - name: Build and test ukar-web
+        run: |
+          set -euo pipefail
+          (cd ukar-web && npm ci && npm test && npm run build)
+          git checkout -- internal/infra/webui/spa/index.html
+          rm -rf internal/infra/webui/spa/assets internal/infra/webui/spa/favicon.svg
+      - name: Run go vet
+        run: go vet -mod=mod ./...
+      - name: Run core architecture and unit tests
+        run: go test -mod=mod ./internal/archtest/... ./internal/infra/mcphttp/... ./internal/domain/kanban/... ./cmd/ukar-cli/... ./cmd/ukar-core/... ./internal/app/context/... ./internal/domain/context/...
+
+  package:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Resolve and validate release version
+        id: meta
+        env:
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            VERSION="${GITHUB_REF_NAME}"
+          else
+            VERSION="${INPUT_VERSION:-v0.0.0-dryrun}"
+          fi
+          if [[ ! "${VERSION}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "Invalid release version: ${VERSION}" >&2
+            exit 1
+          fi
+          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          echo "Resolved release version: ${VERSION}"
+      - name: Build multi-OS archives, harness bundle, and SHA256SUMS
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          bash scripts/package.sh --version "${VERSION}"
+      - name: Verify archive inventory and checksums
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd dist/release
+          for f in \
+            "ukar-${VERSION}-mac-intel.tar.gz" \
+            "ukar-${VERSION}-mac-apple-silicon.tar.gz" \
+            "ukar-${VERSION}-linux-x86_64.tar.gz" \
+            "ukar-${VERSION}-linux-arm64.tar.gz" \
+            "ukar-${VERSION}-windows.zip" \
+            "ukar-harnesses-${VERSION}.tar.gz" \
+            "SHA256SUMS"; do
+            test -s "${f}" || { echo "Missing release asset: ${f}" >&2; exit 1; }
+          done
+          sha256sum -c SHA256SUMS
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ukar-release-${{ steps.meta.outputs.version }}
+          retention-days: 14
+          path: |
+            dist/release/ukar-*.tar.gz
+            dist/release/ukar-*.zip
+            dist/release/SHA256SUMS
+
+  publish:
+    needs: [verify, package]
+    if: github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Download verified release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: ukar-release-${{ needs.package.outputs.version }}
+          path: dist/release
+      - name: Publish GitHub Release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.package.outputs.version }}
+        run: |
+          set -euo pipefail
+          (cd dist/release && sha256sum -c SHA256SUMS)
+          if gh release view "${VERSION}" >/dev/null 2>&1; then
+            gh release upload "${VERSION}" \
+              dist/release/ukar-*.tar.gz \
+              dist/release/ukar-*.zip \
+              dist/release/SHA256SUMS \
+              --clobber
+          else
+            if [[ "${VERSION}" == *-* ]]; then
+              FLAG="--prerelease"
+            else
+              HIGHEST_STABLE="$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n 1 || true)"
+              if [[ -z "${HIGHEST_STABLE}" || "${VERSION}" == "${HIGHEST_STABLE}" ]]; then
+                FLAG="--latest"
+              else
+                FLAG="--latest=false"
+              fi
+            fi
+            gh release create "${VERSION}" \
+              dist/release/ukar-*.tar.gz \
+              dist/release/ukar-*.zip \
+              dist/release/SHA256SUMS \
+              --title "Ukar ${VERSION}" \
+              --generate-notes \
+              "${FLAG}"
+          fi

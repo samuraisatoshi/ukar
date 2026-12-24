@@ -1,0 +1,2 @@
+status=200
+{"path":"<ROOT>/code.go","start_line":3,"end_line":4,"lines_delta":1,"diff_preview":"  1: package demo\n  2: \n+ 3: a\n+ 4: b\n+ 5: c\n  6: \treturn 1\n  7: }\n  8: "}

@@ -1,0 +1,195 @@
+// Quarantine isolation, drift detection on hash mutation, and ontology review/done
+// completeness gate formal specification.
+
+type RuleStatus =
+    | Absent
+    | Proposed
+    | Planned
+    | Implemented
+    | Verified
+    | Drifted
+    | Rejected
+
+type CardStatus =
+    | Doing
+    | Review
+    | Tested
+    | Done
+
+const BUG_LLM_SKIPS_QUARANTINE: Bool;
+const BUG_REVIEW_ALLOWS_PLANNED: Bool;
+const BUG_HASH_CHANGE_NO_DRIFT: Bool;
+
+struct State {
+    rule_status: RuleStatus,
+    from_llm: Bool,
+    has_evidence: Bool,
+    entity_hash: 0..=2,
+    edge_hash: 0..=2,
+    card_status: CardStatus,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            rule_status: Absent,
+            from_llm: false,
+            has_evidence: false,
+            entity_hash: 0,
+            edge_hash: 0,
+            card_status: Doing,
+        }
+    }
+
+    action propose_llm(self) -> State {
+        require self.rule_status == Absent;
+        let next_st = if BUG_LLM_SKIPS_QUARANTINE { Verified } else { Proposed };
+        Self {
+            ..self,
+            rule_status: next_st,
+            from_llm: true,
+            has_evidence: true,
+        }
+    }
+
+    action promote_proposal(self) -> State {
+        require self.rule_status == Proposed && self.has_evidence;
+        Self {
+            ..self,
+            rule_status: Implemented,
+            from_llm: false,
+            edge_hash: self.entity_hash,
+        }
+    }
+
+    action reject_proposal(self) -> State {
+        require self.rule_status == Proposed;
+        Self {
+            ..self,
+            rule_status: Rejected,
+        }
+    }
+
+    action verify_rule(self) -> State {
+        require self.rule_status == Implemented;
+        require self.edge_hash == self.entity_hash;
+        Self {
+            ..self,
+            rule_status: Verified,
+        }
+    }
+
+    action mutate_entity_hash(self) -> State {
+        let h = one_of(0..=2);
+        require h != self.entity_hash;
+        let next_st = if !BUG_HASH_CHANGE_NO_DRIFT &&
+            (self.rule_status == Implemented || self.rule_status == Verified) {
+            Drifted
+        } else {
+            self.rule_status
+        };
+        Self {
+            ..self,
+            entity_hash: h,
+            rule_status: next_st,
+        }
+    }
+
+    action clear_drift(self) -> State {
+        require self.rule_status == Drifted;
+        Self {
+            ..self,
+            rule_status: Verified,
+            edge_hash: self.entity_hash,
+        }
+    }
+
+    action enter_review(self) -> State {
+        require self.card_status == Doing;
+        require BUG_REVIEW_ALLOWS_PLANNED || (self.rule_status == Verified && self.edge_hash == self.entity_hash);
+        Self {
+            ..self,
+            card_status: Review,
+        }
+    }
+
+    action enter_tested(self) -> State {
+        require self.card_status == Review;
+        require self.rule_status == Verified && self.edge_hash == self.entity_hash;
+        Self {
+            ..self,
+            card_status: Tested,
+        }
+    }
+
+    action enter_done(self) -> State {
+        require self.card_status == Tested;
+        require self.rule_status == Verified && self.edge_hash == self.entity_hash;
+        Self {
+            ..self,
+            card_status: Done,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.propose_llm(),
+            self.promote_proposal(),
+            self.reject_proposal(),
+            self.verify_rule(),
+            self.mutate_entity_hash(),
+            self.clear_drift(),
+            self.enter_review(),
+            self.enter_tested(),
+            self.enter_done(),
+        }
+    }
+
+    fn quarantine_isolated(self) -> Bool {
+        self.from_llm ==> self.rule_status != Verified
+    }
+
+    fn no_stale_verified(self) -> Bool {
+        self.rule_status == Verified ==> self.edge_hash == self.entity_hash
+    }
+
+    fn critical_gate_sound(self) -> Bool {
+        self.card_status != Doing ==> (self.rule_status == Verified || self.rule_status == Drifted)
+    }
+}
+
+model safe_model {
+    const BUG_LLM_SKIPS_QUARANTINE = false;
+    const BUG_REVIEW_ALLOWS_PLANNED = false;
+    const BUG_HASH_CHANGE_NO_DRIFT = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::quarantine_isolated,
+        State::no_stale_verified,
+        State::critical_gate_sound,
+    ];
+    deadlock = false;
+}
+
+model trace_model {
+    ..safe_model;
+}
+
+model bug_llm_skips_quarantine {
+    ..safe_model;
+    const BUG_LLM_SKIPS_QUARANTINE = true;
+    expect = invariant(State::quarantine_isolated);
+}
+
+model bug_review_allows_planned {
+    ..safe_model;
+    const BUG_REVIEW_ALLOWS_PLANNED = true;
+    expect = invariant(State::critical_gate_sound);
+}
+
+model bug_hash_change_no_drift {
+    ..safe_model;
+    const BUG_HASH_CHANGE_NO_DRIFT = true;
+    expect = invariant(State::no_stale_verified);
+}

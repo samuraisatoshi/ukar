@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ukar — {{.Title}}</title>
+  <link rel="icon" type="image/svg+xml" href="/ui/assets/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/ui/assets/htmx.min.js"></script>
+  <script src="/ui/assets/workspace-ui.js" defer></script>
+  <script>
+    document.addEventListener('htmx:beforeSwap', function(e) {
+      if (e.detail.xhr.status === 400) { e.detail.shouldSwap = true; }
+    });
+  </script>
+  <link rel="stylesheet" href="/ui/assets/style.css">
+
+</head>
+<body>
+
+<div class="ukar-layout">
+  <!-- Sidebar -->
+  <aside class="ukar-sidebar">
+    <div class="ukar-brand" style="display:flex;align-items:center;gap:10px;">
+      <svg width="26" height="26" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="flex:0 0 auto;">
+        <defs>
+          <linearGradient id="ukar-base-edge" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0EA5E9"/>
+            <stop offset="50%" stop-color="#10B981"/>
+            <stop offset="100%" stop-color="#F5B041"/>
+          </linearGradient>
+        </defs>
+        <polygon points="64,6 114,35 114,93 64,122 14,93 14,35" fill="#0A1424" stroke="url(#ukar-base-edge)" stroke-width="4" stroke-linejoin="round"/>
+        <polygon points="64,22 98,42 98,86 64,106 30,86 30,42" fill="#0E1B31" stroke="#1E3354" stroke-width="1.5"/>
+        <path d="M64 22 L64 56 M30 42 L50 56 M98 42 L78 56 M30 86 L50 76 M98 86 L78 76" stroke="#1E3354" stroke-width="2" stroke-linecap="round"/>
+        <path d="M44 40 V68 C44 82 52 90 64 90 C76 90 84 82 84 68 V40" stroke="#F8FAFC" stroke-width="10" stroke-linecap="round"/>
+        <path d="M58 50 L68 58 L58 66" stroke="#0EA5E9" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M52 100 H76" stroke="#E11D48" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="64" cy="22" r="5.5" fill="#F472B6" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="30" cy="42" r="5.5" fill="#0EA5E9" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="98" cy="42" r="5.5" fill="#F5B041" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="30" cy="86" r="5.5" fill="#10B981" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="98" cy="86" r="5.5" fill="#E11D48" stroke="#0A1424" stroke-width="2"/>
+      </svg>
+      <div>
+        <div class="ukar-brand-mark">UKAR</div>
+        <div class="ukar-brand-sub">Control Plane</div>
+      </div>
+    </div>
+    <nav class="ukar-nav">
+      <div class="ukar-nav-section">Main</div>
+      <a href="/ui/dashboard"    class="ukar-nav-link {{if eq .Page "dashboard"}}active{{end}}">
+        <span>⬡</span> Dashboard
+      </a>
+      <a href="/ui/workspaces"   class="ukar-nav-link {{if or (eq .Page "workspaces") (eq .Page "workspace_detail")}}active{{end}}">
+        <span>◫</span> Workspaces
+      </a>
+      <a href="/ui/kanban"       class="ukar-nav-link {{if eq .Page "kanban"}}active{{end}}">
+        <span>▦</span> Kanban
+      </a>
+
+      <div class="ukar-nav-section">Tools</div>
+      <a href="/ui/ado-sync"          class="ukar-nav-link {{if eq .Page "ado-sync"}}active{{end}}">
+        <span>⇄</span> ADO Sync
+      </a>
+      <a href="/ui/settings/credentials" class="ukar-nav-link {{if eq .Page "credentials"}}active{{end}}">
+        <span>⚿</span> Credentials
+      </a>
+      <a href="/ui/pty"                   class="ukar-nav-link {{if eq .Page "pty"}}active{{end}}">
+        <span>▶</span> Terminal
+      </a>
+    </nav>
+  </aside>
+
+  <!-- Content -->
+  <main class="ukar-content">
+    {{block "content" .}}{{end}}
+  </main>
+</div>
+
+</body>
+</html>

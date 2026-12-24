@@ -1,0 +1,6 @@
+resource "google_identity_platform_config" "{{.Name}}" {
+  provider                   = google-beta
+{{if .Meta.project}}  project                    = "{{.Meta.project}}"
+{{end}}
+  autodelete_anonymous_users = {{if .Meta.autodelete_anonymous_users}}{{.Meta.autodelete_anonymous_users}}{{else}}true{{end}}
+}

@@ -1,0 +1,32 @@
+prompts:
+  - key: reflexion/producer
+    description: Ollama producer prompt for reflexion reasoning cycle
+    path: reflexion/producer.prompt
+    vars: [Question, Context]  # Model is passed directly to Ollama, not as a template var
+
+  - key: reflexion/reviewer
+    description: Ollama reviewer prompt for reflexion confidence scoring
+    path: reflexion/reviewer.prompt
+    vars: [Analysis]  # Question is not injected; only the serialised result (Analysis) is
+  - key: governance/sdd-tla-classify
+    description: SDD/TLA+ classification for kanban cards
+    path: governance/sdd-tla-classify.prompt
+    vars: [Title, Description, Criteria]
+  - key: governance/grooming-verify
+    description: Grooming quality verification
+    path: governance/grooming-verify.prompt
+    vars: [Title, Criteria]
+  - key: governance/context-brief
+    description: Context advisory for card implementation
+    path: governance/context-brief.prompt
+    vars: [Title, Description, VaultContext]
+
+  - key: filequery/ollama
+    description: Ollama tier prompt for file.query — file content + question
+    path: filequery/ollama.prompt
+    vars: [Path, Content, Question]
+
+  - key: oracle/routing
+    description: Oracle tool routing intent classification
+    path: oracle/routing.prompt
+    vars: [Intent]

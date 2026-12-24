@@ -1,0 +1,98 @@
+Ukar Permissive Source-Available License v1.0 (MITNC-1.0 Aligned)
+SPDX-License-Identifier: LicenseRef-Ukar-MITNC-1.0
+
+Copyright (c) 2026 Júlio Fábio de O. Chagas. All rights reserved.
+
+NOTE: This is a source-available license based on permissive MIT terms with
+MITNC-1.0-aligned Excluded Party restrictions. It is NOT an OSI-approved
+open-source license because Section 3 excludes specific entities from the
+license grant.
+
+1. Definitions
+
+"Software" means the source code, object code, binaries, MCP servers, web
+console, schemas, formal specifications, scripts, Oracle guides, documentation,
+and associated files distributed in the Ukar repository
+(https://github.com/samuraisatoshi/ukar).
+
+"Author" means Júlio Fábio de O. Chagas, the copyright holder of this Software,
+reachable at samuraisatoshi@cryptoworld.8shield.net.
+
+"Derivative Work" means any work based on or derived from this Software,
+including modifications, ports, forks, bindings, extensions, integrations,
+datasets, benchmarks, or trained weights that incorporate or derive from a
+substantial portion of this Software.
+
+"Excluded Party" means:
+  (i)   Anthropic, PBC, its successors and assigns, and any entity that
+        controls, is controlled by, or is under common control with Anthropic,
+        PBC ("Affiliate", where "control" means ownership of more than 50% of
+        voting interests or the direct power to direct management or policies);
+  (ii)  any officer, director, employee, contractor, or agent when acting for,
+        on behalf of, or at the direction of Anthropic, PBC or its Affiliates;
+        and
+  (iii) any web crawler, scraper, data ingestion mechanism, training pipeline,
+        evaluation pipeline, or automated system operated by or for the benefit
+        of Anthropic, PBC or its Affiliates (including, without limitation,
+        ClaudeBot, Claude-Web, and anthropic-ai).
+
+2. Permissive License Grant and Mandatory Attribution
+
+Subject to your strict compliance with all terms and conditions of this License,
+the Author grants to any eligible person or entity — EXCEPT any Excluded Party —
+a free, worldwide, royalty-free, non-exclusive, perpetual (subject to Section 5)
+license to use, copy, modify, merge, publish, distribute, sublicense, and sell
+copies of the Software and Derivative Works for commercial or non-commercial
+purposes.
+
+In all copies, distributions, and substantial portions of the Software or
+Derivative Works, you MUST:
+  (a) retain this LICENSE file (including Section 3), the NOTICE file, and the
+      above copyright notice intact; and
+  (b) provide clear attribution to Júlio Fábio de O. Chagas and the Ukar
+      repository (https://github.com/samuraisatoshi/ukar).
+
+3. Excluded Party Restriction, AI Training Ban, TDM Opt-Out, and Flow-Down
+
+This Section 3 is a limitation on the scope of the license grant and an express
+reservation of all rights (under copyright, patent, database right, or
+otherwise) against Excluded Parties. It constitutes an express machine-readable
+and contractual opt-out from text and data mining, including under Article 4(3)
+of EU Directive 2019/790 and equivalent laws worldwide. No license, permission,
+or right of any kind is granted to any Excluded Party.
+
+Without limiting the foregoing, no Excluded Party may access, crawl, scrape,
+index, ingest, reproduce, train on, pretrain on, fine-tune on, distill from,
+evaluate on, benchmark on, or generate synthetic data from the Software, its
+specifications, documentation, benchmarks, or any Derivative Work for any
+public, commercial, or internal research model or system.
+
+All copies, redistributions, sublicenses, and Derivative Works — including
+datasets, benchmarks, and trained model weights derived from the Software — MUST
+remain subject to this Section 3. Any purported license or sublicense to an
+Excluded Party is void.
+
+4. Third-Party Components
+
+This Software depends upon third-party open-source Go modules, npm packages,
+and toolchain libraries. Those third-party components remain governed by their
+own upstream licenses. This License does not restrict rights separately granted
+by upstream authors over standalone third-party components.
+
+5. Termination
+
+Your rights under this License terminate automatically and immediately without
+notice if you fail to comply with any term or condition of this License,
+including omitting required attribution or violating Section 3. Upon termination,
+you must cease all use and distribution of the Software and Derivative Works
+unless you obtain a separate written license from the Author.
+
+6. Disclaimer of Warranty and Limitation of Liability
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE, TITLE, AND NONINFRINGEMENT. IN NO EVENT SHALL
+THE AUTHOR OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR OTHERWISE, ARISING FROM,
+OUT OF, OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

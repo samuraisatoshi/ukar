@@ -1,0 +1,5 @@
+resource "google_compute_security_policy" "{{.Name}}" {
+  name    = "{{.Name}}"
+{{if .Meta.project}}  project = "{{.Meta.project}}"
+{{end}}
+}

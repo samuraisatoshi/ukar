@@ -1,0 +1,6 @@
+name = "UkarOntology"
+version = "0.1.0"
+defaultTargets = ["UkarOntology"]
+
+[[lean_lib]]
+name = "UkarOntology"

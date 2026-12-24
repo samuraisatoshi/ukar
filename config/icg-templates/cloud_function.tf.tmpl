@@ -1,0 +1,14 @@
+resource "google_cloudfunctions2_function" "{{.Name}}" {
+  name     = "{{.Name}}"
+  location = "{{if .Meta.region}}{{.Meta.region}}{{else}}us-central1{{end}}"
+{{if .Meta.project}}  project  = "{{.Meta.project}}"
+{{end}}
+  build_config {
+    runtime     = "{{if .Meta.runtime}}{{.Meta.runtime}}{{else}}nodejs20{{end}}"
+    entry_point = "{{if .Meta.entry_point}}{{.Meta.entry_point}}{{else}}main{{end}}"
+  }
+
+  service_config {
+    available_memory = "{{if .Meta.memory}}{{.Meta.memory}}{{else}}256M{{end}}"
+  }
+}

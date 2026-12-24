@@ -1,0 +1,9 @@
+id: service-must-use-sa
+domain: iam
+severity: violation
+description: "Each Cloud Run service must be bound to a dedicated service account — not the default Compute Engine SA."
+active: true
+rule:
+  for_type: cloud_run_service
+  condition: "metadata.service_account != null"
+  message: "Cloud Run service must specify a dedicated service account (not default compute SA)"

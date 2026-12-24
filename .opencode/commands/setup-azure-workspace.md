@@ -1,0 +1,1 @@
+../../.ukar/commands/setup-azure-workspace.md

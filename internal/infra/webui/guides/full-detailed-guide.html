@@ -1,0 +1,698 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1"><link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' fill='none'%3E%3Cpolygon points='64,6 114,35 114,93 64,122 14,93 14,35' fill='%230A1424' stroke='%230EA5E9' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M44 40 V68 C44 82 52 90 64 90 C76 90 84 82 84 68 V40' stroke='%23F8FAFC' stroke-width='10' stroke-linecap='round'/%3E%3Cpath d='M58 50 L68 58 L58 66' stroke='%230EA5E9' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='64' cy='22' r='6' fill='%23F472B6'/%3E%3Ccircle cx='30' cy='42' r='6' fill='%230EA5E9'/%3E%3Ccircle cx='98' cy='42' r='6' fill='%23F5B041'/%3E%3Ccircle cx='30' cy='86' r='6' fill='%2310B981'/%3E%3Ccircle cx='98' cy='86' r='6' fill='%23E11D48'/%3E%3C/svg%3E"><style>:root{color-scheme:light}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#faf9f5;color:#141413}img{max-width:100%}</style></head><body>
+<style>
+  :root{
+    --bg:#f4f5f7; --surface:#ffffff; --surface2:#eef0f3; --border:#e0e3e9;
+    --ink:#191c22; --muted:#5b636f; --faint:#8a929e;
+    --accent:#9a6412; --accent-soft:#f3e9d6;
+    --do:#2f8a55; --do-soft:#e6f2ea; --avoid:#bf4631; --avoid-soft:#f7e7e3;
+    --code-bg:#1b1e24; --code-ink:#e7e9ee; --code-accent:#e0a94b;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Fira Code",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --maxw:56rem; --nav:17rem;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#141619; --surface:#1b1e24; --surface2:#22262e; --border:#2c313a;
+      --ink:#e6e8ec; --muted:#9aa2ae; --faint:#6b7480;
+      --accent:#d29b46; --accent-soft:#2a2418;
+      --do:#5cb47f; --do-soft:#182420; --avoid:#d86a54; --avoid-soft:#2a1c19;
+      --code-bg:#0f1114; --code-ink:#e7e9ee; --code-accent:#e0a94b;
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#f4f5f7; --surface:#ffffff; --surface2:#eef0f3; --border:#e0e3e9;
+    --ink:#191c22; --muted:#5b636f; --faint:#8a929e;
+    --accent:#9a6412; --accent-soft:#f3e9d6;
+    --do:#2f8a55; --do-soft:#e6f2ea; --avoid:#bf4631; --avoid-soft:#f7e7e3;
+    --code-bg:#1b1e24; --code-ink:#e7e9ee; --code-accent:#e0a94b;
+  }
+  :root[data-theme="dark"]{
+    --bg:#141619; --surface:#1b1e24; --surface2:#22262e; --border:#2c313a;
+    --ink:#e6e8ec; --muted:#9aa2ae; --faint:#6b7480;
+    --accent:#d29b46; --accent-soft:#2a2418;
+    --do:#5cb47f; --do-soft:#182420; --avoid:#d86a54; --avoid-soft:#2a1c19;
+    --code-bg:#0f1114; --code-ink:#e7e9ee; --code-accent:#e0a94b;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{display:grid;grid-template-columns:var(--nav) minmax(0,1fr);gap:0;max-width:82rem;margin:0 auto}
+
+  /* sidebar */
+  nav.side{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;
+    border-right:1px solid var(--border);padding:1.6rem 1.1rem;background:var(--bg)}
+  .brand{display:flex;align-items:baseline;gap:.5rem;margin-bottom:.2rem}
+  .brand b{font-family:var(--mono);font-size:1.15rem;letter-spacing:.02em;color:var(--ink)}
+  .brand span{font-family:var(--mono);font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+  .side .tag{font-size:.72rem;color:var(--muted);margin:0 0 1.3rem;line-height:1.4}
+  .side h4{font-family:var(--mono);font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--faint);margin:1.3rem 0 .45rem}
+  .side a{display:block;text-decoration:none;color:var(--muted);font-size:.83rem;padding:.28rem .55rem;
+    border-radius:5px;border-left:2px solid transparent}
+  .side a:hover{color:var(--ink);background:var(--surface2)}
+  .side a.on{color:var(--accent);border-left-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .side a .ix{font-family:var(--mono);font-size:.7rem;color:var(--faint);margin-right:.4rem}
+  .side a.on .ix{color:var(--accent)}
+
+  /* main */
+  main{padding:0 clamp(1.1rem,4vw,3.5rem);min-width:0}
+  .inner{max-width:var(--maxw);margin:0 auto;padding-bottom:6rem}
+  section{padding-top:2.6rem;scroll-margin-top:1rem;border-top:1px solid var(--border);margin-top:2.6rem}
+  section:first-of-type,#top{border-top:none;margin-top:0}
+  .eyebrow{font-family:var(--mono);font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--accent);display:flex;align-items:center;gap:.55rem;margin-bottom:.5rem}
+  .eyebrow .n{color:var(--faint)}
+  h1{font-size:clamp(2rem,5vw,2.9rem);line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:.1rem 0 .5rem}
+  h2{font-size:clamp(1.4rem,3vw,1.85rem);line-height:1.15;letter-spacing:-.015em;text-wrap:balance;margin:.1rem 0 .6rem}
+  h3{font-size:1.05rem;margin:1.5rem 0 .4rem;letter-spacing:-.01em}
+  p{margin:.55rem 0;max-width:65ch;color:var(--ink)}
+  .lede{font-size:1.12rem;color:var(--muted);max-width:60ch}
+  a.ln{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+  a.ln:hover{border-bottom-color:var(--accent)}
+  strong{color:var(--ink)}
+  code{font-family:var(--mono);font-size:.86em;background:var(--surface2);padding:.08em .35em;border-radius:4px;
+    border:1px solid var(--border);color:var(--ink);word-break:break-word}
+  ul,ol{max-width:65ch;padding-left:1.2rem}
+  li{margin:.3rem 0}
+  li::marker{color:var(--faint)}
+
+  /* hero */
+  #top{padding:3.2rem 0 .5rem}
+  .hero-meta{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.1rem}
+  .pill{font-family:var(--mono);font-size:.7rem;padding:.3rem .6rem;border:1px solid var(--border);
+    border-radius:999px;color:var(--muted);background:var(--surface)}
+  .pill b{color:var(--accent);font-weight:600}
+
+  /* code */
+  pre{background:var(--code-bg);color:var(--code-ink);border-radius:9px;padding:1rem 1.1rem;overflow-x:auto;
+    font-family:var(--mono);font-size:.8rem;line-height:1.6;margin:.9rem 0;border:1px solid rgba(255,255,255,.06)}
+  pre .c{color:#7f8895}    /* comment */
+  pre .k{color:var(--code-accent)} /* keyword/tool */
+  pre .s{color:#9ecb8a}    /* string */
+
+  /* callouts */
+  .call{border:1px solid var(--border);border-left-width:3px;border-radius:8px;padding:.75rem .95rem;margin:.7rem 0;
+    background:var(--surface);font-size:.92rem}
+  .call p{margin:.2rem 0}
+  .call .lbl{font-family:var(--mono);font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;display:block;margin-bottom:.25rem}
+  .do{border-left-color:var(--do);background:var(--do-soft)} .do .lbl{color:var(--do)}
+  .no{border-left-color:var(--avoid);background:var(--avoid-soft)} .no .lbl{color:var(--avoid)}
+  .rail{border-left-color:var(--accent);background:var(--accent-soft)} .rail .lbl{color:var(--accent)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+  @media(max-width:640px){.grid2{grid-template-columns:1fr}}
+
+  /* tool chips */
+  .chips{display:flex;flex-wrap:wrap;gap:.35rem;margin:.6rem 0}
+  .chip{font-family:var(--mono);font-size:.72rem;padding:.22rem .5rem;border-radius:5px;background:var(--surface2);
+    border:1px solid var(--border);color:var(--muted)}
+  .chip b{color:var(--accent);font-weight:600}
+
+  /* live Oracle guide reference (CD-ORACLE-WEBUI-FACADE-REFACTOR) */
+  .oracle-ref{border:1px solid var(--border);border-radius:8px;margin:.7rem 0;background:var(--surface)}
+  .oracle-ref summary{cursor:pointer;padding:.6rem .95rem;font-family:var(--mono);font-size:.72rem;
+    letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  .oracle-ref summary:hover{color:var(--accent)}
+  .oracle-ref .oracle-ref-body{padding:0 .95rem .9rem;font-size:.92rem}
+  .oracle-ref .oracle-ref-body p{margin:.5rem 0}
+
+  /* tools map grid */
+  .map{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.8rem;margin:1.1rem 0}
+  .srv{border:1px solid var(--border);border-radius:10px;padding:.9rem 1rem;background:var(--surface)}
+  .srv h4{font-family:var(--mono);font-size:.82rem;color:var(--accent);margin:0 0 .1rem;letter-spacing:0;text-transform:none}
+  .srv .dom{font-size:.72rem;color:var(--faint);margin-bottom:.5rem}
+  .srv .tls{font-size:.78rem;color:var(--muted);line-height:1.5}
+  .srv .tls code{font-size:.74rem}
+
+  /* steps */
+  .steps{counter-reset:s;list-style:none;padding:0;margin:1rem 0}
+  .steps>li{counter-increment:s;position:relative;padding:.15rem 0 .9rem 2.6rem;border-left:1px solid var(--border);margin-left:.9rem}
+  .steps>li:last-child{border-left-color:transparent}
+  .steps>li::before{content:counter(s,decimal-leading-zero);position:absolute;left:-.95rem;top:0;
+    font-family:var(--mono);font-size:.7rem;font-weight:700;color:var(--accent);background:var(--bg);
+    width:1.9rem;height:1.9rem;border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center}
+  .steps>li b{display:block;margin-bottom:.1rem}
+  .steps>li span{font-size:.9rem;color:var(--muted)}
+
+  /* small table */
+  .tbl{width:100%;border-collapse:collapse;margin:.8rem 0;font-size:.85rem;display:block;overflow-x:auto}
+  .tbl th,.tbl td{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--border);vertical-align:top}
+  .tbl th{font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600}
+  .tbl td code{font-size:.78rem;white-space:nowrap}
+
+  .foot{margin-top:3rem;padding-top:1.3rem;border-top:1px solid var(--border);color:var(--faint);font-size:.8rem}
+
+  /* mobile */
+  .navtoggle{display:none}
+  @media(max-width:860px){
+    .wrap{grid-template-columns:1fr}
+    nav.side{position:static;height:auto;border-right:none;border-bottom:1px solid var(--border);padding:1rem}
+    nav.side .navbody{display:none}
+    nav.side.open .navbody{display:block}
+    .navtoggle{display:inline-block;font-family:var(--mono);font-size:.75rem;background:var(--surface2);
+      border:1px solid var(--border);color:var(--ink);padding:.35rem .7rem;border-radius:6px;cursor:pointer;margin-top:.6rem}
+  }
+</style>
+
+<div class="wrap">
+  <nav class="side" id="side">
+    <div class="brand" style="display:flex;align-items:center;gap:8px;">
+      <svg width="24" height="24" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="flex:0 0 auto;">
+        <defs>
+          <linearGradient id="ukar-fg-edge" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0EA5E9"/>
+            <stop offset="50%" stop-color="#10B981"/>
+            <stop offset="100%" stop-color="#F5B041"/>
+          </linearGradient>
+        </defs>
+        <polygon points="64,6 114,35 114,93 64,122 14,93 14,35" fill="#0A1424" stroke="url(#ukar-fg-edge)" stroke-width="4" stroke-linejoin="round"/>
+        <polygon points="64,22 98,42 98,86 64,106 30,86 30,42" fill="#0E1B31" stroke="#1E3354" stroke-width="1.5"/>
+        <path d="M64 22 L64 56 M30 42 L50 56 M98 42 L78 56 M30 86 L50 76 M98 86 L78 76" stroke="#1E3354" stroke-width="2" stroke-linecap="round"/>
+        <path d="M44 40 V68 C44 82 52 90 64 90 C76 90 84 82 84 68 V40" stroke="#F8FAFC" stroke-width="10" stroke-linecap="round"/>
+        <path d="M58 50 L68 58 L58 66" stroke="#0EA5E9" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M52 100 H76" stroke="#E11D48" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="64" cy="22" r="5.5" fill="#F472B6" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="30" cy="42" r="5.5" fill="#0EA5E9" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="98" cy="42" r="5.5" fill="#F5B041" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="30" cy="86" r="5.5" fill="#10B981" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="98" cy="86" r="5.5" fill="#E11D48" stroke="#0A1424" stroke-width="2"/>
+      </svg>
+      <span><b>Ukar</b> <span>MCP Framework</span></span>
+    </div>
+    <p class="tag">Guia do desenvolvedor — agentic development com Claude Code / OpenCode.</p>
+    <button class="navtoggle" id="navtoggle" aria-expanded="false">☰ índice</button>
+    <div class="navbody">
+      <h4>Fundamentos</h4>
+      <a href="#top"><span class="ix">·</span>Visão geral</a>
+      <a href="#tools-map"><span class="ix">·</span>Mapa de tools</a>
+      <a href="#workflow"><span class="ix">·</span>Workflow correto</a>
+      <a href="#praticas"><span class="ix">·</span>Boas práticas &amp; o que evitar</a>
+      <h4>Guias</h4>
+      <a href="#ws"><span class="ix">a</span>Workspace</a>
+      <a href="#cross"><span class="ix">b</span>Agents cross-workspace</a>
+      <a href="#goal"><span class="ix">c</span>/goal &amp; coordenação</a>
+      <a href="#domainmap"><span class="ix">d</span>Domain map</a>
+      <a href="#rag"><span class="ix">e</span>RAG tools</a>
+      <a href="#files"><span class="ix">f</span>File tools</a>
+      <a href="#bash"><span class="ix">g</span>Bash tools</a>
+      <a href="#runbook"><span class="ix">h</span>Runbooks</a>
+      <a href="#cli"><span class="ix">i</span>ukar-cli</a>
+      <a href="#kanban"><span class="ix">j</span>Kanban board</a>
+      <a href="#learning"><span class="ix">k</span>Tips &amp; Knowledge base</a>
+      <a href="#deploy"><span class="ix">l</span>Deploy &amp; IaC</a>
+      <a href="#porting"><span class="ix">m</span>Portar legado</a>
+      <a href="#ado"><span class="ix">n</span>Azure DevOps</a>
+      <a href="#branches"><span class="ix">o</span>Modelo de branches</a>
+      <a href="#parallel"><span class="ix">p</span>Worktrees paralelos</a>
+      <a href="#parabok"><span class="ix">q</span>Parabok</a>
+      <a href="#formal"><span class="ix">r</span>TLA+ &amp; SDLC formal</a>
+      <a href="#web"><span class="ix">s</span>Portal web</a>
+      <a href="#extras"><span class="ix">t</span>Extras que rendem</a>
+    </div>
+  </nav>
+
+  <main>
+   <div class="inner">
+
+    <section id="top">
+      <div class="eyebrow"><span>Ukar</span></div>
+      <h1>Produza mais, mais rápido, com qualidade — orquestrando agentes.</h1>
+      <p class="lede">O Ukar é um framework MCP que dá ao Claude Code (e OpenCode) um <strong>core local</strong> (<code>ukar-core</code>) e sete servidores MCP com governança de kanban, mapa de domínio, RAG, deploy/IaC e comunicação entre agentes. Este guia mostra o caminho correto de uso — e como cada ferramenta economiza tokens e tempo.</p>
+      <div class="hero-meta">
+        <span class="pill"><b>7</b> servidores MCP</span>
+        <span class="pill"><b>ukar-core</b> :6583</span>
+        <span class="pill">PostgreSQL · <b>pgvector</b></span>
+        <span class="pill">Ollama · <b>embeddinggemma</b></span>
+        <span class="pill">SOLID + DDD · <b>≤550 LOC</b>/arquivo</span>
+      </div>
+      <div class="call rail"><span class="lbl">Como ler este guia</span><p>Comece por <a class="ln" href="#workflow">Workflow correto</a> e <a class="ln" href="#praticas">Boas práticas</a>. Depois pule direto para o guia que precisa (a–n na barra lateral). Os blocos <span style="color:var(--do);font-weight:600">FAÇA</span> / <span style="color:var(--avoid);font-weight:600">EVITE</span> resumem o essencial de cada tema.</p></div>
+      <div class="call do"><span class="lbl">Primeira vez no Ukar?</span><p>Este é o <strong>Full Detailed Guide</strong> — referência técnica profunda para quem já instalou o Ukar e quer dominar o framework. Se você ainda não instalou ou quer um onboarding passo a passo (inclusive em inglês), comece pelo <a class="ln" href="https://claude.ai/artifact/L8kUR1xzzjN5nuSaAVsQdZ" target="_blank" rel="noopener">Quick Setup Guide</a>.</p></div>
+    </section>
+
+    <!-- TOOLS MAP -->
+    <section id="tools-map">
+      <div class="eyebrow"><span class="n">·</span>Mapa de tools</div>
+      <h2>Sete servidores, roteados por domínio</h2>
+      <p>Cada servidor MCP cobre um domínio. A regra de ouro: <strong>roteie pela intenção</strong>. Não sabe qual tool usar? <code>rag_oracle-search query="&lt;intenção&gt;" domain="tools|workflows|governance"</code> devolve o guia certo.</p>
+      <div class="map">
+        <div class="srv"><h4>ukar-kanban</h4><div class="dom">board · work items · governança</div><div class="tls"><code>kanban_*</code>, <code>cardtask_*</code>, <code>sidetask_*</code>, <code>swarm_*</code>. O oráculo de fluxo: <code>kanban_next-step</code>.</div></div>
+        <div class="srv"><h4>ukar-workspace</h4><div class="dom">ciclo de vida · memória · sessão</div><div class="tls"><code>workspace_*</code>, <code>context_*</code>, <code>workspace_kb-*</code> / <code>tip-*</code>, <code>qa_*</code>, <code>token_*</code>, <code>roadmap_*</code>, <code>reflexion</code>.</div></div>
+        <div class="srv"><h4>ukar-code</h4><div class="dom">codebase · arquivos · specs</div><div class="tls"><code>domainmap_*</code>, <code>file_*</code>, <code>vault_*</code>, <code>lsp_*</code>, <code>sdd_*</code>, <code>handoff_*</code>, <code>worktree_*</code>, <code>agent_*</code>.</div></div>
+        <div class="srv"><h4>ukar-data</h4><div class="dom">dados · RAG</div><div class="tls"><code>rag_*</code>, <code>rag_oracle-*</code>, acessores tipados <code>json/yaml/toml/xml</code>, <code>context_rag/ownership</code>.</div></div>
+        <div class="srv"><h4>ukar-infra</h4><div class="dom">infra · deploy</div><div class="tls"><code>iac_*</code>, <code>deploy_*</code>, <code>terraform_*</code>, <code>gate_*</code>, <code>pipeline_*</code>, <code>icg_*</code>, <code>azure-pr/pipeline/board</code>, <code>gcp-*</code>.</div></div>
+        <div class="srv"><h4>ukar-system</h4><div class="dom">execução · ops</div><div class="tls"><code>system_bash</code> (+ <code>-async</code>), <code>bash-analyze</code>, <code>pty_*</code>, <code>runbook_*</code>, <code>healthcheck</code>, <code>bootstrap</code>.</div></div>
+        <div class="srv"><h4>ukar-security</h4><div class="dom">RBAC · políticas</div><div class="tls"><code>rbac_policy-audit</code>, <code>-show</code>, <code>-update</code>, <code>-validate</code>.</div></div>
+      </div>
+      <div class="call rail"><span class="lbl">Guardrail</span><p>Prefira as tools Ukar às nativas para recursos gerenciados (arquivos, busca, bash) — elas são mais rápidas, escopadas por workspace e economizam contexto. Tool desconhecida → <code>rag_oracle-search</code> antes de improvisar.</p></div>
+    </section>
+
+    <!-- WORKFLOW -->
+    <section id="workflow">
+      <div class="eyebrow"><span class="n">·</span>Workflow correto</div>
+      <h2>O ciclo de uma sessão de trabalho</h2>
+      <p>Toda mudança de código/docs nasce de um card no kanban e passa pelos mesmos passos. A ordem importa — ela é o que mantém rastreabilidade, governança e qualidade.</p>
+      <ol class="steps">
+        <li><b>Abrir a sessão</b><span><code>context_session-start</code> — hidrata contexto vivo (board, sprint, handoff, KB). Ou <code>/resume-handoff</code> pra continuar de onde parou.</span></li>
+        <li><b>Consultar o oráculo de fluxo</b><span><code>kanban_next-step card_id="CD-XXX"</code> antes de qualquer ação no card — ele diz o próximo passo de governança (groom, ready, doing…).</span></li>
+        <li><b>Card em <code>doing</code></b><span>Nenhuma edição de código/docs sem um card ativo em <code>doing</code>. FSM: <code>backlog→grooming→ready→doing→review→tested→done</code>.</span></li>
+        <li><b>Orientar no domínio</b><span><code>domainmap_where-is</code> / <code>_query</code> / <code>_impact</code> antes de abrir arquivos — ache o alvo e o raio de impacto sem varrer o repo.</span></li>
+        <li><b>Implementar cirúrgico</b><span>File tools especializadas (<code>file_read-section</code>, <code>file_edit-symbol</code>). SOLID + DDD, ≤550 linhas/arquivo.</span></li>
+        <li><b>Validar</b><span>Build/vet/test <strong>local</strong> (não há CI/CD funcional no ADO). Automatize sequências recorrentes em <em>runbooks</em>.</span></li>
+        <li><b>Fechar o card</b><span>Critérios de aceite atendidos → <code>review→tested→done</code>. Commit por-card no <code>dev</code>; nunca push em <code>main</code> sem aprovação.</span></li>
+        <li><b>Checkpoint / handoff</b><span><code>/context-checkpoint-ukar</code> antes de compactar; <code>handoff_generate</code> ao encerrar. Publique aprendizados como KB draft.</span></li>
+      </ol>
+    </section>
+
+    <!-- PRÁTICAS -->
+    <section id="praticas">
+      <div class="eyebrow"><span class="n">·</span>Princípios</div>
+      <h2>Boas práticas &amp; o que evitar</h2>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Busca semântica antes de ler: <code>domainmap</code>/<code>rag</code> apontam o alvo; só então <code>file_read-section</code>.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p><code>find</code>/<code>grep</code>/<code>cat</code> nativos varrendo o repo — queimam tokens e contexto.</p></div>
+        <div class="call do"><span class="lbl">Faça</span><p>Falhar alto: lance erro com contexto (credencial ausente, config inválida) e mensagem clara.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Fallback/mock que mascara erro, ou engolir exceção em caminho crítico.</p></div>
+        <div class="call do"><span class="lbl">Faça</span><p>Problema repetido/travado → <code>workspace_kb-search</code> + <code>tip-search</code> + <code>rag_oracle-search</code> ANTES de tentar de novo.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Reincidir no mesmo erro sem registrar o aprendizado (<code>workspace_kb-add</code>).</p></div>
+        <div class="call do"><span class="lbl">Faça</span><p>Comandos recorrentes → vire <em>runbook</em>; leia o <strong>sumário</strong>, não o log de milhares de linhas.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Ad-hoc repetido no terminal sem promovê-lo à automação.</p></div>
+      </div>
+      <div class="call rail"><span class="lbl">Guardrails invioláveis</span><p>Sem card em <code>doing</code> → sem código. Nunca commit/push em <code>main</code> sem aprovação. Sem segredo em plaintext (mascarar <code>[MASKED]</code>). Ambiente incerto = produção → bloquear. Só repositório Azure DevOps (PAT/SSH); GitHub proibido.</p></div>
+    </section>
+
+    <!-- a) WORKSPACE -->
+    <section id="ws">
+      <div class="eyebrow"><span class="n">a</span>Workspace</div>
+      <h2>O que é um workspace</h2>
+      <p>O workspace é o <strong>contexto operacional obrigatório</strong> de tudo no Ukar — escopa cards, sprints, epics, tasks, gates, memória e deploy. O binding real é por <strong>cwd da sessão</strong>: o proxy resolve o diretório e injeta o header <code>X-Ukar-Workspace</code>, e o <code>ukar-core</code> escopa cada request. IDs são <em>case-sensitive</em> (<code>UKAR</code> ≠ <code>ukar</code>).</p>
+      <div class="chips"><span class="chip">workspace_register</span><span class="chip">workspace_resolve</span><span class="chip">workspace_link</span><span class="chip">workspace_get-context</span><span class="chip">workspace_set-active-env</span></div>
+      <p>Há três tipos (<code>workspaceType</code>, EP-117):</p>
+      <h3>a.1 · Individual (<code>standalone</code>)</h3>
+      <p>Um projeto autocontido — seu próprio board, deploy e memória. É o caso mais comum. <code>workspace_register id="acme-api" directory="/path" workspaceType="standalone"</code>.</p>
+      <h3>a.2 · Orquestrador (<code>orchestrator</code>)</h3>
+      <p>Um workspace "guarda-chuva" que coordena vários componentes. Ele administra a <strong>config compartilhada</strong> (deploy <code>platform_owned</code>) e serve de ponto de coordenação — pense num <em>tech-lead</em> de plataforma. <code>governanceScope(orquestrador) = ele mesmo</code>.</p>
+      <h3>a.2.1 · Componente (<code>component</code>)</h3>
+      <p>Um workspace que pertence a um orquestrador (<code>parent_workspace_id</code>). Quem conhece o detalhe do componente é o próprio componente — ele é o <em>owner</em> de seus manifestos. <code>governanceScope(component) = parent</code>: a config de deploy é escopada ao orquestrador, mas a autoria fica no componente.</p>
+      <pre><span class="c"># ligar componente → orquestrador (auto-promove manifestos do component ao escopo do orquestrador)</span>
+<span class="k">workspace_link</span> action=<span class="s">"add"</span> sourceId=<span class="s">"PLATAFORMA"</span> targetId=<span class="s">"COMPONENTE-X"</span> depType=<span class="s">"component"</span></pre>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Cada componente autora seus próprios manifestos; o orquestrador só cuida do que é comum sem dono natural (<code>platform_owned</code>).</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Orquestrador definindo config específica de componente, ou hand-typar o <code>owner</code> de outro workspace (bloqueado com 403).</p></div>
+      </div>
+    </section>
+
+    <!-- b) CROSS-WORKSPACE -->
+    <section id="cross">
+      <div class="eyebrow"><span class="n">b</span>Colaboração cross-workspace</div>
+      <h2>Agentes em terminais e sessões diferentes trabalhando juntos</h2>
+      <p>Cada sessão Claude Code tem uma <strong>identidade A2A</strong> (o <code>session_id</code>) registrada no <em>roster</em> vivo do <code>ukar-core</code>. Sessões em terminais, projetos e até workspaces distintos se descobrem e trocam mensagens — sem um humano repassando.</p>
+      <div class="chips"><span class="chip">agent_roster</span><span class="chip">agent_iam</span><span class="chip">agent_send</span><span class="chip">agent_broadcast</span><span class="chip">agent_route</span></div>
+      <pre><span class="c"># dar um nome amigável à sua sessão (endereçável por outros)</span>
+<span class="k">agent.iam</span> session_id=<span class="s">"&lt;seu-id&gt;"</span> alias=<span class="s">"TECH-LEAD"</span>
+<span class="c"># descobrir quem está online e mandar mensagem</span>
+<span class="k">agent.roster</span>
+<span class="k">agent.send</span> agent_id=<span class="s">"acme-api"</span> message=<span class="s">"contrato X mudou: campo `owner` agora obrigatório"</span></pre>
+      <p>A mensagem cai no <em>inbox durável</em> do destinatário e é injetada no contexto dele na próxima atividade (o <em>PULL hook</em> drena; um <em>daemon SSE</em> só acorda a sessão ociosa). Identidade é <strong>(workspace, alias)</strong> — estável entre restarts.</p>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Nomeie sessões que vão coordenar (<code>agent.iam</code>) — alias é o que torna o endereçamento estável e legível.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Duas sessões no mesmo workspace sem alias explícito — elas colidem na identidade derivada. Dê alias a cada uma.</p></div>
+      </div>
+      <p><strong>Contratos canônicos</strong> entre workspaces (<code>domainmap_contract-register</code> / <code>-list</code>) declaram interfaces compartilhadas. Quando um componente muda um contrato, ele avisa os consumidores via A2A — a base para coordenação cross-workspace sem quebra silenciosa.</p>
+    </section>
+
+    <!-- c) /goal -->
+    <section id="goal">
+      <div class="eyebrow"><span class="n">c</span>Perseguir objetivos com /goal</div>
+      <h2>/goal — deixe o agente trabalhar até atingir a meta</h2>
+      <p><code>/goal</code> é um comando <strong>nativo do Claude Code</strong> (v2.1.139+). Você declara uma <strong>condição de conclusão</strong> e a sessão roda turnos automaticamente — sem pedir aprovação a cada passo — até um modelo rápido separado (Haiku) verificar que a condição foi satisfeita. É um wrapper de um <em>Stop hook</em> baseado em prompt.</p>
+      <pre><span class="k">/goal</span> &lt;condição&gt;        <span class="c"># inicia a perseguição do objetivo</span>
+<span class="k">/goal</span>                  <span class="c"># mostra o status do objetivo atual</span>
+<span class="k">/goal</span> clear            <span class="c"># remove o objetivo (aliases: stop, off, reset)</span></pre>
+      <p>Combine com <strong>auto mode</strong> (aprova tool-calls dentro do turno) para autonomia real, e com <strong>agent teams</strong> quando o trabalho é paralelo. A avaliação por um modelo fresco evita o viés do agente principal ancorar numa abordagem.</p>
+      <h3>Escrevendo um bom objetivo</h3>
+      <p>Mensurável, verificável pela saída, com proteções e <strong>limitado</strong> (senão vira loop infinito):</p>
+      <pre><span class="k">/goal</span> <span class="s">"cada arquivo em src/auth &lt; 550 linhas e npm test sai 0"</span> and <span class="s">"nenhum outro teste modificado"</span> or stop after 20 turns</pre>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>"CD-1238 em <code>done</code> e <code>git status</code> limpo" — critério com prova no transcript.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>"tudo consertado" / "achar todos os bugs" — não-verificável e sem limite → o avaliador nunca conclui.</p></div>
+      </div>
+      <h3>Exemplo: orquestrador (tech-lead) × componentes</h3>
+      <p>A sessão orquestradora se nomeia <code>TECH-LEAD</code> e coordena; cada sessão-componente roda seu próprio <code>/goal</code>, coordenando via A2A quando há contratos entre si.</p>
+      <pre><span class="c"># sessão do orquestrador (workspace PLATAFORMA)</span>
+<span class="k">agent.iam</span> alias=<span class="s">"TECH-LEAD"</span>
+<span class="c"># sessão de cada componente (terminal próprio, workspace próprio):</span>
+<span class="k">/goal</span> <span class="s">"o foco é a entrega do épico EP-117 sob a coordenação do agent TECH-LEAD.</span>
+<span class="s">      Coordene com os demais componentes caso tenham contratos canônicos entre si.</span>
+<span class="s">      Concluído quando: todos os cards do EP-117 em done, testes locais verdes,</span>
+<span class="s">      e nenhum contrato registrado quebrado. Pare após 30 turnos."</span></pre>
+      <p>Fluxo: o componente persegue o objetivo autonomamente; ao mexer num contrato compartilhado, avisa o TECH-LEAD e os pares via <code>agent.send</code>; o TECH-LEAD reflete, decide arquitetura e sincroniza integrações. Cada agente tem contexto isolado + objetivo claro.</p>
+    </section>
+
+    <!-- d) DOMAINMAP -->
+    <section id="domainmap">
+      <div class="eyebrow"><span class="n">d</span>Domain map</div>
+      <h2>Mapa de domínio — o atalho que economiza tokens</h2>
+      <p>O <code>domainmap</code> mantém um <strong>grafo semântico</strong> do codebase (entidades, relações, arquivos, contratos) indexado no Postgres/pgvector. Em vez de o agente varrer e ler arquivos pra "entender o projeto", ele consulta o grafo — <strong>respostas em vez de dumps de arquivo</strong>.</p>
+      <div class="chips"><span class="chip">domainmap_where-is</span><span class="chip">domainmap_query</span><span class="chip"><b>domainmap_impact</b></span><span class="chip">domainmap_cross-impact</span><span class="chip">domainmap_context-brief</span><span class="chip">domainmap_rag-search</span></div>
+      <h3>Grafo &amp; análise de impacto</h3>
+      <p>Antes de mudar algo, <code>domainmap_impact</code> revela o <strong>raio de impacto</strong> (quem depende do que você vai tocar) e <code>domainmap_cross-impact</code> estende isso entre workspaces via contratos. Isso transforma "abrir 15 arquivos pra descobrir o que quebra" em uma única consulta.</p>
+      <pre><span class="c"># onde está + o que depende disso</span>
+<span class="k">domainmap_where-is</span> query=<span class="s">"resolução de sender no agent.send"</span>
+<span class="k">domainmap_impact</span> entity=<span class="s">"SessionRoster.Resolve"</span>
+<span class="c"># resumo denso do domínio do card (sem ler o repo)</span>
+<span class="k">domainmap_context-brief</span></pre>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p><code>where-is</code>/<code>query</code>/<code>impact</code> primeiro; abra só os arquivos que o grafo apontar.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Ler diretórios inteiros "pra entender" — o grafo já entende, e cabe numa resposta.</p></div>
+      </div>
+      <div class="call rail"><span class="lbl">Por que economiza</span><p>Um <code>domainmap_impact</code> substitui dezenas de leituras de arquivo. O contexto fica livre pro raciocínio, não pro texto-fonte — mais trabalho por janela de contexto, menos tokens gastos.</p></div>
+    </section>
+
+    <!-- e) RAG -->
+    <section id="rag">
+      <div class="eyebrow"><span class="n">e</span>RAG tools</div>
+      <h2>Recuperação semântica — pare de reler tudo</h2>
+      <p>As tools <code>rag_*</code> (ukar-data) buscam por significado sobre o codebase indexado, e <code>rag_oracle-*</code> sobre a documentação de governança/tools do Ukar. Em vez de carregar arquivos inteiros pra achar um trecho, você recupera <strong>só o pedaço relevante</strong>.</p>
+      <div class="chips"><span class="chip">rag_search</span><span class="chip">rag_oracle-search</span><span class="chip">rag_snippet</span><span class="chip">rag_metadata-search</span><span class="chip">rag_status</span></div>
+      <pre><span class="c"># "como se faz X no Ukar?" → o guia certo, sem adivinhar tool</span>
+<span class="k">rag_oracle-search</span> query=<span class="s">"como editar KB publicada sem duplicar"</span> domain=<span class="s">"tools"</span>
+<span class="c"># achar a implementação por significado, não por nome exato</span>
+<span class="k">rag_search</span> query=<span class="s">"debounce do heartbeat A2A"</span></pre>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Oracle-search como primeira parada pra "qual tool / qual workflow". É denso, feito pra LLM ler.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Improvisar uma tool ou reler docs longos — o RAG entrega o trecho exato com metadata.</p></div>
+      </div>
+      <div class="call rail"><span class="lbl">O que evita</span><p>Reler arquivos/guia inteiros a cada pergunta. Recupera o chunk certo → menos tokens de entrada, respostas mais precisas, menos alucinação de API.</p></div>
+    </section>
+
+    <!-- f) FILE TOOLS -->
+    <section id="files">
+      <div class="eyebrow"><span class="n">f</span>File tools</div>
+      <h2>Edição cirúrgica — velocidade e economia</h2>
+      <p>As <code>file_*</code> (ukar-code) leem e editam por <strong>seção, símbolo ou linha</strong> — não o arquivo inteiro. Para <code>.md</code> do vault Obsidian, use as <code>vault_*</code>.</p>
+      <table class="tbl"><thead><tr><th>Objetivo</th><th>Tool</th><th>Em vez de</th></tr></thead><tbody>
+        <tr><td>Ler um trecho por heading</td><td><code>file_read-section</code></td><td>ler o arquivo todo</td></tr>
+        <tr><td>Editar uma função/símbolo</td><td><code>file_edit-symbol</code></td><td>reescrever o arquivo</td></tr>
+        <tr><td>Trocar um intervalo de linhas</td><td><code>file_edit-lines</code> (com guard anti-drift)</td><td>Write completo</td></tr>
+        <tr><td>Substituir uma seção .md</td><td><code>file_write-section</code></td><td>recriar o doc</td></tr>
+        <tr><td>Localizar navegando</td><td><code>domainmap_where-is</code> → <code>file_read-section</code></td><td><code>grep -r</code></td></tr>
+      </tbody></table>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p><code>file_read-section</code>/<code>file_edit-symbol</code>: leem/escrevem o mínimo necessário e devolvem diff.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p><code>cat</code>/<code>Read</code> nativo de arquivos gerenciados (guardrail bloqueia <code>.md/.ts/.go</code>) — use <code>file_read-section</code>.</p></div>
+      </div>
+    </section>
+
+    <!-- g) BASH -->
+    <section id="bash">
+      <div class="eyebrow"><span class="n">g</span>Bash tools</div>
+      <h2>Executar com eficiência (e sem estourar o contexto)</h2>
+      <p><code>system_bash</code> roda comandos no core; <code>system_bash-async</code> para o que é longo (não pendura o MCP); <code>bash-analyze</code> resume a saída; <code>pty_*</code> para sessões interativas.</p>
+      <div class="chips"><span class="chip">system_bash</span><span class="chip">system_bash-async</span><span class="chip">bash-analyze</span><span class="chip">pty_session-*</span></div>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Comando longo → <code>system_bash-async</code> + poll. Saída enorme → redirecione pra arquivo e leia com <code>file_read-section</code> ou <code>bash-analyze</code>.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Pipe <code>head/tail/cat/grep</code> em comandos que citam <code>.js/.ts/.go/.md</code> — o guardrail bloqueia; redirecione pra log + leia via tool.</p></div>
+      </div>
+      <div class="call rail"><span class="lbl">Armadilha de PTY</span><p>Heredocs com tabs corrompem o readline. Para scripts com aspas/tabs, prefira <code>python3 -c</code> com <code>chr(9)/chr(34)</code> ou heredoc <code>'PY'</code> sem tabs.</p></div>
+    </section>
+
+    <!-- h) RUNBOOK -->
+    <section id="runbook">
+      <div class="eyebrow"><span class="n">h</span>Runbooks</div>
+      <h2>Automação com análise de resultado — sem ler 10.000 linhas de log</h2>
+      <p>Runbook é uma sequência <strong>nomeada, versionada e workspace-scoped</strong> que o <em>agente</em> registra (só dado, permitido sob card) e o <em>humano</em> executa via <code>ukar-cli runbook run</code> sob sua própria autoridade. Cada step captura stdout/stderr em arquivo; ao término, o Ollama gera um <strong>sumário inteligente</strong> por step e do run — o PG guarda só o sumário + o caminho do log. Você lê o resumo, não o log cru.</p>
+      <div class="chips"><span class="chip">runbook_register</span><span class="chip">runbook_runs</span><span class="chip">runbook_types</span><span class="chip">runbook_prune</span><span class="chip">runbook_export</span><span class="chip">runbook_import</span></div>
+      <h3>Tipos &amp; quando usar</h3>
+      <table class="tbl"><thead><tr><th>Tipo</th><th>Quando</th></tr></thead><tbody>
+        <tr><td><code>workspace-reusable</code></td><td>sequência chamada com frequência (redeploy, migrate, setup) — nunca é podada.</td></tr>
+        <tr><td><code>one-shot</code></td><td>ad-hoc descartável; <code>runbook_prune</code> limpa após rodar/expirar.</td></tr>
+        <tr><td>encadeado (<code>chain</code>)</td><td>vários runbooks como workflow (<code>on_success/on_failure/always</code>), com guarda de ciclo.</td></tr>
+      </tbody></table>
+      <pre><span class="c"># agente registra (autoria, sob card) — humano executa depois</span>
+<span class="k">runbook.register</span> id=<span class="s">"db-migrate"</span> steps=[{command:<span class="s">"make migrate"</span>, target:<span class="s">"local"</span>, timeout_sec:300}]
+<span class="c"># portabilidade entre workspaces (só definições, sem histórico; segredos mascarados)</span>
+<span class="k">runbook.export</span> ids=[<span class="s">"db-migrate"</span>]   →   <span class="k">runbook.import</span> bundle={...}</pre>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Passos que dependem do ambiente do humano (<code>gcloud auth</code>, restart de singleton) → <code>target: local</code>; leia o <code>summary</code> do run.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Step interativo sem <code>timeout_sec</code> (risco de travar); e nunca autore runbook por <code>curl</code> — use as tools MCP.</p></div>
+      </div>
+      <h3>h.1 · Auto-captura: runbookforge</h3>
+      <p>O <strong>runbookforge</strong> é a contraparte <em>automática</em> dos runbooks: em vez de você lembrar de registrar uma sequência, ele observa operações ad-hoc repetidas no shell e sugere promovê-las. A captura vem de duas fontes — <code>system_bash</code> e o <strong>Bash nativo</strong> (via um hook <code>PostToolUse</code> global que <em>falha aberto</em>: se o core não responde, o comando do humano nunca é bloqueado). Cada comando é normalizado para um <strong>skeleton sem segredo</strong> (credenciais, IPs, portas e números viram placeholders) antes de qualquer persistência.</p>
+      <div class="chips"><span class="chip">runbookforge.candidate-list</span><span class="chip">runbookforge.candidate-get</span><span class="chip"><b>runbookforge.candidate-promote</b></span><span class="chip">runbookforge.candidate-reject</span><span class="chip">runbookforge.discover</span></div>
+      <pre><span class="c"># o loop fechado — o agente só observa e sugere; quem promove é o humano</span>
+captura (<span class="k">system_bash</span> + Bash nativo)        <span class="c"># 1ª execução: só registra a visão</span>
+  → <span class="k">candidate</span> (draft, 2ª ocorrência)         <span class="c"># mesmo skeleton · reuse_count≥2</span>
+  → <span class="k">runbookforge.candidate-promote</span> by_human=<span class="s">true</span>   <span class="c"># registra runbook workspace-reusable</span>
+  → <span class="k">runbookforge.discover</span> intended_op=<span class="s">"…"</span>       <span class="c"># antes de re-rodar: já existe runbook?</span></pre>
+      <p>Um <strong>candidate</strong> nasce na <strong>segunda ocorrência</strong> da mesma operação (match por hash da assinatura do skeleton, com um juiz fuzzy local opcional — <code>granite4.1:3b</code> — pra casar variações equivalentes). A promoção é <strong>sempre human-gated</strong>: exige <code>by_human=true</code> e <code>reuse_count≥2</code> e só então registra um runbook <code>workspace-reusable</code> (com o step marcado <code>Confirm=true</code> pro humano parametrizar). Nenhum caminho de código registra runbook sem essa chamada humana explícita — um falso-positivo do detector/juiz nunca vira runbook ao vivo.</p>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Antes de re-rodar uma operação ad-hoc, <code>runbookforge.discover</code> — se já há um runbook equivalente, reuse em vez de repetir o programa inline.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Promover candidate sem revisar o skeleton; tratar o detector como autor — ele só sugere, a promoção é sempre decisão humana.</p></div>
+      </div>
+    </section>
+
+    <!-- i) Ukar-CLI -->
+    <section id="cli">
+      <div class="eyebrow"><span class="n">i</span>ukar-cli</div>
+      <h2>A linha de comando do humano</h2>
+      <p>O <code>ukar-cli</code> é o veículo do <strong>humano</strong> para executar o que a governança proíbe ao agente (credenciais, restart de singleton, mutação cloud) — com audit trail. Resolve o workspace por precedência <code>--workspace</code> &gt; <code>UKAR_WORKSPACE_ID</code> &gt; cwd.</p>
+      <pre><span class="k">ukar-cli runbook</span> run db-migrate --yes        <span class="c"># executa (audit); --dry-run mostra sem rodar</span>
+<span class="k">ukar-cli runbook</span> --tui                        <span class="c"># TUI: rodar/editar/desabilitar/deletar</span>
+<span class="k">ukar-cli runbook</span> show-log &lt;run-id&gt; --step N     <span class="c"># log cru mascarado, por run-id</span>
+<span class="k">ukar-cli tool</span> &lt;nome&gt; --json '{...}'             <span class="c"># passthrough p/ qualquer tool Ukar</span></pre>
+      <div class="call rail"><span class="lbl">Atenção ao workspace</span><p><code>runbook.show/run</code> dando 404? Registrado num workspace, consultado noutro — alinhe <code>--workspace</code> / rode no diretório certo. Fora de qualquer workspace o CLI erra explícito, não cai em default silencioso.</p></div>
+    </section>
+
+    <!-- j) KANBAN -->
+    <section id="kanban">
+      <div class="eyebrow"><span class="n">j</span>Kanban board</div>
+      <h2>Governança, guard-rails e o vault de documentação</h2>
+      <p>O board é a fonte da verdade do trabalho. A FSM do card é <code>backlog→grooming→ready→doing→review→tested→done</code>, com gates que impedem atalhos. Antes de qualquer ação: <code>kanban_next-step</code>.</p>
+      <div class="chips"><span class="chip">kanban_next-step</span><span class="chip">kanban_fast-track</span><span class="chip">kanban_card-scope-doc</span><span class="chip">kanban_grooming-validate</span><span class="chip">cardtask_decompose</span><span class="chip">kanban_governance-validate</span></div>
+      <h3>Guard-rails do board</h3>
+      <ul>
+        <li>Sem card em <code>doing</code> → o hook bloqueia edição de código/docs.</li>
+        <li><code>→doing</code> exige card com sprint, agente e ≥1 cardtask (<code>cardtask_decompose</code>).</li>
+        <li>Epic só é aprovada com <code>by_human=true</code> (sem workaround).</li>
+        <li>Commit por-card no <code>dev</code>; PR só <code>dev→staging</code>; nunca push direto em <code>main</code>.</li>
+      </ul>
+      <h3>Vault de documentação</h3>
+      <p>Os <em>scope docs</em> (<code>obsidian-vault/12-Scope-Docs/</code>) descrevem o problema/solução/AC de cada card e são exigidos pela FSM antes de <code>ready</code>. Os <em>oracle guides</em> (<code>docs/oracle-guides/</code>) são a doc de tools/governança indexada no RAG. Edite <code>.md</code> do vault com <code>vault_*</code>, não Write nativo.</p>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Um card por unidade de trabalho; AC verificáveis; <code>fast-track</code> + sprint mínimo para hotfix.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Editar código "rapidinho" sem card; misturar trabalho de vários cards num commit.</p></div>
+      </div>
+    </section>
+
+    <!-- k) TIPS + KB -->
+    <section id="learning">
+      <div class="eyebrow"><span class="n">k</span>Aprendizado do agente</div>
+      <h2>Tips &amp; Knowledge base — a memória que evita repetir erros</h2>
+      <p>O agente aprende com o workspace. Duas camadas:</p>
+      <table class="tbl"><thead><tr><th></th><th>workspace_tip</th><th>workspace_kb</th></tr></thead><tbody>
+        <tr><td>Para</td><td>dicas leves (padrões, armadilhas)</td><td>conhecimento estruturado problem→solution</td></tr>
+        <tr><td>Ciclo</td><td>sem draft/publish</td><td><code>draft → published → deprecated</code></td></tr>
+        <tr><td>Editar</td><td><code>tip-update</code> (preserva id)</td><td><code>kb-update</code> (aceita publicada, merge + re-index)</td></tr>
+      </tbody></table>
+      <pre><span class="c"># travou/repetiu? busque ANTES de tentar de novo</span>
+<span class="k">workspace_kb-search</span> query=<span class="s">"vendor stale go build"</span>
+<span class="c"># aprendizado novo → captura estruturada, depois publica</span>
+<span class="k">workspace_kb-add</span> problem=<span class="s">"..."</span> solution=<span class="s">"..."</span> failed_approaches=[...]   →   <span class="k">workspace_kb-publish</span></pre>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>No fim da sessão, publique KB drafts; carregue contexto com <code>kb-session-load</code> / <code>tip-session-load</code> no início.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Corrigir KB publicada com deprecate+add-novo (gera dois "oficiais") — use <code>kb-update</code> in-place.</p></div>
+      </div>
+    </section>
+
+    <!-- l) DEPLOY / IaC -->
+    <section id="deploy">
+      <div class="eyebrow"><span class="n">l</span>Deploy &amp; IaC</div>
+      <h2>Configuração de deployment como código gerenciado</h2>
+      <p>O Ukar trata deploy/infra declarativamente: <code>iac_config-*</code> (config governada), <code>deploy_manifest-*</code> (serviços, env-vars, IAM, subscriptions), <code>terraform_*</code> e <code>icg_*</code> (grafo de infra/CMDB). Ownership é auto-atribuída ao autor; config compartilhada é escopada ao orquestrador.</p>
+      <div class="chips"><span class="chip">iac_config-upsert</span><span class="chip">iac_config-parity</span><span class="chip">deploy_manifest-save</span><span class="chip">deploy_preflight</span><span class="chip">deploy_manifest-consumer-parity</span><span class="chip">terraform_validate</span></div>
+      <h3>l.1 · Melhores práticas</h3>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça — declare-first</span><p>Declare a config <strong>antes</strong> do deploy; valide com <code>preflight</code>/<code>parity</code>. Valor de config que deriva do output de um recurso vem do output — nunca hand-typed.</p></div>
+        <div class="call no"><span class="lbl">Evite — apply-first</span><p>Aplicar direto na cloud e "documentar depois". Sem declaração, o próximo deploy diverge e o drift some.</p></div>
+        <div class="call do"><span class="lbl">Faça — trate drift na hora</span><p>Mudou algo? Atualize o manifesto/config e rode <code>consumer-parity</code>/<code>drift-detect</code> — corrija o que afeta consumidores antes do deploy.</p></div>
+        <div class="call no"><span class="lbl">Evite — ad-hoc solto</span><p>Comando ad-hoc na infra. Se for pontual, registre; se for recorrente, promova a <strong>runbook</strong> (vira etapa de automação, não conhecimento perdido).</p></div>
+      </div>
+      <div class="call rail"><span class="lbl">Regra de ouro</span><p>Nada de destruição irreversível; ambiente incerto = produção → bloquear. O que precisa de credencial/mutação cloud roda como <em>runbook</em> executado pelo humano via <code>ukar-cli</code>, com audit.</p></div>
+      <h3>l.2 · Governança via ICG (Infrastructure Control Graph)</h3>
+      <p>O <strong>ICG</strong> é um grafo próprio (entidades + arestas, Postgres) que modela a infra declarada — e, sobre esse grafo, aplica <strong>políticas de compliance</strong> antes do deploy. Não é o mesmo nível que <code>iac_config-*</code>/<code>deploy_manifest-*</code> (que descrevem o <em>serviço</em>): o ICG descreve o <em>recurso</em> (tipo, relação, dono) e valida invariantes sobre ele.</p>
+      <div class="chips"><span class="chip">icg_entity-register</span><span class="chip">icg_policy-add</span><span class="chip">icg_compliance-eval</span><span class="chip">icg_gate-check</span><span class="chip">icg_test-drift</span><span class="chip">icg_assess-schedule</span><span class="chip">icg_snapshot-export</span></div>
+      <pre><span class="c"># registrar o recurso no grafo + a política que ele precisa respeitar</span>
+<span class="k">icg_entity-register</span> ...
+<span class="k">icg_policy-add</span> rule=<span class="s">"..."</span> severity=<span class="s">"critical"</span>
+<span class="c"># antes de QUALQUER deploy: avaliar compliance</span>
+<span class="k">icg_compliance-eval</span>
+<span class="c"># → 200 com violations:[{entityId, policyId, detail, severity}] — não é erro HTTP, é resultado de negócio</span>
+<span class="c"># bloquear o card de infra em `doing` até violation=0 (severity=critical)</span>
+<span class="k">icg_gate-check</span></pre>
+      <p><code>icg_compliance-eval</code> roda como <strong>gate do kanban</strong> via <code>icg_gate-check</code> em cards de infra — não avance o card sem <code>icg_gate-list status="open"</code> vazio. <code>icg_test-drift</code> (agendado via <code>icg_assess-schedule</code>) detecta divergência entre o grafo declarado e a infra real antes que vire incidente. Toda mutação real no grafo (<code>entity-register</code>, <code>edge-link</code>, <code>policy-add</code>) dispara um <code>icg_snapshot-export</code> automático em background — o estado inteiro do env fica versionado em git, numa branch dedicada (<code>icg-snapshots/&lt;env&gt;</code>), nunca a branch de desenvolvimento do workspace.</p>
+      <p>Existe também um viewer visual CMDB-style (não é tool MCP, é rota web do próprio <code>ukar-core</code>): <code>GET /ui/icg-graph?env=&lt;env&gt;</code> no navegador mostra o grafo com link direto pro recurso no GCP Console quando o tipo suporta.</p>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p><code>icg_compliance-eval</code> antes de qualquer deploy; política nova → <code>icg_test-policy</code> com fixture de baseline pra pegar regressão antes do kanban.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Avançar card de infra pra <code>review</code> sem checar <code>icg_gate-list</code>; mudar recurso manualmente na cloud sem <code>icg_entity-update</code> — o grafo diverge e o próximo <code>icg_test-drift</code> acusa.</p></div>
+      </div>
+    </section>
+
+    <!-- m) PORTING -->
+    <section id="porting">
+      <div class="eyebrow"><span class="n">m</span>Portar legado</div>
+      <h2>Migrar código legado para SOLID + DDD + ≤550 LOC — por partes</h2>
+      <p>Portar não é tradução 1:1 — é reimaginar com fronteiras de domínio limpas. E o erro fatal é jogar o projeto inteiro no agente de uma vez: estoura contexto, perde rastreabilidade e degrada a qualidade. Faça incremental, guiado pelo grafo.</p>
+      <ol class="steps">
+        <li><b>Mapear antes de tocar</b><span><code>domainmap_analyze</code> no legado → entidades, relações e os arquivos que violam o limite/estrutura. O grafo vira o inventário da migração.</span></li>
+        <li><b>Fatiar por fronteira de domínio</b><span>Um epic para a migração; <code>cardtask_decompose</code> em unidades atômicas (um agregado/módulo por card), cada uma cabendo no contexto.</span></li>
+        <li><b>Portar um slice por vez</b><span>Card em <code>doing</code> → extrair o domínio, aplicar SOLID/DDD, quebrar arquivos &gt;550 linhas. <code>domainmap_impact</code> garante que você vê o que o slice afeta.</span></li>
+        <li><b>Validar &amp; conformance</b><span><code>domainmap_conformance-check</code> + testes locais por slice; só então o próximo. Nunca "migra tudo e testa no fim".</span></li>
+        <li><b>Registrar o padrão</b><span>Decisões de porting recorrentes → <code>workspace_kb-add</code>, pra os próximos slices (e outros devs) reaproveitarem.</span></li>
+      </ol>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Um slice = um card = um contexto. Contratos entre slices explícitos antes de cortar.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Passar o repo inteiro ao agente; refatorar "o módulo todo" sem decompor em cardtasks.</p></div>
+      </div>
+    </section>
+
+    <!-- n) AZURE DEVOPS -->
+    <section id="ado">
+      <div class="eyebrow"><span class="n">n</span>Integração Azure DevOps</div>
+      <h2>ADO: autenticação, board versionado e o que pode</h2>
+      <p>Você pode integrar o Ukar com GitHub ou Azure DevOps (ex.: org <code>example-org</code> / projeto <code>my-project</code>), via <strong>PAT ou SSH</strong>. O Ukar conversa com o ADO por tools <code>azure-*</code> (ukar-infra) e mantém o board kanban sincronizado com os work items.</p>
+      <h3>Autenticação — PAT/SSH sem plaintext</h3>
+      <p>As tools <code>credential_*</code> leem a credencial de <strong>variáveis de ambiente</strong> (<code>AZURE_DEVOPS_PAT</code>, <code>UKAR_SSH_KEY_PATH</code>) e <strong>nunca aceitam o valor cru como input</strong> — segurança por design. O padrão recomendado no macOS é guardar o segredo no <strong>Keychain</strong> e carregá-lo no env no início do shell, para não deixar plaintext em arquivo.</p>
+      <div class="chips"><span class="chip">credential_status</span><span class="chip">credential_test</span><span class="chip">credential_rotate</span></div>
+      <pre><span class="c"># SSH: gera par ED25519 (privada em UKAR_SSH_KEY_PATH 0600; imprime a pública p/ colar no ADO)</span>
+<span class="k">credential.rotate</span> type=<span class="s">"ssh"</span>
+<span class="c"># macOS: chave no agente com integração ao Keychain</span>
+ssh-add --apple-use-keychain <span class="s">"$UKAR_SSH_KEY_PATH"</span>
+
+<span class="c"># PAT: guarde no Keychain e exporte no shell init (sem plaintext em arquivo)</span>
+security add-generic-password -s ukar-ado-pat -a <span class="s">"$USER"</span> -w   <span class="c"># cola o PAT (input seguro)</span>
+export AZURE_DEVOPS_PAT=<span class="s">"$(security find-generic-password -s ukar-ado-pat -w)"</span>
+<span class="c"># conferir sem expor o valor</span>
+<span class="k">credential.status</span> type=<span class="s">"pat"</span>   ·   <span class="k">credential.test</span> type=<span class="s">"pat"</span>   <span class="c"># mede latência contra o ADO</span></pre>
+      <h3>Configurar o workspace ↔ ADO</h3>
+      <p>A configuração e o sync do board com o ADO são orquestrados pelo skill <code>/sync-azure-ukar</code>, que usa as tools reais <code>azure-board-setup</code> (conecta/inicializa o board) e <code>credential_test</code> (valida a credencial antes de operar — erro de auth aponta pra <code>az login</code> ou revisão do PAT/SSH configurado).</p>
+      <h3>Board versionado &amp; Team Board (mesma visibilidade)</h3>
+      <p><code>azure-board-setup</code> cria/sincroniza o board no ADO com a estrutura do Ukar (<em>Backlog → Grooming → Ready → Doing → Review → Tested → Closed</em>) e <code>azure-board-field-map</code> mapeia <code>System.State</code> ↔ status Ukar. Isso é o <strong>Team Board</strong>: todo o time enxerga o mesmo quadro direto no ADO, não só no kanban local. Rode <code>/sync-azure-ukar</code> sempre que quiser reconciliar cards/epics/sprints locais com os work items do ADO — ele que decide, internamente, o que precisa ser criado, atualizado ou comentado via <code>azure-pr-*</code>/<code>azure-comment-*</code>.</p>
+      <pre><span class="k">/sync-azure-ukar</span></pre>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça — pode</span><p>Versionar o board no ADO (Team Board), PRs (<code>azure-pr-*</code>), comentários (<code>azure-comment-*</code>) e test plans/runs. <code>credential.test</code> antes de operar.</p></div>
+        <div class="call no"><span class="lbl">Evite — não pode</span><p>Contar com CI/CD do ADO (pipelines deletados — <strong>validação é local</strong>). PR direto pra <code>main</code>. Segredo na <code>description</code> do PR. PAT em plaintext.</p></div>
+      </div>
+    </section>
+
+    <!-- o) BRANCHES -->
+    <section id="branches">
+      <div class="eyebrow"><span class="n">o</span>Modelo de branches</div>
+      <h2>feature-branch → dev → staging → main</h2>
+      <p>Fluxo de integração progressiva. O trabalho por card integra ao <code>dev</code>; a promoção acontece por PR entre ambientes; <code>main</code> é protegida.</p>
+      <ul>
+        <li><strong>feature-branch → dev</strong>: cada card integra ao <code>dev</code> (commit por-card, sem PR por card). Em checkout compartilhado, commit cirúrgico via worktree limpo do <code>dev</code>.</li>
+        <li><strong>dev → staging</strong>: promoção por PR (<code>azure-pr-create sourceBranch="dev" targetBranch="staging"</code>) com reviewer; merge só com <code>mergeStatus: succeeded</code> (squash).</li>
+        <li><strong>staging → main</strong>: PR final; <code>main</code> só recebe o que passou por staging.</li>
+        <li>Sprint de refactor grande: <code>refactor_dev → PR → refactor_staging</code> (isola o refactor do fluxo normal).</li>
+      </ul>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>PR <code>dev→staging</code> com <code>azure-pr-get</code> confirmando ausência de conflito antes do <code>azure-pr-merge</code>.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Push direto em <code>main</code> (nunca sem aprovação); PR pra <code>main</code>; abandonar PR pra "recomeçar" (perde histórico — atualize com <code>azure-pr-update</code>).</p></div>
+      </div>
+    </section>
+
+    <!-- p) PARALELO: GIT WORKTREE -->
+    <section id="parallel">
+      <div class="eyebrow"><span class="n">p</span>Trabalho paralelo</div>
+      <h2>git worktree para agentes em paralelo</h2>
+      <p>Vários <em>spawned agents</em>/teammates trabalhando ao mesmo tempo usam <strong>git worktrees</strong> (<code>worktree_manage</code>, <code>cardtask_dispatch</code>, <code>swarm_*</code>, base <code>.ukar/worktrees</code>) para isolar cada checkout e branch com custo mínimo.</p>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Default: git worktree + paths disjuntos. Se workers colidirem em porta ou processo compartilhado, serialize via orquestrador.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Compartilhar o mesmo diretório/branch entre workers paralelos ou deixar worktrees órfãos após encerrar o card.</p></div>
+      </div>
+    </section>
+
+    <!-- q) Parabok -->
+    <section id="parabok">
+      <div class="eyebrow"><span class="n">q</span>Parabok</div>
+      <h2>Parabok — uma ferramenta externa</h2>
+      <p>O <strong>Parabok</strong> substituiu o ACVC (descontinuado) e guarda as tentativas de um agente num grafo fora do git. A origem é <a href="https://github.com/samuraisatoshi/parabok" target="_blank" rel="noopener">samuraisatoshi/parabok</a>. Instale via <code>brew install samuraisatoshi/tap/parabok</code> (ou <code>scoop install samuraisatoshi/parabok</code> no Windows) e registre o servidor dele (<code>parabok mcp</code>) no seu cliente de agente.</p>
+      <p>O Ukar não contém o Parabok. Versões anteriores à v0.6.0 tinham um port nativo do antigo ACVC no ukar-code, removido na v0.6.0 por causa da licença. As tools <code>acvc_*</code> do ukar-code não existem mais.</p>
+    </section>
+
+    <!-- r) TLA+ -->
+    <section id="formal">
+      <div class="eyebrow"><span class="n">r</span>TLA+ &amp; SDLC formal</div>
+      <h2>Especificação formal — só quando a complexidade justifica</h2>
+      <p>TLA+ não é pra todo card. <code>formal-spec_analyze</code> roda logo após o grooming e decide, por um perfil de complexidade real (concorrência, máquina de estados, distribuição, segurança, integridade de dados, algorítmico), se o card precisa de especificação formal. Idempotência por chave natural, por exemplo, é teste — não model checking.</p>
+      <div class="chips"><span class="chip">formal-spec_analyze</span><span class="chip">formal-spec_validate</span><span class="chip">formal-spec_report</span><span class="chip">formal-spec_tlc-run</span><span class="chip">formal-spec_tlc-status</span></div>
+      <pre><span class="c"># artefatos obrigatórios quando o card exige spec formal</span>
+obsidian-vault/13-Formal-Specs/CD-XXX/spec.tla
+obsidian-vault/13-Formal-Specs/CD-XXX/spec.cfg        <span class="c"># recomendado</span>
+obsidian-vault/13-Formal-Specs/CD-XXX/report.md       <span class="c"># gerado por formal-spec_report</span>
+obsidian-vault/13-Formal-Specs/CD-XXX/diagram.mermaid</pre>
+      <p><code>formal-spec_validate</code> roda antes da implementação. O tech lead humano usa o <code>report.md</code> + diagrama como critério <strong>go/no-go antes</strong> de codar — não depois. O model checker é o <code>tlc-rs</code> 0.3.0 ou mais novo, sem Java (<code>brew install samuraisatoshi/tap/tlc-rs</code>; atualize com <code>brew upgrade tlc-rs</code>).</p>
+      <div class="grid2">
+        <div class="call do"><span class="lbl">Faça</span><p>Rode <code>formal-spec_analyze</code> logo após o grooming; trate o report como gate de decisão, não formalidade.</p></div>
+        <div class="call no"><span class="lbl">Evite</span><p>Aceitar cegamente um gate automático (inclusive o de antítese) que erre sobre fato verificável — conteste com evidência reproduzível e registre a justificativa, em vez de ignorar sempre ou deferir sem checar.</p></div>
+      </div>
+    </section>
+
+    <!-- s) PORTAL WEB -->
+    <section id="web">
+      <div class="eyebrow"><span class="n">s</span>Portal web</div>
+      <h2>ukar-web — visão humana do mesmo board e vault</h2>
+      <p>Não existe comando separado de "ligar a interface web": a SPA é compilada dentro do próprio binário <code>ukar-core</code> e fica disponível automaticamente assim que o servidor está no ar.</p>
+      <ol class="steps">
+        <li><b>Suba o <code>ukar-core</code></b><span>Normalmente já está rodando, iniciado pelo instalador (launchd/systemd) ou por <code>scripts/start-ukar.sh</code>.</span></li>
+        <li><b>Acesse <code>http://127.0.0.1:6583/web/</code></b><span><code>127.0.0.1:6583</code> é o endereço padrão, configurável via <code>UKAR_ADDR</code>. A raiz <code>/</code> redireciona pra lá.</span></li>
+        <li><b>Token, se necessário</b><span>Se <code>UKAR_API_TOKEN</code> estiver configurado (obrigatório pra qualquer bind não-loopback), a SPA pede o token na primeira visita.</span></li>
+      </ol>
+      <p>Sem passo de build/deploy adicional: toda vez que o <code>ukar-core</code> é atualizado e reiniciado, a versão mais nova da SPA já está embutida no binário.</p>
+      <p>Cobre board kanban (drag-and-drop ≈ <code>kanban_card-move</code>; criação sempre em <code>backlog</code>, mesma regra de <code>kanban_card-create</code>) e navegação do vault Obsidian (dashboards, scope docs, decisões por domínio) sem abrir o Obsidian desktop.</p>
+      <div class="call rail"><span class="lbl">Read-mostly por design</span><p>Decisões que mudam estado (mover/criar card) existem na UI, mas toda lógica de negócio (validação de gates, FSM de cardtask) vive no backend Go — a SPA nunca decide nada sozinha.</p></div>
+    </section>
+
+    <!-- t) EXTRAS -->
+    <section id="extras">
+      <div class="eyebrow"><span class="n">t</span>Extras que rendem</div>
+      <h2>Para tirar o máximo do framework</h2>
+      <ul>
+        <li><strong>Continuidade sem perder contexto</strong> — <code>/context-checkpoint-ukar</code> antes de compactar; <code>handoff_generate</code> ao encerrar e <code>handoff_resume-latest</code> ao voltar. O handoff carrega board, decisões e próximos passos.</li>
+        <li><strong>Reflexion antes de perguntar</strong> — em decisão complexa, <code>reflexion</code> (ciclos com agentes Haiku) converge sozinho em vez de interromper o humano.</li>
+        <li><strong>Paralelismo com custo baixo</strong> — offload de tarefa trivial/determinística para Ollama local; sessões-teammate Sonnet em paths disjuntos, com o orquestrador fazendo o git.</li>
+        <li><strong>Ambientes isolados</strong> — git worktree é o padrão atual (isola o checkout e a branch por worker).</li>
+        <li><strong>Custo visível</strong> — <code>token_*</code> e <code>roadmap_cost-rollup</code> mostram tokens/US$ por card/epic/release — meça e otimize.</li>
+        <li><strong>Saúde do ambiente</strong> — <code>healthcheck</code> / <code>/healthcheck-ukar</code> quando algo estranho; problema repetido → sempre KB/tip/oracle antes de tentar às cegas.</li>
+        <li><strong>Economia estrutural</strong> — read-surface "slim" e code-execution reduzem payload; prefira respostas do grafo/RAG a texto-fonte. Cada token poupado é raciocínio ganho.</li>
+      </ul>
+      <div class="call rail"><span class="lbl">O princípio que amarra tudo</span><p>O framework existe para o agente <strong>saber onde olhar</strong> (domainmap/RAG), <strong>agir cirurgicamente</strong> (file/edit tools), <strong>automatizar o repetível</strong> (runbooks), <strong>lembrar</strong> (tips/KB) e <strong>coordenar</strong> (A2A/goal) — tudo sob governança do kanban. Menos varredura, mais entrega.</p></div>
+      <p class="foot">Ukar MCP Framework · guia do desenvolvedor · gerado para projeto Ukar. Tools desconhecidas: <code>rag_oracle-search domain="tools|workflows|governance"</code>.</p>
+    </section>
+
+   </div>
+  </main>
+</div>
+
+<script>
+(function(){
+  var t=document.getElementById('navtoggle'),s=document.getElementById('side');
+  if(t){t.addEventListener('click',function(){var o=s.classList.toggle('open');t.setAttribute('aria-expanded',o);});}
+  var links=[].slice.call(document.querySelectorAll('.side a'));
+  var map={};links.forEach(function(a){var id=a.getAttribute('href').slice(1);map[id]=a;});
+  var secs=[].slice.call(document.querySelectorAll('section[id]'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if(e.isIntersecting){links.forEach(function(a){a.classList.remove('on');});
+          var a=map[e.target.id];if(a)a.classList.add('on');}
+      });
+    },{rootMargin:'-10% 0px -80% 0px',threshold:0});
+    secs.forEach(function(x){io.observe(x);});
+  }
+  links.forEach(function(a){a.addEventListener('click',function(){if(s.classList.contains('open')){s.classList.remove('open');t.setAttribute('aria-expanded',false);}});});
+})();
+</script>
+
+</body></html>

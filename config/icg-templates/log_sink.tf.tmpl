@@ -1,0 +1,6 @@
+resource "google_logging_project_sink" "{{.Name}}" {
+  name    = "{{.Name}}"
+{{if .Meta.project}}  project = "{{.Meta.project}}"
+{{end}}
+{{if .Meta.destination}}  destination = "{{.Meta.destination}}"
+{{end}}}

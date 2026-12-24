@@ -1,0 +1,157 @@
+// Bounded 1-2 hop GraphRAG expansion, deduplication, token-budget packing,
+// and edge-closure formal specification.
+
+type Node;
+
+type Hop = 0..=4;
+type Tokens = 0..=10;
+
+const MAX_HOPS: Hop;
+const MAX_BUDGET: Tokens;
+const BUG_UNBOUNDED_HOPS: Bool;
+const BUG_BUDGET_OVERFLOW: Bool;
+const BUG_DANGLING_EDGE: Bool;
+
+struct State {
+    phase: Int, // 0=seed, 1=expand, 2=pack, 3=edges, 4=done
+    seen: Set<Node>,
+    packed: Set<Node>,
+    max_hop_seen: Hop,
+    packed_tokens: Tokens,
+    edge_endpoints: Set<Node>,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: 0,
+            seen: {},
+            packed: {},
+            max_hop_seen: 0,
+            packed_tokens: 0,
+            edge_endpoints: {},
+        }
+    }
+
+    action add_seed(self, n: Node) -> State {
+        require self.phase == 0;
+        Self {
+            ..self,
+            seen: self.seen | {n},
+        }
+    }
+
+    action expand_hop(self, n: Node, h: Hop) -> State {
+        require self.phase == 0 || self.phase == 1;
+        require self.seen.len() > 0;
+        require h >= 1;
+        require BUG_UNBOUNDED_HOPS || h <= MAX_HOPS;
+        let next_max = if h > self.max_hop_seen { h } else { self.max_hop_seen };
+        Self {
+            ..self,
+            phase: 1,
+            seen: self.seen | {n},
+            max_hop_seen: next_max,
+        }
+    }
+
+    action pack_node(self, n: Node, cost: Tokens) -> State {
+        require self.phase == 1 || self.phase == 2;
+        require n in self.seen;
+        require !(n in self.packed);
+        require cost >= 1 && cost <= 4;
+        require BUG_BUDGET_OVERFLOW || self.packed_tokens + cost <= MAX_BUDGET;
+        let next_tok = if self.packed_tokens + cost <= 10 { self.packed_tokens + cost } else { 10 };
+        Self {
+            ..self,
+            phase: 2,
+            packed: self.packed | {n},
+            packed_tokens: next_tok,
+        }
+    }
+
+    action emit_edge(self, u: Node, v: Node) -> State {
+        require self.phase == 2 || self.phase == 3;
+        require u in self.seen && v in self.seen;
+        require BUG_DANGLING_EDGE || (u in self.packed && v in self.packed);
+        Self {
+            ..self,
+            phase: 3,
+            edge_endpoints: self.edge_endpoints | {u, v},
+        }
+    }
+
+    action finish(self) -> State {
+        require self.phase == 2 || self.phase == 3;
+        Self {
+            ..self,
+            phase: 4,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            any n: Node { self.add_seed(n) },
+            any n: Node, h: 1..=3 { self.expand_hop(n, h) },
+            any n: Node, c: 1..=4 { self.pack_node(n, c) },
+            any u: Node, v: Node { self.emit_edge(u, v) },
+            self.finish(),
+        }
+    }
+
+    fn hop_bounded(self) -> Bool {
+        self.max_hop_seen <= MAX_HOPS
+    }
+
+    fn budget_respected(self) -> Bool {
+        self.packed_tokens <= MAX_BUDGET
+    }
+
+    fn edges_closed_over_packed(self) -> Bool {
+        all n: Node { n in self.edge_endpoints ==> n in self.packed }
+    }
+
+    fn packed_subset_seen(self) -> Bool {
+        all n: Node { n in self.packed ==> n in self.seen }
+    }
+}
+
+model safe_model {
+    type Node = {n1, n2, n3};
+    const MAX_HOPS = 2;
+    const MAX_BUDGET = 6;
+    const BUG_UNBOUNDED_HOPS = false;
+    const BUG_BUDGET_OVERFLOW = false;
+    const BUG_DANGLING_EDGE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::hop_bounded,
+        State::budget_respected,
+        State::edges_closed_over_packed,
+        State::packed_subset_seen,
+    ];
+    deadlock = false;
+}
+
+model trace_model {
+    ..safe_model;
+}
+
+model bug_unbounded_hops {
+    ..safe_model;
+    const BUG_UNBOUNDED_HOPS = true;
+    expect = invariant(State::hop_bounded);
+}
+
+model bug_budget_overflow {
+    ..safe_model;
+    const BUG_BUDGET_OVERFLOW = true;
+    expect = invariant(State::budget_respected);
+}
+
+model bug_dangling_edge {
+    ..safe_model;
+    const BUG_DANGLING_EDGE = true;
+    expect = invariant(State::edges_closed_over_packed);
+}

@@ -1,0 +1,15 @@
+version: 1
+wrappers:
+  - fqn: github.com/samuraisatoshi/ukar/internal/infra/httpapi.RequireToken
+    applied_in: github.com/samuraisatoshi/ukar/internal/app.NewServer
+    covers:
+      - github.com/samuraisatoshi/ukar/internal/infra/httpapi
+      - github.com/samuraisatoshi/ukar/internal/infra/webui
+    exclude_packages: []
+    exclude_handlers:
+      - github.com/samuraisatoshi/ukar/internal/infra/httpapi.HealthHandler
+      - github.com/samuraisatoshi/ukar/internal/infra/httpapi.LoginHandler
+      - github.com/samuraisatoshi/ukar/internal/infra/webui.cacheImmutable
+      - github.com/samuraisatoshi/ukar/internal/infra/webui.registerGuides
+      - github.com/samuraisatoshi/ukar/internal/infra/webui.serveSPAIndex
+    reason: NewServer wraps all HTTP routes with httpapi.RequireToken except the pinned open health, login, and static web asset routes.

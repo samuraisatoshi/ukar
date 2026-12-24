@@ -1,0 +1,12 @@
+version: "1"
+agents:
+  - name: deploy-agent
+    domain: deploy
+    port: 8001
+    tool_filter:
+      - "deploy-*"
+  - name: kanban-agent
+    domain: kanban
+    port: 8002
+    tool_filter:
+      - "kanban-*"

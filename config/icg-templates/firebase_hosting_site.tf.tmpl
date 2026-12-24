@@ -1,0 +1,6 @@
+resource "google_firebase_hosting_site" "{{.Name}}" {
+  provider = google-beta
+{{if .Meta.project}}  project  = "{{.Meta.project}}"
+{{end}}
+  site_id  = "{{.Name}}"
+}

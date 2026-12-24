@@ -1,0 +1,81 @@
+name: UKAR CI
+
+on:
+  push:
+    branches:
+      - main
+      - 'release/**'
+  pull_request:
+    branches:
+      - main
+      - 'release/**'
+
+permissions:
+  contents: read
+
+jobs:
+  harness-and-mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Check compiled harness trees for drift
+        run: node scripts/compile-harnesses.mjs --check
+      - name: Run harness compiler tests
+        run: node scripts/compile-harnesses.test.js
+      - name: Run multi-harness registrar tests
+        run: node scripts/register-all.test.js
+      - name: Verify Homebrew and winget manifest templates
+        run: bash packaging/render_test.sh
+      - name: Build and test ukar-mcp
+        run: |
+          cd ukar-mcp
+          npm ci
+          npm run build
+          npm test
+      - name: Check embedded MCP catalog for drift
+        run: |
+          npm --prefix ukar-mcp run export-catalog
+          git diff --exit-code internal/infra/mcphttp/catalog/tool-catalog.json
+      - name: Build and test ukar-web
+        run: |
+          set -euo pipefail
+          (cd ukar-web && npm ci && npm test && npm run build)
+          git checkout -- internal/infra/webui/spa/index.html
+          rm -rf internal/infra/webui/spa/assets internal/infra/webui/spa/favicon.svg
+
+  go-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Run go vet
+        run: go vet -mod=mod ./...
+      - name: Run core architecture and unit tests
+        run: go test -mod=mod ./internal/archtest/... ./internal/infra/mcphttp/... ./internal/domain/kanban/... ./cmd/ukar-cli/... ./cmd/ukar-core/... ./internal/app/context/...
+
+  public-hygiene:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Run public hygiene gate
+        run: bash scripts/public-hygiene-gate.sh --strict
+      - name: Run Gitleaks secret scan
+        run: |
+          set -euo pipefail
+          VER="8.24.2"
+          BASE_URL="https://github.com/gitleaks/gitleaks/releases/download/v${VER}"
+          curl -fsSL -o /tmp/gitleaks.tar.gz "${BASE_URL}/gitleaks_${VER}_linux_x64.tar.gz"
+          curl -fsSL -o /tmp/gitleaks_checksums.txt "${BASE_URL}/gitleaks_${VER}_checksums.txt"
+          (cd /tmp && grep "gitleaks_${VER}_linux_x64.tar.gz" gitleaks_checksums.txt | sed "s/gitleaks_${VER}_linux_x64.tar.gz/gitleaks.tar.gz/" | sha256sum -c -)
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          /tmp/gitleaks detect --source . --config .gitleaks.toml --redact --no-banner --exit-code 1

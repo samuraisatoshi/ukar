@@ -1,0 +1,5 @@
+DROP INDEX IF EXISTS idx_context_failed_attempts_ws_created;
+DROP INDEX IF EXISTS idx_context_failed_attempts_ws_session_fp;
+DROP INDEX IF EXISTS idx_context_failed_attempts_ws_session_created;
+DROP INDEX IF EXISTS idx_context_failed_attempts_ws_card_fp;
+DROP TABLE IF EXISTS context_failed_attempts;

@@ -1,0 +1,301 @@
+{{define "content"}}
+<div id="modal-root"></div>
+
+<!-- Header -->
+<div class="flex items-center gap-3 mb-5">
+  <a href="/ui/workspaces" class="text-xs text-blue-600 hover:underline">← Workspaces</a>
+  <span class="text-gray-300">/</span>
+  <h1 class="ukar-page-title">{{.Data.WS.Name}}</h1>
+  <span class="text-xs font-mono text-gray-400">{{.Data.WS.ID}}</span>
+  <div class="ml-auto flex gap-2">
+    <button hx-get="/ui/api/workspaces/{{.Data.WS.ID}}/edit-form"
+            hx-target="#modal-root" hx-swap="innerHTML"
+            class="ukar-btn ukar-btn-outline">Edit</button>
+    <button hx-delete="/ui/api/workspaces/{{.Data.WS.ID}}"
+            hx-confirm="Delete workspace {{.Data.WS.ID}}? This cannot be undone."
+            class="ukar-btn ukar-btn-danger">Delete</button>
+  </div>
+</div>
+
+<!-- Tab navigation -->
+<div class="ukar-tabs" id="ws-tabs">
+  <button class="ukar-tab active" id="tab-btn-overview"
+          onclick="wsTab('overview')">Overview</button>
+  <button class="ukar-tab" id="tab-btn-branches"
+          hx-get="/ui/api/workspaces/{{.Data.WS.ID}}/branches"
+          hx-target="#ws-tab-content" hx-swap="innerHTML"
+          onclick="wsTab('branches')">Branches</button>
+  <button class="ukar-tab" id="tab-btn-terminal"
+          onclick="wsTab('terminal')">Terminal</button>
+</div>
+
+<div id="ws-tab-content">
+  {{template "ws-overview" .}}
+</div>
+
+<!-- Terminal tab content (hidden, revealed by JS) -->
+<div id="ws-terminal-panel" style="display:none">
+  <div class="ukar-card p-6">
+    <h2 class="text-sm font-semibold text-gray-700 mb-3">Terminal</h2>
+    <p class="text-xs text-gray-500 mb-4">Open a PTY session scoped to this workspace directory.</p>
+    <a href="/ui/pty?workspace_dir={{.Data.WS.Directory}}"
+       class="ukar-btn ukar-btn-primary">▶ Open Terminal</a>
+    {{if .Data.WS.Directory}}
+    <p class="text-xs text-gray-400 mt-3 font-mono">{{.Data.WS.Directory}}</p>
+    {{end}}
+  </div>
+</div>
+
+
+
+{{end}}
+
+{{define "ws-overview"}}
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+
+  <!-- General -->
+  <div class="ukar-card p-5">
+    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">General</h2>
+    <dl class="space-y-2.5 text-xs">
+      <div class="flex justify-between">
+        <dt class="text-gray-500">Status</dt>
+        <dd class="font-medium"><span class="badge badge-{{print .Data.WS.Status}}">{{.Data.WS.Status}}</span></dd>
+      </div>
+      <div class="flex justify-between">
+        <dt class="text-gray-500">Active Env</dt>
+        <dd class="font-medium">{{if .Data.WS.ActiveEnv}}{{.Data.WS.ActiveEnv}}{{else}}—{{end}}</dd>
+      </div>
+      <div class="flex justify-between">
+        <dt class="text-gray-500">Language</dt>
+        <dd class="font-medium">{{if .Data.WS.PrimaryLanguage}}{{.Data.WS.PrimaryLanguage}}{{else}}—{{end}}</dd>
+      </div>
+      <div class="flex justify-between">
+        <dt class="text-gray-500">Tech Stack</dt>
+        <dd class="font-medium">{{if .Data.WS.TechStack}}{{.Data.WS.TechStack}}{{else}}—{{end}}</dd>
+      </div>
+      <div class="flex justify-between">
+        <dt class="text-gray-500">Deploy target</dt>
+        <dd class="font-mono">{{if .Data.WS.DeployTarget}}{{.Data.WS.DeployTarget}}{{else}}—{{end}}</dd>
+      </div>
+      {{if .Data.WS.Description}}
+      <div class="pt-2 border-t border-gray-100">
+        <dt class="text-gray-500 mb-1">Description</dt>
+        <dd class="text-gray-700">{{.Data.WS.Description}}</dd>
+      </div>
+      {{end}}
+    </dl>
+
+    <!-- Edit form -->
+    <form class="mt-5 space-y-2.5 border-t border-gray-100 pt-4 text-xs"
+          hx-patch="/ui/api/workspaces/{{.Data.WS.ID}}"
+          hx-ext="json-enc"
+          hx-target="#patch-result" hx-swap="innerHTML">
+      <div>
+        <label class="block text-gray-500 mb-1">Name</label>
+        <input type="text" name="name" value="{{.Data.WS.Name}}" class="ukar-input">
+      </div>
+      <div>
+        <label class="block text-gray-500 mb-1">Description</label>
+        <input type="text" name="description" value="{{.Data.WS.Description}}" class="ukar-input" placeholder="Optional description">
+      </div>
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="block text-gray-500 mb-1">Language</label>
+          <input type="text" name="primary_language" value="{{.Data.WS.PrimaryLanguage}}" class="ukar-input" placeholder="Go, TS…">
+        </div>
+        <div>
+          <label class="block text-gray-500 mb-1">Tech Stack</label>
+          <input type="text" name="tech_stack" value="{{.Data.WS.TechStack}}" class="ukar-input" placeholder="HTMX, Postgres…">
+        </div>
+        <div>
+          <label class="block text-gray-500 mb-1">Deploy target</label>
+          <input type="text" name="deploy_target" value="{{.Data.WS.DeployTarget}}" class="ukar-input" placeholder="Cloud Run…">
+        </div>
+        <div>
+          <label class="block text-gray-500 mb-1">Repo type</label>
+          <input type="text" name="repo_type" value="{{.Data.WS.RepoType}}" class="ukar-input" placeholder="mono, poly…">
+        </div>
+      </div>
+      <div>
+        <label class="block text-gray-500 mb-1">Active Env</label>
+        <input type="text" name="active_env" value="{{.Data.WS.ActiveEnv}}" class="ukar-input" placeholder="dev, staging…">
+      </div>
+      <div class="flex items-center gap-3">
+        <button type="submit" class="ukar-btn ukar-btn-primary">Save</button>
+        <span id="patch-result" class="text-xs text-gray-500"></span>
+      </div>
+    </form>
+  </div>
+
+  <!-- Codebase -->
+  <div class="ukar-card p-5">
+    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">Codebase</h2>
+    <dl class="space-y-2.5 text-xs">
+      <div class="flex justify-between gap-4">
+        <dt class="text-gray-500 shrink-0">Directory</dt>
+        <dd class="font-mono truncate text-right">{{.Data.WS.Directory}}</dd>
+      </div>
+      <div class="flex justify-between">
+        <dt class="text-gray-500">Repo type</dt>
+        <dd class="font-mono">{{if .Data.WS.RepoType}}{{.Data.WS.RepoType}}{{else}}—{{end}}</dd>
+      </div>
+      {{if .Data.GitState.Branch}}
+      <div class="flex justify-between">
+        <dt class="text-gray-500">Branch</dt>
+        <dd class="font-mono bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">{{.Data.GitState.Branch}}</dd>
+      </div>
+      {{end}}
+      {{if .Data.GitState.ShortSHA}}
+      <div class="flex justify-between gap-4">
+        <dt class="text-gray-500 shrink-0">HEAD</dt>
+        <dd class="font-mono truncate text-right text-gray-600">
+          <span class="text-gray-400">{{.Data.GitState.ShortSHA}}</span>
+          {{if .Data.GitState.Subject}}<span class="ml-1">{{.Data.GitState.Subject}}</span>{{end}}
+        </dd>
+      </div>
+      {{end}}
+      {{if not .Data.GitState.Branch}}
+      <p class="text-gray-400 italic">No git repository found.</p>
+      {{end}}
+    </dl>
+  </div>
+
+  <!-- Environment Variables -->
+  <div class="ukar-card p-5">
+    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">
+      Environment Variables <span class="ml-1 font-normal text-gray-400">(secrets masked)</span>
+    </h2>
+    {{if .Data.MaskedEnvs}}
+    <dl class="space-y-1.5 text-xs">
+      {{range $k, $v := .Data.MaskedEnvs}}
+      <div class="flex justify-between gap-4">
+        <dt class="font-mono text-gray-600 truncate">{{$k}}</dt>
+        <dd class="font-mono text-gray-400 truncate text-right">{{$v}}</dd>
+      </div>
+      {{end}}
+    </dl>
+    {{else}}
+    <p class="text-xs text-gray-400">No environment variables set.</p>
+    {{end}}
+  </div>
+
+  <!-- Components -->
+  <div class="ukar-card p-5">
+    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">Components</h2>
+    {{if .Data.Components}}
+    <ul class="space-y-1.5 mb-4">
+      {{range .Data.Components}}
+      <li class="flex items-center gap-3 text-xs">
+        <span class="font-mono text-gray-700">{{.ID}}</span>
+        <span class="text-gray-500">{{.Name}}</span>
+        <span class="ml-auto flex gap-2">
+          <a href="/ui/workspaces/{{.ID}}" class="text-blue-500 hover:underline">View</a>
+          <button hx-delete="/ui/api/workspaces/{{$.Data.WS.ID}}/components/{{.ID}}"
+                  hx-confirm="Unlink {{.ID}}?"
+                  class="text-red-400 hover:text-red-600">Unlink</button>
+        </span>
+      </li>
+      {{end}}
+    </ul>
+    {{else}}
+    <p class="text-xs text-gray-400 mb-4">No components linked.</p>
+    {{end}}
+    <form hx-post="/ui/api/workspaces/{{.Data.WS.ID}}/components"
+          hx-target="#link-result" hx-swap="innerHTML"
+          class="flex gap-2 items-end border-t border-gray-100 pt-3">
+      <div class="flex-1">
+        <label class="block text-xs text-gray-500 mb-1">Link Component</label>
+        <input type="text" name="component_id" required placeholder="WORKSPACE_ID" class="ukar-input">
+      </div>
+      <button type="submit" class="ukar-btn ukar-btn-outline">+ Link</button>
+    </form>
+    <div id="link-result"></div>
+  </div>
+
+  <!-- Cloud Projects -->
+  {{if .Data.WS.CloudProjects}}
+  <div class="ukar-card p-5 lg:col-span-2">
+    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-4">Cloud Projects</h2>
+    <table class="sprint-table">
+      <thead><tr>
+        <th>ID</th><th>Env</th><th>Provider</th>
+      </tr></thead>
+      <tbody>
+      {{range .Data.WS.CloudProjects}}
+      <tr>
+        <td class="font-mono">{{.ID}}</td>
+        <td>{{.Env}}</td>
+        <td>{{.Provider}}</td>
+      </tr>
+      {{end}}
+      </tbody>
+    </table>
+  </div>
+  {{end}}
+
+</div>
+{{end}}
+
+{{define "ws-branches-partial"}}
+<div class="space-y-4">
+  <!-- Branch list -->
+  <div class="ukar-card p-5">
+    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Branches</h2>
+    {{if or .Local .Remote}}
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+      {{if .Local}}
+      <div>
+        <p class="text-gray-400 mb-2 font-semibold">Local</p>
+        <ul class="space-y-1">
+          {{range .Local}}
+          <li class="font-mono bg-blue-50 text-blue-800 px-2 py-0.5 rounded">{{.}}</li>
+          {{end}}
+        </ul>
+      </div>
+      {{end}}
+      {{if .Remote}}
+      <div>
+        <p class="text-gray-400 mb-2 font-semibold">Remote</p>
+        <ul class="space-y-1">
+          {{range .Remote}}
+          <li class="font-mono bg-gray-50 text-gray-700 px-2 py-0.5 rounded">{{.}}</li>
+          {{end}}
+        </ul>
+      </div>
+      {{end}}
+    </div>
+    {{else}}
+    <p class="text-xs text-gray-400 italic">No branches found or not a git repository.</p>
+    {{end}}
+  </div>
+
+  <!-- Diff selector -->
+  <div class="ukar-card p-5">
+    <h2 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">Diff between branches</h2>
+    <form hx-get="/ui/api/workspaces/{{.WorkspaceID}}/diff"
+          hx-target="#diff-output" hx-swap="innerHTML"
+          class="flex gap-2 items-end mb-4">
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">From</label>
+        <input type="text" name="from" placeholder="main" class="ukar-input" style="width:140px">
+      </div>
+      <div>
+        <label class="block text-xs text-gray-500 mb-1">To</label>
+        <input type="text" name="to" placeholder="dev_spike" class="ukar-input" style="width:140px">
+      </div>
+      <button type="submit" class="ukar-btn ukar-btn-primary">Diff</button>
+    </form>
+    <div id="diff-output"></div>
+  </div>
+</div>
+{{end}}
+
+{{define "ws-diff-partial"}}
+{{if .Error}}
+<p class="text-xs text-red-500">{{.Error}}</p>
+{{else if .Empty}}
+<p class="text-xs text-gray-400 italic">No differences found.</p>
+{{else}}
+<div class="diff-view">{{range .Lines}}{{if .Add}}<span class="diff-add">{{.Text}}</span>{{else if .Del}}<span class="diff-del">{{.Text}}</span>{{else if .Hunk}}<span class="diff-hunk">{{.Text}}</span>{{else if .Meta}}<span class="diff-meta">{{.Text}}</span>{{else}}{{.Text}}{{end}}{{"\n"}}{{end}}</div>
+{{end}}
+{{end}}

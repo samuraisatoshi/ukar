@@ -1,0 +1,33 @@
+# Cloud Firestore pack (CD-SECSURF-FIREBASE-PR-GATE). Format: obsidian-vault/12-Scope-Docs/CD-SECSURF-PACK-SCHEMA.md.
+id: firestore
+version: "1.0.0"
+layer: stack
+techs: [firebase, firestore]
+checks:
+  firestore-rules-present:
+    class: datastore
+    severity: critical
+    rationale: Each firestore target in firebase.json names a rules file that is in the commit, so a deploy never ships default rules.
+    fix: Add the firestore rules file that firebase.json names to the commit, with rules that deny by default.
+    detector:
+      kind: firebase_rules
+      params: {service: firestore, rule: missing_rules}
+    refs: [cwe/CWE-284, attack/T1530]
+  firestore-no-allow-if-true:
+    class: datastore
+    severity: critical
+    rationale: No Cloud Firestore rule allows access with if true or with no condition.
+    fix: Replace if true and the bare allow with a condition on request.auth and the document data.
+    detector:
+      kind: firebase_rules
+      params: {service: firestore, rule: allow_if_true}
+    refs: [cwe/CWE-284, attack/T1530]
+  firestore-no-test-mode:
+    class: datastore
+    severity: critical
+    rationale: No Cloud Firestore rule opens access until a date (test mode), so data is not open to all callers.
+    fix: Remove the request.time test-mode rule, and write rules that check request.auth.
+    detector:
+      kind: firebase_rules
+      params: {service: firestore, rule: test_mode}
+    refs: [cwe/CWE-284, attack/T1530]

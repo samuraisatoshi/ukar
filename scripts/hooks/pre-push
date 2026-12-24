@@ -1,0 +1,20 @@
+#!/usr/bin/env bash
+# pre-push — Fail-closed local hygiene and release preflight gate before git push (CD-SEC-CI-01, CD-RELGOV-04).
+set -euo pipefail
+
+ROOT="$(git rev-parse --show-toplevel)"
+TMP="$(mktemp -d)"
+trap 'rm -rf "$TMP"' EXIT
+
+git -C "$ROOT" archive HEAD | tar -x -C "$TMP"
+bash "$ROOT/scripts/public-hygiene-gate.sh" --root "$TMP" --strict
+
+UKAR_BIN=""
+if [[ -x "${HOME}/.ukar/bin/ukar-core" ]]; then
+  UKAR_BIN="${HOME}/.ukar/bin/ukar-core"
+elif command -v ukar-core >/dev/null 2>&1; then
+  UKAR_BIN="$(command -v ukar-core)"
+fi
+if [[ -n "$UKAR_BIN" ]] && "$UKAR_BIN" preflight --help >/dev/null 2>&1; then
+  "$UKAR_BIN" preflight --dir "$ROOT" --workspace "$(basename "$ROOT")"
+fi

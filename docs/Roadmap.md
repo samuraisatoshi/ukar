@@ -1,0 +1,65 @@
+# Roadmap
+
+Current release target: **Ukar v1.11.3 — Clean History Baseline and Final Legacy Hygiene Scrub** (`v1.11.3`).
+
+## Epics
+
+| Epic | Target | Title | Status |
+|------|--------|-------|--------|
+| **EP-008** | `v1.0` | ukar-core Go scaffold, cross-platform build, Ollama ports | ✅ done |
+| **EP-009** | `v1.0` | Postgres and pgvector migration | ✅ done |
+| **EP-002** | `v1.0` | RAG and domain-map (Go and pgvector) | ✅ done — `Analyze`, `Query`, `Impact`, `Conformance`, `Report`, `Reset` implemented and tested. |
+| **EP-001** | `v1.0` | Kanban engine in Go | ✅ done — Domain, FSM, Postgres repositories, app services, and HTTP tools. |
+| **EP-003** | `v1.0` | IaC and Deploy services in Go | ✅ done — `iac` and `deploy` contexts with HTTP tools and MCP forwarding. |
+| **EP-004** | `v1.0` | ukar-mcp thin layer (Claude Code and OpenCode) | ✅ done — Thin TypeScript MCP adapter and catalog exporter. |
+| **EP-005** | `v1.0` | Multi-MCP split (`ukar-code`, `ukar-infra`, `ukar-data`) | ✅ done — Focused profiles on one core. |
+| **EP-006** | `v1.0` | Cross-platform distribution and package managers | ✅ done — Pure-Go archives, installers, and checksums. |
+| **EP-007** | `v1.0` | Viewer tRPC real-time | ✅ done — Read-only BFF UI for board and deploy views. |
+| **EP-MCP-HTTP-01** | `v1.1–v1.3` | Native Go Streamable HTTP MCP, ToolPolicy, and Postgres API keys | ✅ done — Embedded `tool-catalog.json`, 9 HTTP profiles, Go/TS budget parity. |
+| **EP-HARNESS-OS-01** | `v1.4` | Harness OS: worker autonomy contract, stack gate, and playbooks | ✅ done — `compile-harnesses.mjs` across 6 harnesses, `kanban.stack-verify`. |
+| **EP-TAILNET-MCP-01** | `v1.5` | Tailscale remote MCP for external agents and security hardening | ✅ done — Bearer auth, `?tool_style=underscore`, remote setup docs. |
+| **EP-RELEASE-GOV-01** | `v1.6` | Deterministic release, GitHub, and leak-prevention governance | ✅ done — Native `leak_guard`, `release.preflight`, `release.push`, `github.pr-*`. |
+| **EP-ANTILOOP-01** | `v1.7` | Anti-hallucination failed-attempt ledger and post-compaction resume | ✅ done — Migration `0167`, loop detection, `<= 400`-token `context.compact-resume`. |
+| **EP-DIST-CI-01** | `v1.8` | Automated GitHub Release packaging and current docs/ADRs | ✅ done — `.github/workflows/release.yml`, harness bundle, docs/ADRs 013–015. |
+| **EP-WEB-CONSOLE-01** | `v1.9` | Web console governance parity | ✅ done — `/governance` UI for API keys, stack verify, TSV trail, anti-loop resume. |
+| **EP-PUBLIC-BREW-01** | `v1.10` | Public repository hardening, defensive `.gitignore`, and Homebrew tap | ✅ done — Defensive `.gitignore`, GitHub Releases packaging templates, public repo hardening, `Formula/ukar.rb`. |
+| **EP-ONTO-KNOWLEDGE-01** | `v1.11` | Ontology as living source of knowledge | ✅ done — Real ADR/spec/DomainMap miners, quarantined `ontology.mine`, `ontology.brief`, and proactive agent injection. |
+
+## Foundation Phases (`v1.0`) ✅
+
+### Phase 1 — Go core and Postgres (`EP-008`, `EP-009`)
+- Builds `ukar-core` with `CGO_ENABLED=0` across five OS/architecture targets (`darwin/amd64`, `darwin/arm64`, `linux/amd64`, `linux/arm64`, `windows/amd64`).
+- Integrates local Ollama (`Embedder`, `LocalInference`), `pgx`, `golang-migrate`, and `pgvector` (`vector(768)`).
+
+### Phase 2 — RAG and domain-map (`EP-002`)
+- **RAG core ✅**: `FixedSizeChunker` and `ragapp.Service` (`Index`, `Search`) backed by Ollama 768d embeddings and pgvector.
+- **domain-map ✅**: Pure-Go `GoExtractor`, recursive-CTE relation queries, migrations `0003`–`0008`, and all six application services in `internal/app/domainmap/`:
+  - `AnalyzeService` (`service.go`)
+  - `Query` (`query_service.go`)
+  - `Impact` (`impact_service.go`)
+  - `Conformance` (`conformance_service.go`)
+  - `Report` (`report_service.go`)
+  - `Reset` (`reset_service.go`)
+
+### Phase 3 — Kanban engine (`EP-001`)
+- Pure domain model in `internal/domain/kanban` with FSM rules, WIP limits, `Clock` port, and `CardTask` contracts.
+- Postgres repositories (`kb_epics`, `kb_sprints`, `kb_cards`, `kb_criteria`, `kb_dependencies`, `kb_gates`, `kb_columns`) and governance HTTP tools.
+
+### Phase 4 — IaC, Deploy, and Viewer (`EP-003`, `EP-007`)
+- Bounded contexts for `iac` and `deploy` with drift detection ports, promotion gates, and fail-fast cloud adapters.
+- Read-only `ukar-viewer` BFF UI for live board and deploy visibility.
+
+## Platform Governance Releases (`v1.1–v1.11`)
+
+- **`v1.1–v1.3` (`EP-MCP-HTTP-01`) ✅**: Embedded MCP catalog in `ukar-core`, native Streamable HTTP `/mcp/<profile>`, Go/TS `mcppolicy` parity, and Postgres API keys.
+- **`v1.4` (`EP-HARNESS-OS-01`) ✅**: Single-source compiler for six harnesses (`antigravity`, `claude-code`, `codex`, `cursor`, `grok`, `opencode`), worker contract, and `git patch-id --stable` `kanban.stack-verify`.
+- **`v1.5` (`EP-TAILNET-MCP-01`) ✅**: Generic Tailscale remote MCP support for external agents, Bearer token auth, and `?tool_style=underscore` compatibility mode.
+- **`v1.6` (`EP-RELEASE-GOV-01`) ✅**: Native `leak_guard` detector (`no-hardcoded-secrets`, `no-tailscale-host-or-ip-leak`, `no-local-user-path-leak`), `release.preflight`, fail-closed `release.push`, `github.pr-create`, `github.pr-merge`, and `github.repo-harden`.
+- **`v1.7` (`EP-ANTILOOP-01`) ✅**: Migration `0167_failed_attempt_ledger`, card/session-scoped loop detection, and bounded `<= 400`-token `context.compact-resume` wired into all six harnesses.
+- **`v1.8` (`EP-DIST-CI-01`) ✅**: Automated GitHub Release workflow (`.github/workflows/release.yml`), compiled harness bundle in `scripts/package.sh`, and refreshed `Roadmap`, `Topology`, `Distribution`, and ADRs `013–015`.
+- **`v1.9` (`EP-WEB-CONSOLE-01`) ✅**: Added `/governance` view in `ukar-web` for scoped MCP API keys, `Author != Judge` stack verification, one-click TSV decision trail export, and anti-loop compact resume, with CI build/test checks in `ci.yml` and `release.yml`.
+- **`v1.10` (`EP-PUBLIC-BREW-01`) ✅**: Hardened `.gitignore` defensively and aligned Homebrew and winget templates with GitHub Releases. Added `packaging/render_test.sh` to CI. Switched `samuraisatoshi/ukar` to public with rulesets and secret scanning, and published `Formula/ukar.rb` to `samuraisatoshi/homebrew-tap`.
+- **`v1.11` (`EP-ONTO-KNOWLEDGE-01`) ✅**: Implemented real ADR, formal spec, and DomainMap brownfield miners with TBox edges. Wired quarantined LLM mining (`ontology.mine`) and proactive `ontology.brief` injection in `kanban.next-step` and `context.compact-resume`.
+
+> The kanban board is the authoritative source for active card status.
+> `scripts/check-docs-roadmap.sh` blocks domain-map roadmap-versus-code drift in CI.

@@ -1,0 +1,228 @@
+{
+  "recordedWith": {
+    "node": "v26.7.0",
+    "bun": "1.3.10",
+    "os": "darwin"
+  },
+  "calls": [
+    {
+      "caller": "node fetch (undici)",
+      "method": "POST",
+      "path": "/tools/kanban.card-list",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "connection": "keep-alive",
+        "content-type": "application/json",
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "accept-encoding": "gzip, deflate",
+        "content-length": "2"
+      }
+    },
+    {
+      "caller": "node http.request",
+      "method": "POST",
+      "path": "/tools/icg.gate-check",
+      "headers": {
+        "content-type": "application/json",
+        "content-length": "2",
+        "host": "127.0.0.1:6594",
+        "connection": "keep-alive"
+      }
+    },
+    {
+      "caller": "node http.get",
+      "method": "GET",
+      "path": "/a2a/stream",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "connection": "keep-alive"
+      }
+    },
+    {
+      "caller": "ukar-mcp CoreClient.health",
+      "method": "GET",
+      "path": "/health",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "connection": "keep-alive",
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "accept-encoding": "gzip, deflate"
+      }
+    },
+    {
+      "caller": "ukar-mcp CoreClient.callTool",
+      "method": "POST",
+      "path": "/tools/workspace.resolve-path",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "connection": "keep-alive",
+        "content-type": "application/json",
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "accept-encoding": "gzip, deflate",
+        "content-length": "129"
+      }
+    },
+    {
+      "caller": "ukar-mcp CoreClient.callTool",
+      "method": "POST",
+      "path": "/tools/kanban.card-list",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "connection": "keep-alive",
+        "content-type": "application/json",
+        "x-ukar-session-id": "[MASKED]",
+        "x-ukar-identity-secret": "[MASKED]",
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "accept-encoding": "gzip, deflate",
+        "content-length": "2"
+      }
+    },
+    {
+      "caller": "ukar-mcp CoreClient.callToolGet",
+      "method": "POST",
+      "path": "/tools/workspace.resolve-path",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "connection": "keep-alive",
+        "content-type": "application/json",
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "accept-encoding": "gzip, deflate",
+        "content-length": "129"
+      }
+    },
+    {
+      "caller": "ukar-mcp CoreClient.callToolGet",
+      "method": "GET",
+      "path": "/tools/workspace.list",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "connection": "keep-alive",
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "accept-encoding": "gzip, deflate"
+      }
+    },
+    {
+      "caller": "ukar-mcp CoreClient on its default http://localhost host name",
+      "method": "POST",
+      "path": "/tools/workspace.resolve-path",
+      "headers": {
+        "host": "localhost:6594",
+        "connection": "keep-alive",
+        "content-type": "application/json",
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "accept-encoding": "gzip, deflate",
+        "content-length": "129"
+      }
+    },
+    {
+      "caller": "ukar-mcp CoreClient on its default http://localhost host name",
+      "method": "POST",
+      "path": "/tools/kanban.card-list",
+      "headers": {
+        "host": "localhost:6594",
+        "connection": "keep-alive",
+        "content-type": "application/json",
+        "x-ukar-session-id": "[MASKED]",
+        "x-ukar-identity-secret": "[MASKED]",
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "accept-encoding": "gzip, deflate",
+        "content-length": "2"
+      }
+    },
+    {
+      "caller": "hook lib ukar-workspace-resolver",
+      "method": "POST",
+      "path": "/tools/workspace.info",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "connection": "keep-alive",
+        "content-type": "application/json",
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "accept-encoding": "gzip, deflate",
+        "content-length": "134"
+      }
+    },
+    {
+      "caller": "hook lib ukar-kanban-gate.checkGate",
+      "method": "POST",
+      "path": "/tools/kanban.card-list",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "connection": "keep-alive",
+        "content-type": "application/json",
+        "accept": "*/*",
+        "accept-language": "*",
+        "sec-fetch-mode": "cors",
+        "user-agent": "node",
+        "accept-encoding": "gzip, deflate",
+        "content-length": "60"
+      }
+    },
+    {
+      "caller": "ukar-cli (Go net/http)",
+      "method": "POST",
+      "path": "/tools/workspace.resolve-path",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "user-agent": "Go-http-client/1.1",
+        "content-length": "129",
+        "content-type": "application/json",
+        "accept-encoding": "gzip"
+      }
+    },
+    {
+      "caller": "ukar-cli (Go net/http)",
+      "method": "POST",
+      "path": "/tools/kanban.card-list",
+      "headers": {
+        "host": "127.0.0.1:6594",
+        "user-agent": "Go-http-client/1.1",
+        "content-length": "2",
+        "content-type": "application/json",
+        "accept-encoding": "gzip"
+      }
+    },
+    {
+      "caller": "bun fetch (OpenCode plugin runtime)",
+      "method": "POST",
+      "path": "/tools/agent.roster-announce",
+      "headers": {
+        "content-type": "application/json",
+        "connection": "keep-alive",
+        "user-agent": "Bun/1.3.10",
+        "accept": "*/*",
+        "host": "127.0.0.1:6594",
+        "accept-encoding": "gzip, deflate, br, zstd",
+        "content-length": "2"
+      }
+    }
+  ],
+  "note": "Headers each in-repo caller actually sends to the core, recorded against a local recorder on port 6594 (the replay test maps the port to the core port). Identity headers are masked; the guard never reads them. Re-record by running the caller code, not by hand."
+}

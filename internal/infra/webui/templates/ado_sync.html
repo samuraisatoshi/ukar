@@ -1,0 +1,71 @@
+{{define "content"}}
+<div class="flex items-center justify-between mb-6">
+  <div>
+    <h1 class="text-2xl font-bold text-gray-900">ADO Sync</h1>
+    {{if .Data.Config.Org}}
+    <p class="text-sm text-gray-400 mt-0.5">
+      {{.Data.Config.Org}} / {{.Data.Config.Project}} / {{.Data.Config.Repository}}
+      {{if .Data.Config.MaxOpenPRs}}
+      &middot; max {{.Data.Config.MaxOpenPRs}} open PRs/target
+      {{end}}
+    </p>
+    {{end}}
+  </div>
+  <button hx-get="/ui/ado-sync" hx-target="main" hx-swap="innerHTML"
+          class="px-3 py-1.5 border border-gray-300 rounded text-sm text-gray-600 hover:bg-gray-50 flex items-center gap-1">
+    ↻ Refresh
+  </button>
+</div>
+
+{{if .Data.Entries}}
+<div class="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+  <table class="min-w-full divide-y divide-gray-200">
+    <thead class="bg-gray-50">
+      <tr>
+        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Card</th>
+        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Branch</th>
+        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Phase</th>
+        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Pushed</th>
+        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Merged</th>
+        <th class="px-4 py-3"></th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-200">
+      {{range .Data.Entries}}
+      <tr class="hover:bg-gray-50">
+        <td class="px-4 py-3">
+          <div class="text-xs font-mono text-gray-500">{{.CardID}}</div>
+          <div class="text-sm text-gray-800 truncate max-w-xs">{{.CardTitle}}</div>
+        </td>
+        <td class="px-4 py-3 text-sm font-mono text-gray-600">{{.Branch}}</td>
+        <td class="px-4 py-3">
+          <span class="text-xs px-2 py-0.5 rounded-full font-medium
+            {{if eq (print .Phase) "pr-merged"}}bg-green-100 text-green-700
+            {{else if eq (print .Phase) "pr-open"}}bg-blue-100 text-blue-700
+            {{else if eq (print .Phase) "pushed"}}bg-yellow-100 text-yellow-700
+            {{else}}bg-gray-100 text-gray-600{{end}}">
+            {{.Phase}}
+          </span>
+        </td>
+        <td class="px-4 py-3 text-xs text-gray-400">
+          {{if .GitState.PushedAt}}{{fmtTime .GitState.PushedAt}}{{else}}—{{end}}
+        </td>
+        <td class="px-4 py-3 text-xs text-gray-400">
+          {{if .GitState.MergedAt}}{{fmtTime .GitState.MergedAt}}{{else}}—{{end}}
+        </td>
+        <td class="px-4 py-3 text-right">
+          {{if .PRURL}}
+          <a href="{{.PRURL}}" target="_blank" rel="noopener noreferrer"
+             class="text-blue-600 text-xs hover:underline"
+             title="Open PRs in ADO">PRs ↗</a>
+          {{end}}
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+{{else}}
+<div class="text-center py-16 text-gray-400">No branches with git activity found.</div>
+{{end}}
+{{end}}

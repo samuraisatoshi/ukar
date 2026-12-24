@@ -1,0 +1,11 @@
+schema_version: "1"
+images:
+  terraform:
+    repository: hashicorp/terraform
+    tag: "1.8"
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000001
+  gcloud_sdk:
+    repository: gcr.io/google.com/cloudsdktool/cloud-sdk
+    tag: "slim"
+    variant: slim
+    digest: sha256:0000000000000000000000000000000000000000000000000000000000000002

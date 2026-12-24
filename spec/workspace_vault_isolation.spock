@@ -1,0 +1,182 @@
+// Per-workspace vault resolution, cross-workspace isolation, and fail-closed
+// rejection for unresolved workspaces or unsafe VaultRel paths.
+//
+// Models both Document Reader resolution (grooming-validate, cardtask.decompose)
+// and governance VaultRAG adapter scoping. Negative mutations prove every
+// invariant rejects the exact boot-singleton bugs observed in production.
+
+const BUG_FALLBACK_ON_UNKNOWN_WS: Bool;
+const BUG_IGNORE_WS_HEADER: Bool;
+const BUG_ALLOW_UNSAFE_VAULTREL: Bool;
+const BUG_BOOT_WS_RAG_LEAK: Bool;
+
+// Target workspace / vault encodings:
+//   0 = none / empty (unscoped legacy call)
+//   1 = ws_a (registered, VaultRel="" -> ws_a/obsidian-vault)
+//   2 = ws_b (registered, VaultRel="obsidian_vault" -> ws_b/obsidian_vault)
+//   3 = ws_unknown (non-empty header, NOT registered)
+//   4 = ws_unsafe (registered, VaultRel="../escape" or "/etc")
+//   9 = boot_singleton (process VAULT_BASE_PATH / boot workspace)
+//
+// Outcome encodings:
+//   0 = idle
+//   1 = served (vault_served != 0)
+//   2 = rejected (fail-closed error)
+
+struct State {
+    req_ws: Int,
+    outcome: Int,
+    vault_served: Int,
+    rag_ws_served: Int,
+    ws_a_vault: Int,
+    ws_b_vault: Int,
+    cross_vault_leak: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            req_ws: 0,
+            outcome: 0,
+            vault_served: 0,
+            rag_ws_served: 0,
+            ws_a_vault: 0,
+            ws_b_vault: 0,
+            cross_vault_leak: false,
+        }
+    }
+
+    action resolve_request(self, ws: Int) -> State {
+        // Compute expected isolated vault target for registered workspaces.
+        let is_legacy = ws == 0;
+        let is_reg_safe = (ws == 1) || (ws == 2);
+        let is_unknown = ws == 3;
+        let is_unsafe_rel = ws == 4;
+
+        let target_vault =
+            if is_legacy {
+                9
+            } else if BUG_IGNORE_WS_HEADER {
+                9
+            } else if ws == 1 {
+                1
+            } else if ws == 2 {
+                2
+            } else if is_unknown && BUG_FALLBACK_ON_UNKNOWN_WS {
+                9
+            } else if is_unsafe_rel && BUG_ALLOW_UNSAFE_VAULTREL {
+                9
+            } else {
+                0
+            };
+
+        let next_outcome = if target_vault != 0 { 1 } else { 2 };
+        let next_rag_ws =
+            if next_outcome == 1 && !is_legacy {
+                if BUG_BOOT_WS_RAG_LEAK { 9 } else { ws }
+            } else if next_outcome == 1 && is_legacy {
+                9
+            } else {
+                0
+            };
+
+        let leaked =
+            (!is_legacy && next_outcome == 1 && target_vault == 9) ||
+            (is_reg_safe && next_outcome == 1 && target_vault != ws);
+
+        Self {
+            req_ws: ws,
+            outcome: next_outcome,
+            vault_served: target_vault,
+            rag_ws_served: next_rag_ws,
+            ws_a_vault: if ws == 1 && next_outcome == 1 { target_vault } else { self.ws_a_vault },
+            ws_b_vault: if ws == 2 && next_outcome == 1 { target_vault } else { self.ws_b_vault },
+            cross_vault_leak: self.cross_vault_leak || leaked,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.resolve_request(0),
+            self.resolve_request(1),
+            self.resolve_request(2),
+            self.resolve_request(3),
+            self.resolve_request(4),
+        }
+    }
+
+    // Registered workspace always resolves to its own vault (never boot fallback).
+    fn registered_uses_own_vault(self) -> Bool {
+        ((self.req_ws == 1 || self.req_ws == 2) && self.outcome == 1)
+            ==> (self.vault_served == self.req_ws)
+    }
+
+    // Distinct registered workspaces never collide on the same vault root.
+    fn distinct_workspaces_isolated(self) -> Bool {
+        (self.ws_a_vault != 0 && self.ws_b_vault != 0)
+            ==> (self.ws_a_vault != self.ws_b_vault)
+    }
+
+    // Unregistered workspace fails closed (never serves boot singleton vault).
+    fn unknown_ws_fails_closed(self) -> Bool {
+        (self.req_ws == 3) ==> (self.outcome == 2 && self.vault_served == 0)
+    }
+
+    // Unsafe VaultRel (".." or absolute) fails closed (never serves boot vault).
+    fn unsafe_vaultrel_fails_closed(self) -> Bool {
+        (self.req_ws == 4) ==> (self.outcome == 2 && self.vault_served == 0)
+    }
+
+    // Governance VaultRAG adapter uses request workspace, never boot workspace.
+    fn rag_scoped_to_request_ws(self) -> Bool {
+        ((self.req_ws == 1 || self.req_ws == 2) && self.outcome == 1)
+            ==> (self.rag_ws_served == self.req_ws)
+    }
+
+    // Zero cross-vault leaks in any reachable state.
+    fn no_cross_vault_leak(self) -> Bool {
+        !self.cross_vault_leak
+    }
+}
+
+model safe_model {
+    const BUG_FALLBACK_ON_UNKNOWN_WS = false;
+    const BUG_IGNORE_WS_HEADER = false;
+    const BUG_ALLOW_UNSAFE_VAULTREL = false;
+    const BUG_BOOT_WS_RAG_LEAK = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::registered_uses_own_vault,
+        State::distinct_workspaces_isolated,
+        State::unknown_ws_fails_closed,
+        State::unsafe_vaultrel_fails_closed,
+        State::rag_scoped_to_request_ws,
+        State::no_cross_vault_leak,
+    ];
+    deadlock = false;
+}
+
+model bug_fallback_on_unknown_ws {
+    ..safe_model;
+    const BUG_FALLBACK_ON_UNKNOWN_WS = true;
+    expect = invariant(State::unknown_ws_fails_closed);
+}
+
+model bug_ignore_ws_header {
+    ..safe_model;
+    const BUG_IGNORE_WS_HEADER = true;
+    expect = invariant(State::registered_uses_own_vault);
+}
+
+model bug_allow_unsafe_vaultrel {
+    ..safe_model;
+    const BUG_ALLOW_UNSAFE_VAULTREL = true;
+    expect = invariant(State::unsafe_vaultrel_fails_closed);
+}
+
+model bug_boot_ws_rag_leak {
+    ..safe_model;
+    const BUG_BOOT_WS_RAG_LEAK = true;
+    expect = invariant(State::rag_scoped_to_request_ws);
+}

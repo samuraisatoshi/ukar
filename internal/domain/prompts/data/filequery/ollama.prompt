@@ -1,0 +1,9 @@
+File: {{.Path}}
+
+```
+{{.Content}}
+```
+
+Question: {{.Question}}
+
+Answer concisely:

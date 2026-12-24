@@ -1,0 +1,31 @@
+resource "google_compute_instance" "{{.Name}}" {
+  name         = "{{.Name}}"
+  project      = "{{if .Meta.project}}{{.Meta.project}}{{else}}{{.Env}}{{end}}"
+  zone         = "{{if .Meta.zone}}{{.Meta.zone}}{{else}}us-central1-a{{end}}"
+  machine_type = "{{if .Meta.machine_type}}{{.Meta.machine_type}}{{else}}e2-medium{{end}}"
+
+  boot_disk {
+    initialize_params {
+      image = "{{if .Meta.image}}{{.Meta.image}}{{else}}debian-cloud/debian-12{{end}}"
+    }
+  }
+
+  network_interface {
+{{if .Meta.subnet}}    subnetwork = "{{.Meta.subnet}}"
+{{else}}    network = "default"
+{{end}}  }
+
+{{if .Meta.service_account}}  service_account {
+    email  = "{{.Meta.service_account}}"
+    scopes = ["cloud-platform"]
+  }
+{{end}}{{if .Meta.gpu_type}}  guest_accelerator {
+    type  = "{{.Meta.gpu_type}}"
+    count = {{if .Meta.gpu_count}}{{.Meta.gpu_count}}{{else}}1{{end}}
+  }
+
+  scheduling {
+    on_host_maintenance = "TERMINATE"
+    automatic_restart   = false
+  }
+{{end}}}

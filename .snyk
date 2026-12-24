@@ -1,0 +1,7 @@
+# Snyk policy for the UKAR monorepo. Snyk Code ignores do not work here, only exclude: does;
+# findings, verdicts and why: vault 11-Domain-Reference/Snyk-Code-Triage.
+version: v1.25.0
+exclude:
+  code:
+    - viewer/e2e/**
+    - vendor/**

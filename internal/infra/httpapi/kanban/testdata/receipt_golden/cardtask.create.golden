@@ -1,0 +1,1 @@
+{"id":"CT-RC-NEW","card_id":"CD-RC-1","contract":{"task_id":"CT-RC-NEW","card_id":"CD-RC-1","card_summary":"ECHO-SUMMARY","unit":{"type":"class","name":"EchoUnit"},"preconditions":["ECHO-PRE"],"acceptance_criteria":["ECHO-AC"]},"status":"draft","created_at":"<TS>","started_at":"<TS>","validated_at":"<TS>","discarded_at":"<TS>"}

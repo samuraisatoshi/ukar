@@ -1,0 +1,6 @@
+resource "google_firebase_web_app" "{{.Name}}" {
+  provider     = google-beta
+{{if .Meta.project}}  project      = "{{.Meta.project}}"
+{{end}}
+  display_name = "{{.Name}}"
+}

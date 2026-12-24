@@ -1,0 +1,18 @@
+# winget installer manifest TEMPLATE — placeholders filled by packaging/render.sh.
+# Artifact hosted on GitHub Releases (@BASE_URL@).
+PackageIdentifier: Ukar.UkarCore
+PackageVersion: "@VERSION@"
+Platform:
+  - Windows.Desktop
+MinimumOSVersion: 10.0.0.0
+InstallerType: zip
+NestedInstallerType: portable
+NestedInstallerFiles:
+  - RelativeFilePath: ukar-v@VERSION@-windows/bin/ukar-core.exe
+    PortableCommandAlias: ukar-core
+Installers:
+  - Architecture: x64
+    InstallerUrl: "@BASE_URL@/ukar-v@VERSION@-windows.zip"
+    InstallerSha256: "@SHA_WINDOWS_AMD64@"
+ManifestType: installer
+ManifestVersion: 1.6.0

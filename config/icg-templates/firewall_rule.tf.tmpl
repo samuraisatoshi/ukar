@@ -1,0 +1,6 @@
+resource "google_compute_firewall" "{{.Name}}" {
+  name    = "{{.Name}}"
+{{if .Meta.project}}  project = "{{.Meta.project}}"
+{{end}}
+  network = "{{if .Meta.network}}{{.Meta.network}}{{else}}default{{end}}"
+}

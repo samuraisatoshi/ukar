@@ -1,0 +1,322 @@
+{{define "content"}}
+<!-- Page header + workspace selector -->
+<div class="flex items-center justify-between mb-4">
+  <div>
+    <h1 class="ukar-page-title">Kanban</h1>
+    {{if .Data.WorkspaceID}}<p class="ukar-page-sub">workspace: {{.Data.WorkspaceID}}</p>{{end}}
+  </div>
+  <form class="flex gap-2 items-center flex-wrap justify-end"
+        method="get" action="/ui/kanban">
+
+    {{if .Data.Workspaces}}
+    <select name="workspace" class="ukar-input" style="width:auto;min-width:140px">
+      <option value="">All workspaces</option>
+      {{range .Data.Workspaces}}
+      <option value="{{.ID}}" {{if eq $.Data.WorkspaceID (.ID.String)}}selected{{end}}>{{.Name}}</option>
+      {{end}}
+    </select>
+    {{end}}
+    {{if .Data.Sprints}}
+    <select name="sprint" class="ukar-input" style="width:auto;min-width:120px">
+      <option value="">Todos os sprints</option>
+      {{range .Data.Sprints}}
+      <option value="{{.ID}}" {{if eq $.Data.Sprint .ID}}selected{{end}}>{{.Name}}</option>
+      {{end}}
+    </select>
+    {{else}}
+    <input type="text" name="sprint" placeholder="Sprint" value="{{.Data.Sprint}}"
+           class="ukar-input" style="width:90px">
+    {{end}}
+    <input type="text" name="epic" placeholder="Epic" value="{{.Data.Epic}}"
+           class="ukar-input" style="width:90px">
+    <label class="flex items-center gap-1 text-xs text-gray-500 cursor-pointer select-none">
+      <input type="checkbox" name="done" value="1" {{if .Data.IncludeDone}}checked{{end}}>
+      Done
+    </label>
+    <button type="submit" class="ukar-btn ukar-btn-primary">Filter</button>
+    {{if or .Data.Sprint .Data.Epic .Data.WorkspaceID}}
+    <a href="/ui/kanban" class="ukar-btn ukar-btn-outline">Clear</a>
+    {{end}}
+  </form>
+</div>
+
+<!-- Tab navigation -->
+<div class="ukar-tabs">
+  <button class="ukar-tab {{if eq .Data.ActiveTab "board"}}active{{end}}"
+          hx-get="/ui/api/kanban/board{{if .Data.WorkspaceID}}?workspace={{.Data.WorkspaceID}}{{end}}"
+          hx-target="#tab-content" hx-swap="innerHTML">
+    Board
+  </button>
+  <button class="ukar-tab {{if eq .Data.ActiveTab "epics"}}active{{end}}"
+          hx-get="/ui/api/kanban/epics"
+          hx-target="#tab-content" hx-swap="innerHTML">
+    Epics
+  </button>
+  <button class="ukar-tab {{if eq .Data.ActiveTab "sprints"}}active{{end}}"
+          hx-get="/ui/api/kanban/sprints"
+          hx-target="#tab-content" hx-swap="innerHTML">
+    Sprints
+  </button>
+  <button class="ukar-tab {{if eq .Data.ActiveTab "roadmap"}}active{{end}}"
+          hx-get="/ui/api/kanban/roadmap{{if .Data.WorkspaceID}}?workspace={{.Data.WorkspaceID}}{{end}}"
+          hx-target="#tab-content" hx-swap="innerHTML">
+    Roadmap
+  </button>
+</div>
+
+<!-- Tab content (board is default; htmx swaps this div) -->
+<div id="tab-content">
+  {{template "kanban-board-partial" .}}
+</div>
+
+<!-- Card modal container -->
+<div id="card-modal-container"></div>
+{{end}}
+
+{{define "kanban-board-partial"}}
+<div class="kb-board-wrap" id="kb-board-wrap"
+     hx-get="/ui/api/kanban/board?workspace={{.Data.WorkspaceID}}&sprint={{.Data.Sprint}}&epic={{.Data.Epic}}{{if .Data.IncludeDone}}&done=1{{end}}"
+     hx-trigger="every 10s, boardRefresh from:body"
+     hx-swap="outerHTML">
+<div class="kb-refresh-bar">
+  <span class="kb-refresh-ts">Last updated: {{if .Data.LastUpdated}}{{.Data.LastUpdated}}{{else}}—{{end}}</span>
+</div>
+<div class="kb-board" id="kb-board">
+  {{range .Data.Columns}}
+  <div class="kb-col">
+    <div class="kb-col-hd">
+      <span class="kb-col-label">{{.Label}}</span>
+      <span class="kb-col-count">{{len .Cards}}</span>
+    </div>
+    <div>
+      {{range .Cards}}
+      <div class="kb-card"
+           hx-get="/ui/api/kanban/cards/{{.ID}}"
+           hx-target="#card-modal-container"
+           hx-swap="innerHTML">
+        <div class="kb-card-id">{{.ID}}</div>
+        <div class="kb-card-title">{{.Title}}</div>
+        <div class="kb-card-meta">
+          {{if .Agent}}<span class="kb-card-agent">{{.Agent}}</span>{{else}}<span></span>{{end}}
+          <span class="badge badge-{{print .Priority}}">{{.Priority}}</span>
+        </div>
+        {{if .Criteria}}
+        <div class="kb-card-ac">{{countMet .Criteria}}/{{len .Criteria}} AC</div>
+        {{end}}
+      </div>
+      {{end}}
+    </div>
+    <div id="kb-new-card-{{.Status}}"></div>
+    <button class="kb-add-card-btn"
+            hx-get="/ui/api/kanban/new-card-form?status={{.Status}}"
+            hx-target="#kb-new-card-{{.Status}}"
+            hx-swap="innerHTML">+ Card</button>
+  </div>
+  {{end}}
+</div>
+</div>
+{{end}}
+
+
+
+{{define "card-modal"}}
+<div class="ukar-modal-overlay">
+  <div class="ukar-modal" onclick="event.stopPropagation()">
+    <div class="flex items-start justify-between mb-4">
+      <div>
+        <span class="text-xs text-gray-400">{{.Data.ID}}</span>
+        <h2 class="text-base font-semibold text-gray-900 mt-0.5">{{.Data.Title}}</h2>
+      </div>
+      <button data-close-card-modal
+              class="text-gray-400 hover:text-gray-600 text-xl leading-none">&times;</button>
+    </div>
+
+
+    <dl class="grid grid-cols-2 gap-2 text-xs mb-4">
+      <div>
+        <dt class="text-gray-400 mb-0.5">Status</dt>
+        <dd><span class="badge badge-{{print .Data.Status}}">{{.Data.Status}}</span></dd>
+      </div>
+      <div>
+        <dt class="text-gray-400 mb-0.5">Priority</dt>
+        <dd><span class="badge badge-{{print .Data.Priority}}">{{.Data.Priority}}</span></dd>
+      </div>
+      <div>
+        <dt class="text-gray-400 mb-0.5">Agent</dt>
+        <dd class="font-medium text-gray-700">{{if .Data.Agent}}{{.Data.Agent}}{{else}}—{{end}}</dd>
+      </div>
+      <div>
+        <dt class="text-gray-400 mb-0.5">Epic</dt>
+        <dd class="font-medium text-gray-700">{{if .Data.EpicID}}{{.Data.EpicID}}{{else}}—{{end}}</dd>
+      </div>
+      {{if .Data.SprintID}}
+      <div>
+        <dt class="text-gray-400 mb-0.5">Sprint</dt>
+        <dd class="font-medium text-gray-700">{{.Data.SprintID}}</dd>
+      </div>
+      {{end}}
+      {{if .Data.Branch}}
+      <div>
+        <dt class="text-gray-400 mb-0.5">Branch</dt>
+        <dd class="font-mono text-xs bg-blue-50 text-blue-700 px-1.5 py-0.5 rounded">{{.Data.Branch}}</dd>
+      </div>
+      {{end}}
+    </dl>
+
+    {{if .Data.Criteria}}
+    <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Acceptance Criteria</h3>
+    <ul class="space-y-1 text-xs mb-4">
+      {{range .Data.Criteria}}
+      <li class="flex items-start gap-2">
+        {{if .Met}}<span class="text-green-500 mt-0.5">✓</span>
+        {{else}}<span class="text-gray-300 mt-0.5">○</span>{{end}}
+        <span class="{{if .Met}}text-gray-400 line-through{{else}}text-gray-700{{end}}">{{.Description}}</span>
+      </li>
+      {{end}}
+    </ul>
+    {{end}}
+
+    <!-- Move card form -->
+    <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 mt-3">Mover card</h3>
+    <form class="flex gap-2 items-center"
+          hx-patch="/ui/api/kanban/cards/{{.Data.ID}}/status"
+          hx-target="#card-modal-container"
+          hx-swap="innerHTML">
+      <select name="status" class="ukar-input" style="width:auto;min-width:130px">
+        {{range allStatuses}}
+        <option value="{{.}}" {{if eq . $.Data.Status}}selected{{end}}>{{.}}</option>
+        {{end}}
+      </select>
+      <button type="submit" class="ukar-btn ukar-btn-primary">Mover</button>
+    </form>
+
+    <!-- CardTasks: auto-loaded via htmx -->
+    <h3 class="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2 mt-3">Tasks</h3>
+    <div hx-get="/ui/api/kanban/cards/{{.Data.ID}}/tasks"
+         hx-trigger="load"
+         hx-swap="innerHTML">
+      <p class="text-xs text-gray-400">Loading tasks…</p>
+    </div>
+  </div>
+</div>
+{{end}}
+
+{{define "card-tasks-partial"}}
+{{if .}}
+<ul class="task-list">
+  {{range .}}
+  <li class="task-item">
+    <span class="task-id">{{.ID}}</span>
+    <span class="task-title">{{.Contract.CardSummary}}</span>
+    <span class="badge badge-{{print .Status}}">{{.Status}}</span>
+  </li>
+  {{end}}
+</ul>
+
+{{else}}
+<p class="text-xs text-gray-400 italic">No tasks decomposed yet.</p>
+{{end}}
+{{end}}
+
+{{define "kanban-epics-partial"}}
+{{if .}}
+<div class="epic-grid">
+  {{range .}}
+  <div class="epic-card">
+    <div class="flex items-center justify-between mb-1">
+      <span class="epic-card-id">{{.ID}}</span>
+      <span class="badge badge-{{print .Priority}}">{{.Priority}}</span>
+    </div>
+    <div class="epic-card-title">{{.Title}}</div>
+    {{if .Description}}<div class="epic-card-desc">{{.Description}}</div>{{end}}
+    <div class="epic-card-ft">
+      <span class="badge badge-{{print .Status}}">{{.Status}}</span>
+      {{if .ReleaseTag}}<span class="text-xs text-gray-400">{{.ReleaseTag}}</span>{{end}}
+    </div>
+  </div>
+  {{end}}
+</div>
+{{else}}
+<p class="text-sm text-gray-400 italic py-4">No epics found.</p>
+{{end}}
+{{end}}
+
+{{define "kanban-sprints-partial"}}
+{{if .}}
+<table class="sprint-table">
+  <thead><tr>
+    <th>ID</th><th>Name</th><th>Status</th><th>Planned</th><th>Actual</th><th>Goal</th>
+  </tr></thead>
+  <tbody>
+  {{range .}}
+  <tr {{if eq (print .Status) "active"}}class="sprint-active"{{end}}>
+    <td class="font-mono text-xs">{{.ID}}</td>
+    <td class="font-medium">{{.Name}}</td>
+    <td><span class="badge badge-{{print .Status}}">{{.Status}}</span></td>
+    <td class="text-right">{{.VelocityPlanned}}</td>
+    <td class="text-right">{{if .VelocityActual}}{{.VelocityActual}}{{else}}—{{end}}</td>
+    <td class="text-xs text-gray-500 max-w-xs truncate">{{if .Goal}}{{.Goal}}{{else}}—{{end}}</td>
+  </tr>
+  {{end}}
+  </tbody>
+</table>
+{{else}}
+<p class="text-sm text-gray-400 italic py-4">No sprints found.</p>
+{{end}}
+{{end}}
+
+{{define "kanban-roadmap-partial"}}
+{{if .Releases}}
+<div class="roadmap-tl">
+  {{range .Releases}}
+  <div class="roadmap-rel">
+    <div class="roadmap-dot"></div>
+    <div class="roadmap-rel-title">
+      {{.Release.Title}}
+      <span class="roadmap-ver">{{.Release.Version}}</span>
+    </div>
+    {{if .Items}}
+    <div class="mt-2 pl-2">
+      {{range .Items}}
+      <div class="roadmap-item">
+        <span class="badge badge-{{print .Status}}">{{.Status}}</span>
+        <span>{{.Title}}</span>
+      </div>
+      {{end}}
+    </div>
+    {{else}}
+    <p class="text-xs text-gray-400 italic mt-1">No items.</p>
+    {{end}}
+  </div>
+  {{end}}
+</div>
+{{else}}
+<p class="text-sm text-gray-400 italic py-4">No releases on the roadmap.</p>
+{{end}}
+{{end}}
+
+{{define "kanban-new-card-form"}}
+<form class="kb-new-card-form"
+      hx-post="/ui/api/kanban/cards"
+      hx-target="#kb-new-card-{{index . "Status"}}"
+      hx-swap="innerHTML">
+  <input type="hidden" name="status" value="{{index . "Status"}}">
+  {{if index . "Error"}}<p class="kb-nc-err">{{index . "Error"}}</p>{{end}}
+  <input type="text" name="title" placeholder="Título *" class="ukar-input kb-nc-title" autofocus>
+  <textarea name="description" placeholder="Descrição" class="ukar-input kb-nc-desc" rows="2"></textarea>
+  <select name="priority" class="ukar-input" style="font-size:12px;padding:.3rem .5rem">
+    <option value="low">low</option>
+    <option value="medium" selected>medium</option>
+    <option value="high">high</option>
+    <option value="critical">critical</option>
+  </select>
+  <div style="display:flex;gap:.35rem;margin-top:.1rem">
+    <button type="submit" class="ukar-btn ukar-btn-primary" style="flex:1;font-size:11px;padding:.3rem .5rem">Criar</button>
+    <button type="button"
+            hx-get="/ui/api/kanban/new-card-form?status={{index . "Status"}}&cancel=1"
+            hx-target="#kb-new-card-{{index . "Status"}}"
+            hx-swap="innerHTML"
+            class="ukar-btn ukar-btn-outline" style="font-size:11px;padding:.3rem .5rem">✕</button>
+  </div>
+</form>
+{{end}}

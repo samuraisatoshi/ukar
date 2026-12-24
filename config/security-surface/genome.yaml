@@ -1,0 +1,41 @@
+# Genome pack: the generic security principles. Each is an attestation (low) on the class container (project, environment).
+# Guide: obsidian-vault/12-Scope-Docs/CD-SECSURF-PACK-SCHEMA.md. A platform or stack pack turns a principle into machine checks.
+id: genome
+version: "1.0.0"
+layer: genome
+checks:
+  genome-least-privilege:
+    class: container
+    severity: low
+    rationale: Each identity and workload has only the permissions that its task needs.
+    detector: {kind: attestation}
+  genome-deny-by-default:
+    class: container
+    severity: low
+    rationale: Access is denied unless a rule allows it. A missing rule never allows access.
+    detector: {kind: attestation}
+  genome-fail-closed:
+    class: container
+    severity: low
+    rationale: When a control cannot decide, for example on an unknown fact or a read error, it refuses.
+    detector: {kind: attestation}
+  genome-no-secrets-in-code:
+    class: container
+    severity: low
+    rationale: Secrets are in a secret store or in the environment, never in source code or in plain text config.
+    detector: {kind: attestation}
+  genome-validate-input:
+    class: container
+    severity: low
+    rationale: Each input from outside a trust boundary is validated before use.
+    detector: {kind: attestation}
+  genome-audit-trail:
+    class: container
+    severity: low
+    rationale: Security-relevant actions write an audit record that does not hold secrets or personal data in plain text.
+    detector: {kind: attestation}
+  genome-defense-in-depth:
+    class: container
+    severity: low
+    rationale: No single control is the only barrier. A failure of one layer does not expose the asset.
+    detector: {kind: attestation}

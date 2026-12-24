@@ -1,0 +1,59 @@
+## safe
+firestore-no-allow-if-true pass firestore.rules firestore.rules: no allow_if_true
+firestore-no-test-mode pass firestore.rules firestore.rules: no test_mode
+firestore-rules-present pass firestore.rules firestore.rules: present
+rtdb-root-not-open pass database.rules.json database.rules.json: no open_root
+rtdb-rules-present pass database.rules.json database.rules.json: present
+storage-no-allow-if-true pass storage.rules storage.rules: no allow_if_true
+storage-no-test-mode pass storage.rules storage.rules: no test_mode
+storage-rules-present pass storage.rules storage.rules: present
+## rtdb-open
+firestore-no-allow-if-true pass commit no firestore target in 1 firebase.json files
+firestore-no-test-mode pass commit no firestore target in 1 firebase.json files
+firestore-rules-present pass commit no firestore target in 1 firebase.json files
+rtdb-root-not-open fail database.rules.json database.rules.json: root .read is true | database.rules.json: root .write is true
+rtdb-rules-present pass database.rules.json database.rules.json: present
+storage-no-allow-if-true pass commit no storage target in 1 firebase.json files
+storage-no-test-mode pass commit no storage target in 1 firebase.json files
+storage-rules-present pass commit no storage target in 1 firebase.json files
+## missing-rules
+firestore-rules-present fail firebase.json#firestore firebase.json#firestore: no rules file
+rtdb-rules-present fail db/main.rules.json firebase.json#database[0]: rules file db/main.rules.json is not in the commit
+rtdb-rules-present fail firebase.json#database[1] firebase.json#database[1]: no rules file
+storage-rules-present fail storage.rules firebase.json#storage[0]: rules file storage.rules is not in the commit
+## firestore-open
+firestore-no-allow-if-true fail firestore.rules firestore.rules:5 | firestore.rules:8
+firestore-no-test-mode fail firestore.rules firestore.rules:12
+firestore-rules-present pass firestore.rules firestore.rules: present
+rtdb-root-not-open pass commit no database target in 1 firebase.json files
+rtdb-rules-present pass commit no database target in 1 firebase.json files
+storage-no-allow-if-true pass commit no storage target in 1 firebase.json files
+storage-no-test-mode pass commit no storage target in 1 firebase.json files
+storage-rules-present pass commit no storage target in 1 firebase.json files
+## storage-open
+firestore-no-allow-if-true pass commit no firestore target in 1 firebase.json files
+firestore-no-test-mode pass commit no firestore target in 1 firebase.json files
+firestore-rules-present pass commit no firestore target in 1 firebase.json files
+rtdb-root-not-open pass commit no database target in 1 firebase.json files
+rtdb-rules-present pass commit no database target in 1 firebase.json files
+storage-no-allow-if-true fail app/rules/storage.rules app/rules/storage.rules:3
+storage-no-test-mode pass app/rules/storage.rules app/rules/storage.rules: no test_mode
+storage-rules-present pass app/rules/storage.rules app/rules/storage.rules: present
+## bad-json
+firestore-no-allow-if-true ERROR firebase_rules firestore-no-allow-if-true: firebase.json is not a JSON object: unexpected end of JSON input
+firestore-no-test-mode ERROR firebase_rules firestore-no-test-mode: firebase.json is not a JSON object: unexpected end of JSON input
+firestore-rules-present ERROR firebase_rules firestore-rules-present: firebase.json is not a JSON object: unexpected end of JSON input
+rtdb-root-not-open ERROR firebase_rules rtdb-root-not-open: firebase.json is not a JSON object: unexpected end of JSON input
+rtdb-rules-present ERROR firebase_rules rtdb-rules-present: firebase.json is not a JSON object: unexpected end of JSON input
+storage-no-allow-if-true ERROR firebase_rules storage-no-allow-if-true: firebase.json is not a JSON object: unexpected end of JSON input
+storage-no-test-mode ERROR firebase_rules storage-no-test-mode: firebase.json is not a JSON object: unexpected end of JSON input
+storage-rules-present ERROR firebase_rules storage-rules-present: firebase.json is not a JSON object: unexpected end of JSON input
+## outside
+firestore-no-allow-if-true ERROR firebase_rules firestore-no-allow-if-true: firebase.json: firebase.json#firestore rules path "../firestore.rules" is outside the repository
+firestore-no-test-mode ERROR firebase_rules firestore-no-test-mode: firebase.json: firebase.json#firestore rules path "../firestore.rules" is outside the repository
+firestore-rules-present ERROR firebase_rules firestore-rules-present: firebase.json: firebase.json#firestore rules path "../firestore.rules" is outside the repository
+rtdb-root-not-open pass commit no database target in 1 firebase.json files
+rtdb-rules-present pass commit no database target in 1 firebase.json files
+storage-no-allow-if-true pass commit no storage target in 1 firebase.json files
+storage-no-test-mode pass commit no storage target in 1 firebase.json files
+storage-rules-present pass commit no storage target in 1 firebase.json files

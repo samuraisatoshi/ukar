@@ -1,0 +1,48 @@
+# Marker vocabulary of the security surface stack resolver (CD-SECSURF-STACK-RESOLVER).
+# Key: a tech id of tech-vocab.yaml. A matcher is a glob ("**" spans folders) and an optional content string.
+# A marker hit with no pack that lists the tech gives the finding unknown-stack-surface.
+# Rules: obsidian-vault/12-Scope-Docs/CD-SECSURF-STACK-RESOLVER.md.
+version: 1
+markers:
+  # Platforms
+  gcp:
+    - {glob: "**/cloudbuild.yaml"}
+    - {glob: "**/cloudbuild.yml"}
+    - {glob: "**/.gcloudignore"}
+    - {glob: "**/app.yaml", contains: "runtime:"}
+  firebase:
+    - {glob: firebase.json}
+    - {glob: .firebaserc}
+  aws:
+    - {glob: "**/cdk.json"}
+    - {glob: "**/samconfig.toml"}
+    - {glob: "**/serverless.yml"}
+  azure:
+    - {glob: "**/*.bicep"}
+    - {glob: "**/azuredeploy.json"}
+  cloudflare_workers:
+    - {glob: "**/wrangler.toml"}
+    - {glob: "**/wrangler.json"}
+    - {glob: "**/wrangler.jsonc"}
+  # Data stores
+  firestore:
+    - {glob: "**/firestore.rules"}
+    - {glob: "**/firestore.indexes.json"}
+  postgres:
+    - {glob: "**/go.mod", contains: "github.com/jackc/pgx"}
+    - {glob: "**/go.mod", contains: "github.com/lib/pq"}
+    - {glob: "**/package.json", contains: "\"pg\":"}
+    - {glob: "**/requirements*.txt", contains: "psycopg"}
+  # Client apps
+  android:
+    - {glob: "**/AndroidManifest.xml"}
+  ios:
+    - {glob: "**/*.xcodeproj/project.pbxproj"}
+  # Backends and runtimes
+  go:
+    - {glob: "**/go.mod"}
+  nodejs:
+    - {glob: "**/package.json"}
+  docker:
+    - {glob: "**/Dockerfile"}
+    - {glob: "**/*.Dockerfile"}

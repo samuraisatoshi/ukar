@@ -1,0 +1,329 @@
+# Changelog
+
+This file lists all notable changes to Ukar.
+
+## [1.11.3] - 2026-12-24
+
+Patch release that removes remaining legacy traces and resets Git history to one clean orphan root commit (`CD-HYGIENE-ORPHAN-01`).
+
+### Fixed
+- Replace residual legacy domain fixtures in contract tests with `orders-api` (`CD-HYGIENE-ORPHAN-01`).
+- Replace residual `BACK-END` and `client-portal` doc references with `acme-api` and `acme-web` (`CD-HYGIENE-ORPHAN-01`).
+- Sanitize header comments in migration `0143_workspace_id_casing_restamp.up.sql` without changing SQL statements (`CD-HYGIENE-ORPHAN-01`).
+- Extend `scripts/public-hygiene-gate.sh` to block additional legacy contract and workspace identifiers across all tracked files (`CD-HYGIENE-ORPHAN-01`).
+
+### Changed
+- Bump `ukar-mcp`, `ukar-web`, embedded MCP catalog, `harness/README.md`, `README.md`, and `docs/Roadmap.md` to `1.11.3` (`CD-HYGIENE-ORPHAN-01`).
+- Establish a single clean orphan baseline commit on `main` and `release/v1.11` (`CD-HYGIENE-ORPHAN-01`).
+
+### Compatibility and Rollback
+- Zero database migrations are added. This release stays compatible with `v1.11.2`.
+- Rollback binary `ukar-core-v1.11.2` stays under `~/.ukar/releases/`.
+
+## [1.11.2] - 2026-12-24
+
+Patch release that exposes `workspace_id` on scoped Streamable HTTP MCP tool schemas and resolves workspace entity IDs (`CD-MCP-WS-SCHEMA-01`).
+
+### Fixed
+- Add `internal/infra/mcphttp/workspace_schema.go` to inject optional `workspace_id` into Streamable HTTP `tools/list` schemas for non-workspace-free tools (`CD-MCP-WS-SCHEMA-01`).
+- Strip undeclared `workspace_id` from forwarded JSON bodies after setting `X-Ukar-Workspace`, preserving strict `DisallowUnknownFields()` Go handlers (`CD-MCP-WS-SCHEMA-01`).
+- Add `httpapi.ImplicitWorkspaceField` so the six workspace-entity mutation tools resolve `id` or `oldId` (`CD-MCP-WS-SCHEMA-01`).
+- Enforce scoped API key RBAC case-insensitively on `id`, `oldId`, and `newId` across duplicate folded keys (`CD-MCP-WS-SCHEMA-01`).
+- Add `workspace_id` to `context.session-finish`, `context.checkpoint`, `context.checkpoint-list`, `handoff.generate`, and `handoff.resume`, and mirror entity ID resolution in `ukar-mcp` (`CD-MCP-WS-SCHEMA-01`).
+
+### Changed
+- Bump `ukar-mcp`, `ukar-web`, embedded MCP catalog, `harness/README.md`, `README.md`, and `docs/Roadmap.md` to `1.11.2` (`CD-MCP-WS-SCHEMA-01`).
+
+### Compatibility and Rollback
+- Zero database migrations are added. This release stays compatible with `v1.11.1`.
+- Rollback binary `ukar-core-v1.11.1` stays under `~/.ukar/releases/`.
+
+## [1.11.1] - 2026-12-24
+
+Patch release that stops absolute host paths in DomainMap records from leaking into ontology miners (`CD-ONTO-PATH-01`).
+
+### Fixed
+- Added `cmd/ukar-core/ontology_path_norm.go` to normalize `dm_entities.file` relative to workspace roots (including resolved symlinks and cross-platform separators/Windows drive case) and reject absolute, drive, UNC, and parent-traversal paths (`CD-ONTO-PATH-01`).
+- Updated `ListDomainMapModules`, `ListSecurityRoleBindings`, `deriveModuleKey`, and `pgUnmappedModuleReader` (`ontology.mine`) to consume workspace-relative paths without changing `dm_entities.file` storage required by `file.edit-symbol` (`CD-ONTO-PATH-01`).
+- Raised DomainMap row scan limits in `ListDomainMapModules` (`4000` to `20000`) and `pgUnmappedModuleReader` (`1500` to `5000`) so real workspace modules are not truncated (`CD-ONTO-PATH-01`).
+- Added cross-platform unit tests in `cmd/ukar-core/ontology_path_norm_test.go` (`CD-ONTO-PATH-01`).
+
+### Changed
+- Bumped `ukar-mcp`, `ukar-web`, embedded MCP catalog, `harness/README.md`, `README.md`, and `docs/Roadmap.md` to `1.11.1` (`CD-ONTO-PATH-01`).
+
+### Compatibility and Rollback
+- Zero database migrations added; fully compatible with `v1.11.0`.
+- Rollback binary `ukar-core-v1.11.0` stays under `~/.ukar/releases/`.
+
+## [1.11.0] - 2026-12-24
+
+Feature release that turns the domain ontology into a living source of knowledge with real brownfield mining, quarantined LLM extraction, and proactive agent briefs (`EP-ONTO-KNOWLEDGE-01`).
+
+### Added
+- Real ADR (`docs/Decisions.md`, `docs/adr/`, vault), formal spec (`.spock`, `.tla`), and DomainMap module/security-role miners in `ontology.bootstrap` with TBox-validated `verified_by`, `realized_by`, `enforced_by`, and `decomposes_into` edges (`CD-ONTO-KNOW-01`).
+- `MiningService` and `POST /tools/ontology.mine` wired over `SelectCompleterOrNil` to mine unmapped modules into quarantine (`status=planned`, `metadata.quarantine=proposed`) with strict `file:line` citation allowlist checks (`CD-ONTO-KNOW-02`).
+- `BriefService` and `POST /tools/ontology.brief` returning bounded `<= 500`-token briefs of rules, invariants, constraints, decisions, drift, and linked tests (`CD-ONTO-KNOW-03`).
+- Automatic `ontology_brief` injection in `kanban.next-step` and `domain_knowledge` injection in `context.compact-resume` (keeping compact resume strictly within `<= 400` tokens) (`CD-ONTO-KNOW-03`).
+
+### Changed
+- Added `ontology.mine` and `ontology.brief` to `ukar-mcp`, `ontology.manage`, embedded catalog, and Go/TS `mcppolicy` (`mine` in `execVerbs`, `ontology_brief` in `RawTools`) (`CD-ONTO-KNOW-03`).
+- Bumped `ukar-mcp`, `ukar-web`, embedded MCP catalog, `harness/README.md`, `README.md`, and `docs/Roadmap.md` to `1.11.0` (`CD-ONTO-KNOW-03`).
+
+### Compatibility and Rollback
+- Zero database migrations added; fully compatible with `v1.10.1`.
+- Per the `N`/`N-1` EOL policy, `release/v1.10` stays active after `v1.11.0` cutover; rollback binary `ukar-core-v1.10.1` stays under `~/.ukar/releases/`.
+
+## [1.10.1] - 2026-12-24
+
+Patch release that replaces discontinued ACVC links and instructions with public Parabok (`CD-PARABOK-MIG-01`).
+
+### Changed
+- Updated `docs/Install.md`, `internal/infra/webui/guides/quick-setup-guide.html`, and `internal/infra/webui/guides/full-detailed-guide.html` to reference `samuraisatoshi/parabok`, `brew install samuraisatoshi/tap/parabok`, and `parabok mcp` (`CD-PARABOK-MIG-01`).
+- Updated `.gitignore` to ignore `.parabok/` alongside `/.acvc/` (`CD-PARABOK-MIG-01`).
+- Updated `internal/infra/webui/guides_handler_test.go` to verify Parabok links and confirm removed ACVC links stay absent (`CD-PARABOK-MIG-01`).
+- Bumped `ukar-mcp`, `ukar-web`, embedded MCP catalog, compiled harness trees, `README.md`, and `docs/Roadmap.md` to `1.10.1` (`CD-PARABOK-MIG-01`).
+
+## [1.10.0] - 2026-12-23
+
+Feature release that hardens `.gitignore`, aligns Homebrew and winget packaging templates with GitHub Releases, prepares public repository hardening, and adds `Formula/ukar.rb` tap support (`EP-PUBLIC-BREW-01`).
+
+### Added
+- Defensive `.gitignore` entries for credentials (`.env`, `.env.*`, `*.pem`, `*.key`, `*.p12`, `*.pfx`) and OS/editor files (`Thumbs.db`, `/.vscode/`, `.idea/`, `*.swp`, `*~`). Tracked allowlists and `*.env.example` stay unignored (`CD-PUBBREW-01`).
+- Defensive `.gitignore` entries for local agent/MCP configs (`.agents/`, `.gemini/`, `.mcp.json`, `opencode.json`, `.claude/settings.local.json`) and build/TLA+/SQLite temporary files (`CD-PUBBREW-01`).
+- `Install via Homebrew` sections in `README.md` and `docs/Distribution.md` (`CD-PUBBREW-01`, `CD-PUBBREW-03`).
+- `packaging/brew/ukar.rb.tmpl` template installing `ukar-core`, `ukar-migrate`, `ukar-install`, licenses, and compiled `harness/` trees with zero forbidden Homebrew tap constructs (`CD-PUBBREW-02`).
+- `bash packaging/render_test.sh` check in `.github/workflows/ci.yml` and `.github/workflows/release.yml` (`CD-PUBBREW-02`).
+
+### Changed
+- Updated `packaging/brew/ukar-core.rb.tmpl`, `packaging/winget/`, `packaging/render.sh`, `packaging/render_test.sh`, and `Makefile` to use exact GitHub Releases asset names (`ukar-v<version>-<platform>`) and `LicenseRef-Ukar-MITNC-1.0` (`CD-PUBBREW-02`).
+- Updated stale `v1.0.0` examples in `README.md` and bumped `ukar-mcp`, `ukar-web`, embedded MCP catalog, compiled harness trees, and `docs/Roadmap.md` to `1.10.0` (`CD-PUBBREW-01`, `CD-PUBBREW-03`).
+
+### Compatibility and Rollback
+- Zero database migrations added; fully compatible with `v1.9.0`.
+- Per the `N`/`N-1` EOL policy, `release/v1.9` stays active after `v1.10.0` cutover; `release/v1.8` retires once `v1.10.0` is live.
+
+## [1.9.0] - 2026-12-23
+
+Feature release that adds governance parity to the `ukar-web` console and runs `ukar-web` tests and builds in GitHub Actions (`EP-WEB-CONSOLE-01`).
+
+### Added
+- Pure TypeScript governance API models, client (`GovernanceAPI`), TSV Blob download helper, and Node unit tests in `ukar-web/src/api/` (`CD-WEB-01`).
+- `/governance` route, shield navigation icon, and responsive `view-governance.ts` Lit view exposing scoped MCP API keys (create with one-time copy, list, revoke), `Author != Judge` stack verification, one-click TSV decision trail export, and the bounded `<= 400`-token anti-loop compact resume panel with failure logging (`CD-WEB-02`).
+- `Build and test ukar-web` step in `.github/workflows/ci.yml` and `.github/workflows/release.yml` verifying tests, TypeScript/Vite build, and neutral SPA placeholder preservation (`CD-WEB-03`).
+
+### Changed
+- Bumped `ukar-web`, `ukar-mcp`, embedded MCP catalog, and compiled harness trees to `1.9.0` and updated `docs/Roadmap.md` (`CD-WEB-03`).
+
+### Compatibility and Rollback
+- Zero database migrations added; fully compatible with `v1.8.0`.
+- Per the `N`/`N-1` EOL policy, `release/v1.8` stays active after `v1.9.0` cutover; `release/v1.7` retires once `v1.9.0` is live.
+
+## [1.8.0] - 2026-12-23
+
+Feature release that automates cross-platform GitHub Release packaging with harness bundles and refreshes core architecture docs and ADRs (`EP-DIST-CI-01`).
+
+### Added
+- Automated `.github/workflows/release.yml` workflow triggered by `v*` tags and manual `workflow_dispatch` dry-runs, running full verification, cross-compiling all five OS/architecture targets, verifying `SHA256SUMS`, uploading workflow artifacts, and publishing GitHub Release assets idempotently (`CD-DIST-01`).
+- Added `scripts/hooks/pre-push` and compiled `harness/` trees inside every per-OS release archive plus a standalone `ukar-harnesses-<version>.tar.gz` bundle covered by `SHA256SUMS` in `scripts/package.sh` (`CD-DIST-01`).
+- Added `ADR-013` (native Go Streamable HTTP MCP and Go/TS `ToolPolicy` parity), `ADR-014` (Multi-Harness OS, Linux-kernel `N`/`N-1` governance, and GitHub Releases), and `ADR-015` (anti-hallucination failed-attempt ledger and bounded post-compaction resume) in `docs/Decisions.md` (`CD-DIST-02`).
+
+### Changed
+- Updated `docs/Roadmap.md`, `docs/Topology.md`, and `docs/Distribution.md` to reflect `v1.8.0`, six compiled harnesses, Tailscale remote HTTP MCP, and automated GitHub Releases; marked `ADR-007` superseded by `ADR-014` (`CD-DIST-02`).
+- Bumped catalog, MCP server, and harness metadata to `1.8.0` (`CD-DIST-03`).
+
+### Compatibility and Rollback
+- Zero database migrations added; fully compatible with `v1.7.1`.
+- Per the `N`/`N-1` EOL policy, `release/v1.7` stays active after `v1.8.0` cutover; `release/v1.6` retires once `v1.8.0` is live.
+
+## [1.7.1] - 2026-12-23
+
+Patch release resolving the two CI test and token-budget failures detected on `v1.7.0` (`CD-ANTILOOP-03`).
+
+### Fixed
+- Updated `cmd/ukar-core/register_mcphttp_test.go` core `tools/list` assertion from `25` to `27` to match the two new anti-loop tools.
+- Tightened `buildThinFrontDoorSkill()` in `scripts/lib/harness-templates.js` so `ukar-frontdoor` stays under the `150`-token cap while preserving `context.compact-resume` and `context.failed-attempt-record` guidance.
+
+## [1.7.0] - 2026-12-23
+
+Feature release that adds the anti-hallucination failed-attempt ledger, loop detection, and bounded post-compaction resume across core, MCP, and all six harness trees (`EP-ANTILOOP-01`).
+
+### Added
+- Additive SQL migration `0167_failed_attempt_ledger` (`up` and `down`), pure-Go domain error fingerprinting, loop detection (`LoopDetectionThreshold = 2`), bounded `CompactResumePacket` (`<= 400` tokens), application service, and PostgreSQL repository (`CD-ANTILOOP-01`).
+- `POST /tools/context.failed-attempt-record` and `POST /tools/context.compact-resume` endpoints in `ukar-core`, exposed in both `workspace` (`10` context tools) and `core` (`27` tools) MCP profiles with matching Go and TypeScript policy classes, updated `tool-budgets.json`, and updated embedded `tool-catalog.json` (`CD-ANTILOOP-02`).
+- Anti-loop resume guidance wired into `scripts/lib/harness-templates.js`, `ukar://ukar-mode`, and all six compiled harness reference trees (`antigravity`, `claude-code`, `codex`, `cursor`, `grok`, `opencode`) (`CD-ANTILOOP-03`).
+
+### Compatibility and Rollback
+- Additive migration `0167_failed_attempt_ledger` runs forward cleanly; rollback binary stays available under `~/.ukar/releases/`.
+- Per the `N`/`N-1` EOL policy, `release/v1.6` stays active after `v1.7.0` cutover; `release/v1.5` retires once `v1.7.0` is live.
+
+## v1.6.1 (2026-12-23)
+
+Patch release resolving the two live-surface findings from the `v1.6.0` cutover (`CD-RELGOV-06`).
+
+### Fixed
+- Batched blob reads in `secsurface` `GitTreeReader` via a single `git cat-file --batch` call with an in-memory OID cache so online `ukar-core preflight` finishes in seconds instead of timing out (`CD-RELGOV-06`).
+- Added `resolveGHBinary()` fallback paths (`/opt/homebrew/bin/gh`, `/usr/local/bin/gh`, `/usr/bin/gh`) in `GHClient` so `github.repo-harden` finds `gh` under minimal `launchctl` `PATH` environments.
+- Raised online `ukar-core preflight` HTTP timeout from `10s` to `30s`.
+- Added `.ukar/security-surface/edge-auth.yaml` and `secsurface_ignore_checks` in `releasegov.Policy` with a hard invariant preventing any `leak-and-privacy` check from being ignored.
+
+## v1.6.0 (2026-12-23)
+
+Feature release that introduces deterministic release governance, native leak prevention inside `ukar-core`, gated GitHub PR and push tools, and shell anti-bypass enforcement (`EP-RELEASE-GOV-01`).
+
+### Added
+- Native Go `leak_guard` detector and always-on `config/security-surface/leak-and-privacy.yaml` pack checking secrets, Tailscale hostnames and CGNAT IPs, and personal local user paths without echoing raw values (`CD-RELGOV-01`).
+- Exposed `security.surface-check` in the `security` MCP profile.
+- Hexagonal `releasegov` bounded context (`internal/domain/releasegov`, `internal/app/releasegov`, `internal/infra/releasegov`, `internal/infra/httpapi/releasegov`) with `.ukar/release-policy.yaml` validation, Linux-kernel branch window checks, unified commit-range diff scanning, `POST /tools/release.preflight`, and `POST /tools/release.policy-check` (`CD-RELGOV-02`).
+- Server-side fail-closed `release.push`, `github.pr-create`, `github.pr-merge`, and `github.repo-harden` returning HTTP `422` with the structured receipt when preflight blocks (`CD-RELGOV-03`).
+- `ukar-core preflight` CLI with online dispatch and pure-Go offline fallback, `.ukar/release-policy.yaml` for Ukar, `scripts/hooks/pre-push` integration, and `shell.block-ungated-release-push` anti-bypass enforcement in `scripts/lib/ukar-policy.js` and `harness/` templates (`CD-RELGOV-04`).
+
+### Compatibility and Rollback
+- Zero database migrations required; fully backward-compatible with `v1.5.0`.
+- Per the `N`/`N-1` EOL policy, `release/v1.5` (`v1.5.0`) stays active for rollback; `release/v1.4` retires after live `v1.6.0` cutover completes.
+
+## v1.5.0 (2026-12-23)
+
+Feature release that enables external remote agents (GrokBot, GeminiTasks, and remote harnesses) to connect securely over Tailscale HTTPS with scoped API keys, session binding, per-key rate limiting, structured audit logs, and remote-probe diagnostics.
+
+### Added
+- Session key binding (`Session.KeyID`, `CreateWithKey`, `GetIfAuthorized`, `DeleteIfAuthorized`) enforcing ownership across `POST`, `GET` SSE, and `DELETE /mcp/{profile}` (`CD-TNET-01`).
+- Bare reverse-proxy hostname support in `ConsoleGuard` `ExtraHosts` (while keeping loopback names strictly pinned to the listen port and skipping loopback names in `ExtraHosts`).
+- Bounded per-API-key token-bucket `RateLimiter` (`UKAR_MCP_RATE_LIMIT_RPM`, `UKAR_MCP_RATE_LIMIT_BURST`) returning HTTP `429` with `Retry-After` on `/mcp/{profile}` (`CD-TNET-02`).
+- Redacted structured `mcp_audit` logging (`key_id`, `profile`, `http_method`, `rpc_method`, `tool`, `workspace_id`, `status`, `duration_ms`, `forwarded_host`, `host`; never logs `Authorization` or raw keys).
+- CLI command `ukar-core remote-probe` checking `/health`, `initialize`, `tools/list`, and `DELETE` with key-prefix redaction and session cleanup (`CD-TNET-03`).
+- Helper script `scripts/tailscale-serve.sh` (`--status`, `--enable`, `--disable`, `--dry-run`) and onboarding guide `docs/Remote-Tailscale-MCP.md`.
+- Optional `?tool_style=underscore` (and `X-Ukar-Tool-Style: underscore`) Streamable HTTP mode for strict-regex clients such as Antigravity and Gemini (`CD-TNET-04`), with collision-free catalog mapping across all 9 profiles and 665 tools. `register-all.js` emits `?tool_style=underscore` automatically for Antigravity HTTP entries.
+
+### Hardened
+- Deep symlink resolution (`evalSymlinksDeep`) in `resolveStackRepoDir` rejecting nested nonexistent paths through symlinks outside `REPO_ROOT`.
+- Nil service guard returning HTTP `503` in `handleDecisionTrailReport`.
+- Request creation error checks, session cleanup on failure, and 512-byte detail truncation in `ukar-core remote-probe`.
+- Capped `UKAR_MCP_RATE_LIMIT_BURST` to `rpm` when `burst > rpm` and rejected empty `KeyID` for non-admin API key claims.
+
+### Compatibility and Rollback
+- Zero database migrations required; fully backward-compatible with `v1.4.0`.
+- Per the `N`/`N-1` EOL policy, `release/v1.4` (`v1.4.0`) stays active for rollback; `release/v1.3` retires after live `v1.5.0` cutover completes.
+
+## v1.4.0 (2026-12-23)
+
+Feature release that adds Cursor harness support, a canonical single-source multi-harness compiler with drift detection, and GitHub Actions CI enforcement.
+
+### Added
+- Cursor harness support (`cursor`) in `scripts/register-all.js` for stdio and Streamable HTTP transports plus the thin `ukar-frontdoor` skill (`6` harnesses total: `claude`, `codex`, `antigravity`, `opencode`, `cursor`, `grok`).
+- `buildCursorUkarModeRule` in `scripts/lib/harness-templates.js` emitting Cursor `.mdc` frontmatter around `ukar://ukar-mode`.
+- Canonical compiler `scripts/compile-harnesses.mjs` and unit tests `scripts/compile-harnesses.test.js` generating `19` deterministic reference files under `harness/` with `--check` drift detection (missing, extra, drifted, symlink, non-regular file, and executable mode checks).
+- `harness-compile` and `harness-check` targets in `Makefile`.
+- GitHub Actions workflow `.github/workflows/ci.yml` enforcing harness drift, compiler and registrar tests, `ukar-mcp` build and Vitest, catalog drift, Go `vet` and core tests, and `public-hygiene-gate.sh --strict`.
+
+### Changed
+- Exported `SPLIT_SERVERS`, `ALL_HARNESSES`, `toOpenCodeEntries`, `toAntigravityEntries`, and `toCodexTomlBlock` from `scripts/register-all.js` so the compiler reuses one source of truth.
+- Documented all six harnesses, reference `harness/` trees, and drift commands in `docs/Multi-MCP.md`.
+
+### Hardened
+- Used `lstatSync` in `scripts/compile-harnesses.mjs` so symlinks and non-regular files report as drift in `--check` mode and are replaced safely on write without following targets outside `outDir`.
+- Added missing-value guards to `parseFlags`, locale-independent code-point sorting, and `lastIndexOf("/mcp/")` parsing.
+- Clarified in `harness/README.md` that `cursor/rules/ukar-mode.mdc` is reference only.
+
+### Compatibility and Rollback
+- Zero database migrations required; fully backward-compatible with `v1.3.0`.
+- Maintenance branches `release/v1.0` (`v1.0.1`), `release/v1.1` (`v1.1.0`), `release/v1.2` (`v1.2.0`), and `release/v1.3` (`v1.3.0`) remain untouched for patch-only updates.
+
+## v1.3.0 (2026-12-23)
+
+Feature release that adds the compact `ukar-mode` task router, pre-PR `unslop`/`no-comments` gate, and a spreadsheet-safe TSV decision trail over Context Sessions.
+
+### Added
+- Static MCP resource `ukar://ukar-mode` and SDLC prompt `ukar-mode` (`8` prompts, `6` static resources) mapping all eight work types to playbooks, principles, and `ukar://worker-contract`.
+- Atomic principles `minimize-reader-load` and `unslop` (`12` principles total) plus a `PRE-PR UNSLOP AND NO-COMMENTS GATE` section in `ukar://output-policy`.
+- Pure Go TSV decision trail formatter (`SanitizeTSVCell` neutralizing tabs, newlines, and leading `=`, `+`, `-`, `@`), fail-closed `DecisionTrailService`, HTTP endpoint `POST /tools/context.decision-trail-report`, MCP tool `context.decision-trail-report`, and CLI command `ukar-core decision-trail [--raw]`.
+
+### Changed
+- Updated thin front-door skill template to reference `ukar://ukar-mode` (`531` chars / `133` tokens `<= 150`).
+
+### Compatibility and Rollback
+- Zero database migrations required; fully backward-compatible with `v1.2.0`.
+- Maintenance branches `release/v1.0` (`v1.0.1`), `release/v1.1` (`v1.1.0`), and `release/v1.2` (`v1.2.0`) remain untouched for patch-only updates.
+
+## v1.2.0 (2026-12-23)
+
+Feature release that strengthens the immutable worker autonomy contract, exposes the shipping playbook, and adds a structural Author != Judge `git patch-id` stack verdict gate.
+
+### Added
+- Extended `WorkerContractHeader` with reversible autonomy inside scope and real-surface proof rules.
+- Exposed `ukar://worker-contract` as a static MCP resource in stdio and the embedded Go catalog, plus the `shipping` playbook and `never-block-on-the-human` and `sequence-verifiable-units` atomic principles.
+- Added additive migration `0166_stack_verdicts` (with reversible `down.sql`), pure Go `kanban.StackVerdict` domain invariants, PostgreSQL repository, HTTP/MCP tools (`kanban.patch-verdict-record`, `kanban.stack-verify`), and CLI command `ukar-core stack-verify`.
+
+### Hardened
+- Confined `kanban.stack-verify` `repo_dir` within `REPO_ROOT`, added `--no-ext-diff --no-textconv` to `git show`, rejected hyphen-prefixed refs, and trimmed git refs before use.
+- Defaulted omitted `head` to `"HEAD"` across HTTP, MCP, and CLI paths.
+- Kept the thin front-door skill template within 150 tokens (`135` tokens).
+
+### Compatibility and Rollback
+- Migration `0166_stack_verdicts` is additive and compatible with `v1.1.0`; `down.sql` reverses the schema if needed.
+- Maintenance branches `release/v1.0` (`v1.0.1`) and `release/v1.1` (`v1.1.0`) remain untouched for patch-only updates.
+
+## v1.1.0 (2026-12-23)
+
+Feature release that adds a native Go Streamable HTTP MCP server, pure Go tool policy enforcement, and scoped PostgreSQL API keys.
+
+### Added
+- Native Go MCP `2025-03-26` Streamable HTTP server at `/mcp/{profile}` across all nine profiles, backed by a build-time embedded `tool-catalog.json` (`make mcp-catalog`).
+- Pure Go `mcppolicy` domain and application service with in-process `artStore` reference capping and parity tests against the catalog.
+- Persistent SHA-256-hashed PostgreSQL MCP API keys (migration `0165_mcp_api_keys`) with workspace/profile scoping, HTTP routes (`security.api-key-{create,list,revoke}`), and CLI commands (`ukar-core api-key create|list|revoke`).
+- HTTP `MCPServerSpec` support in `swarmacp` worker sessions.
+- `--transport http|stdio` support in `scripts/register-all.js` with tests.
+- End-to-end tests with `@modelcontextprotocol/sdk` (`StreamableHTTPClientTransport`), harness `scripts/mcphttp-e2e-harness`, and Oracle guide `docs/oracle-guides/mcp-streamable-http.md`.
+
+### Fixed and Hardened
+- Restored six missing tool groups in `/mcp/all` (`429` → `454`) and fixed `core` profile `system.bash` and `healthcheck` dispatch routes.
+- Enforced admin-only claims on API key management routes, restricted non-admin API keys to single-segment `/mcp/{profile}` paths, and rejected non-`Bearer` `Authorization` headers with HTTP `401`.
+- Enforced fail-closed workspace authorization across `initialize`, `GET`, `prompts/get`, `resources/read`, and nested/case-insensitive `workspace_id`/`workspaceId` fields in consolidated tools.
+- Added cross-profile session isolation, HTTP `404` on unknown/expired/cross-profile `Mcp-Session-Id`, and bounded `SessionStore` (2-hour TTL, 1024-session LRU cap).
+
+### Compatibility and Rollback
+- Keeps `stdio` MCP servers and `.opencode/plugins/ukar.ts` intact as fallback.
+- Migration `0165_mcp_api_keys` is additive and includes a reversible `down.sql`.
+- Maintenance branch `release/v1.0` remains pinned at `v1.0.1` (`3a49972`) for patch-only updates.
+
+## v1.0.1 (2026-12-23)
+
+Maintenance release that removes obsolete tooling and aligns version metadata across all packages.
+
+### Removed
+- Removed the obsolete `container-use` integration, `.container-use/` directory, `environment.manage` MCP tool (`all` profile: `430` → `429`), CLI `environment` command, and legacy Oracle guide. Kept `git worktree` provisioning and `environment.registry-*` intact.
+- Removed the remaining legacy full-name references and strengthened `scripts/public-hygiene-gate.sh`.
+
+### Fixed and Changed
+- Updated `.gitignore` to track `.ukar/commands/` and `.ukar/skills/` so OpenCode symlinks resolve on a fresh clone.
+- Synchronized version `1.0.1` across `ukar-mcp`, `ukar-web`, the MCP server version (`SERVER_VERSION`), and Go build metadata (`-X main.version=v1.0.1`).
+
+## v1.0.0 (2026-12-22)
+
+Initial public release of **Ukar** (`github.com/samuraisatoshi/ukar`), a governed software-engineering control plane.
+
+### Core Platform and Architecture
+- Single static Go core (`ukar-core`, `CGO_ENABLED=0`) with hexagonal architecture, DDD bounded contexts, and SOLID module boundaries.
+- Thin TypeScript MCP layer (`ukar-mcp`) with 7 split domain profiles (`ukar-code`, `ukar-kanban`, `ukar-data`, `ukar-infra`, `ukar-workspace`, `ukar-system`, `ukar-security`) plus `ukar-core-lean`.
+- PostgreSQL + pgvector persistence with automated migrations (`ukar-migrate`) and cross-platform installer (`ukar-install`).
+- Vite + Lit web console SPA (`ukar-web`) embedded into `ukar-core` with dark/light/system themes and ontology explorer.
+
+### Closed-Loop Domain Ontology and Hybrid GraphRAG
+- TBox-validated domain ontology nodes and edges (`objective`, `problem`, `capability`, `business_rule`, `invariant`, `decision`, `constraint`).
+- Kanban, DomainMap, and hybrid GraphRAG integration with delta index queue, quarantine promotion, and brownfield bootstrap.
+- Dynamic per-request multi-workspace isolation with fail-closed validation and zero global workspace pins.
+
+### SDLC Methodology and Formal Verification
+- Compact MCP front-door instructions, 7 SDLC prompts, and on-demand resources (`ukar://agents`, `ukar://playbooks/{type}`, `ukar://principles/{id}`, `ukar://output-policy`).
+- Attack-the-Premise failure gate (`PremiseGateThreshold = 2`) and cross-vendor antagonist routing across Magnitude, Ollama `noThink`, and optional `claude-cli`.
+- Spock formal specifications in `spec/` and Lean4 ontology proofs in `formal/lean/` (`UkarOntology`).
+- Real-surface verification scaffolder (`formal-spec.verify-scaffold`), negative mutation validator, and SHA-256 drift gate (`formal-spec.verify-drift`).
+
+### Multi-Runtime Hybrid Swarm and Harness Integration
+- Provider-agnostic `RuntimeRouter`, `BackendSupervisor`, and bounded `LocalPoolSemaphore` across `opencode`, `acp`, `cli`, and `remote`.
+- Grok Build ACP driver, headless streaming CLI driver, Grok Cloud remote driver, and authenticated Streamable HTTP/SSE MCP Gateway (`/mcp/v1/stream`).
+- Build-time multi-harness registrar (`scripts/register-all.js`) for Antigravity, Claude Code, Codex, OpenCode, and Grok Build.
+
+### Documentation, Tooling, and Licensing
+- 265 semantic Oracle tool usage guides in `docs/oracle-guides/` written in strict ASD-STE100 English (`oracle.audit`: 0 violations).
+- Cross-platform release packages (`mac-apple-silicon`, `mac-intel`, `linux-x86_64`, `linux-arm64`, `windows`) with `SHA256SUMS` and `govulncheck` binary scanning.
+- Ukar Permissive Source-Available License v1.0 (MITNC-1.0 Aligned) with mandatory attribution and Anthropic excluded-party clause (`LICENSE`, `NOTICE`).

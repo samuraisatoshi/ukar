@@ -1,0 +1,104 @@
+# ICG TBox: the class hierarchy over the ICG entity types. Migration 0156 seeds it.
+# Change rules: obsidian-vault/12-Scope-Docs/CD-ICG-SUBSUMPTION.md.
+version: 1
+
+classes:
+  resource: {abstract: true}
+  datastore: {parent: resource, abstract: true}
+  secret_store: {parent: resource, abstract: true}
+  identity: {parent: resource, abstract: true}
+  endpoint: {parent: resource, abstract: true}
+  compute_workload: {parent: resource, abstract: true}
+  network_boundary: {parent: resource, abstract: true}
+  messaging: {parent: resource, abstract: true}
+  configuration: {parent: resource, abstract: true}
+  observability: {parent: resource, abstract: true}
+  container: {parent: resource, abstract: true}
+  artifact_store: {parent: resource, abstract: true}
+  client_app: {parent: resource, abstract: true}
+  trigger: {parent: resource, abstract: true}
+  retired: {parent: resource, abstract: true}
+
+# Each entity type has exactly one direct class.
+types:
+  api_service: endpoint
+  artifact_registry: artifact_store
+  atlas_cluster: datastore
+  backend_service: endpoint
+  bigquery_dataset: datastore
+  bucket: datastore
+  cloud_build_trigger: trigger
+  cloud_function: compute_workload
+  cloud_router: network_boundary
+  cloud_run_job: compute_workload
+  cloud_scheduler_job: trigger
+  cloud_sql_instance: datastore
+  cloud_tasks_queue: messaging
+  compute_instance: compute_workload
+  config_param: configuration
+  decommissioned_service: retired
+  dns_zone: endpoint
+  environment: container
+  firebase_analytics: observability
+  firebase_app: client_app
+  firebase_auth: identity
+  firebase_crashlytics: observability
+  firebase_hosting_site: endpoint
+  firebase_messaging: messaging
+  firebase_rtdb: datastore
+  firebase_storage: datastore
+  firestore_database: datastore
+  firewall_rule: network_boundary
+  kms_key: secret_store
+  kms_keyring: secret_store
+  load_balancer: endpoint
+  log_sink: observability
+  nat: network_boundary
+  network: network_boundary
+  project: container
+  pubsub_subscription: messaging
+  pubsub_topic: messaging
+  redis: datastore
+  secret: secret_store
+  service: compute_workload
+  service_account: identity
+  subnet: network_boundary
+  vertex_endpoint: endpoint
+  vpc: network_boundary
+  vpc_connector: network_boundary
+  vpn_gateway: network_boundary
+  vpn_tunnel: network_boundary
+  waf_policy: network_boundary
+  workflow: compute_workload
+
+# Relation classes refine a relation type of the registry. Edges keep their relation type.
+relations:
+  runs_as: uses
+  reads_secret: uses
+  connects_via: uses
+  accesses_data: uses
+
+# The target of an edge decides its relation class: an exact type, or a class and each subclass.
+# A target that no entry decides keeps only its relation type. No type may get two relation classes.
+relation_targets:
+  runs_as: {types: [service_account]}
+  reads_secret: {types: [secret]}
+  connects_via: {classes: [network_boundary]}
+  accesses_data: {classes: [datastore]}
+
+# Map from ICG policy severity to the secsurf report severity.
+severity:
+  violation: high
+  warning: medium
+
+# The provider of each type (CD-ICG-ENTITY-IDENTITY). Each type has exactly one. There is no default provider.
+# ukar marks a logical UKAR type with no cloud resource behind it.
+providers:
+  gcp: [api_service, artifact_registry, backend_service, bigquery_dataset, bucket, cloud_build_trigger, cloud_function,
+    cloud_router, cloud_run_job, cloud_scheduler_job, cloud_sql_instance, cloud_tasks_queue, compute_instance, config_param,
+    decommissioned_service, dns_zone, firebase_analytics, firebase_app, firebase_auth, firebase_crashlytics,
+    firebase_hosting_site, firebase_messaging, firebase_rtdb, firebase_storage, firestore_database, firewall_rule, kms_key,
+    kms_keyring, load_balancer, log_sink, nat, network, project, pubsub_subscription, pubsub_topic, redis, secret, service,
+    service_account, subnet, vertex_endpoint, vpc, vpc_connector, vpn_gateway, vpn_tunnel, waf_policy, workflow]
+  mongodb_atlas: [atlas_cluster]
+  ukar: [environment]

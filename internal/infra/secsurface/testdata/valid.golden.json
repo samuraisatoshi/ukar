@@ -1,0 +1,40 @@
+[
+  {
+    "id": "stack-sample",
+    "version": "0.1.0",
+    "layer": "stack",
+    "techs": [
+      "nodejs"
+    ],
+    "checks": {
+      "sample-no-wildcard-cors": {
+        "id": "sample-no-wildcard-cors",
+        "pack": "stack-sample",
+        "class": "endpoint",
+        "severity": "high",
+        "rationale": "An endpoint does not allow requests from any origin.",
+        "detector": {
+          "kind": "file_rule",
+          "params": {
+            "glob": "**/*.ts",
+            "mode": "forbid",
+            "regex": "origin: *'\\*'"
+          }
+        },
+        "fix": "Allow only the known origins."
+      },
+      "sample-public-policy": {
+        "id": "sample-public-policy",
+        "pack": "stack-sample",
+        "class": "datastore",
+        "severity": "critical",
+        "rationale": "A datastore has no public read policy.",
+        "detector": {
+          "kind": "icg_policy"
+        },
+        "icg_policy": "datastore-no-public-read",
+        "fix": "Remove the public read policy."
+      }
+    }
+  }
+]

@@ -1,0 +1,57 @@
+# Security role rules of the code graph, one entry for each framework. Rule id: <framework>/<role>.
+# Rules: obsidian-vault/12-Scope-Docs/CD-DOMAINMAP-SECURITY-ROLES.md (CD-DOMAINMAP-SECURITY-ROLES).
+version: 1
+frameworks:
+  - id: go-net-http
+    extensions: [.go]
+    imports: ['"net/http"']
+    roles:
+      http_handler: '\(\s*\w+\s+\w+\.ResponseWriter\s*,\s*\w+\s+\*\w+\.Request\s*\)'
+      auth_middleware: '(?i)func\s+(\(\w+\s+\*?\w+\)\s*)?\w*(auth|jwt|token|session|verif)\w*\s*\(\s*\w+\s+\w+\.Handler\s*\)\s*\w+\.Handler'
+  - id: go-chi
+    extensions: [.go]
+    imports: ['"github\.com/go-chi/chi(/v\d+)?"']
+    roles:
+      http_handler: '\.(Get|Post|Put|Patch|Delete|Method|Handle|HandleFunc)\(\s*"/'
+  - id: go-database-sql
+    extensions: [.go]
+    imports: ['"database/sql"']
+    roles:
+      db_access: '\.(Query|QueryRow|Exec|QueryContext|QueryRowContext|ExecContext|Prepare|PrepareContext|BeginTx)\('
+  - id: go-pgx
+    extensions: [.go]
+    imports: ['"github\.com/jackc/pgx/v\d+(/pgxpool)?"']
+    roles:
+      db_access: '\.(Query|QueryRow|Exec|SendBatch|CopyFrom|Begin|BeginTx)\('
+  - id: go-firestore
+    extensions: [.go]
+    imports: ['"cloud\.google\.com/go/firestore"']
+    roles:
+      db_access: '\.(Collection|Doc|RunTransaction|BulkWriter|Batch)\('
+  - id: go-firebase-admin
+    extensions: [.go]
+    imports: ['"firebase\.google\.com/go(/v\d+)?"']
+    roles:
+      admin_sdk_init: '\bfirebase\.NewApp\('
+  - id: go-secret-manager
+    extensions: [.go]
+    imports: ['"cloud\.google\.com/go/secretmanager/apiv\d+"']
+    roles:
+      secret_read: '\.AccessSecretVersion\('
+  - id: express
+    extensions: [.ts, .tsx, .js, .mjs, .cjs]
+    imports: ['from\s+[''"]express[''"]', 'require\(\s*[''"]express[''"]\s*\)']
+    roles:
+      http_handler: '\b\w+\.(get|post|put|patch|delete|all)\(\s*[''"`]/'
+      auth_middleware: '(?i)(function\s+\w*(auth|jwt|token|verif)\w*|(const|let)\s+\w*(auth|jwt|token|verif)\w*\s*=).*\bnext\b'
+  - id: firebase-admin-node
+    extensions: [.ts, .tsx, .js, .mjs, .cjs]
+    imports: ['from\s+[''"]firebase-admin(/[\w-]+)?[''"]', 'require\(\s*[''"]firebase-admin(/[\w-]+)?[''"]\s*\)']
+    roles:
+      admin_sdk_init: '\binitializeApp\('
+      db_access: '(\bgetFirestore\(|\.firestore\(\)|\.collection\(|\.doc\()'
+  - id: gcp-secret-manager-node
+    extensions: [.ts, .tsx, .js, .mjs, .cjs]
+    imports: ['[''"]@google-cloud/secret-manager[''"]']
+    roles:
+      secret_read: '\.accessSecretVersion\('

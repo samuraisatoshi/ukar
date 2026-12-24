@@ -1,0 +1,337 @@
+// Front-door MCP startup token budget, doing card mutation gate, and scoped
+// remote cloud bot bearer token RBAC with atomic revocation on abort or exit.
+// Covers CD-SWARM-04, CD-SWARM-12, and CD-SWARM-13.
+
+type Profile =
+    | ProfileCode
+    | ProfileKanban
+    | ProfileCoreLean
+
+type Ws =
+    | WsA
+    | WsB
+
+type TaskId =
+    | Task1
+    | Task2
+
+type BotPhase =
+    | BotIdle
+    | BotRunning
+    | BotAborted
+    | BotDone
+
+const MAX_FRONTDOOR_TOKENS: Int;
+const BUG_FRONTDOOR_BUDGET_OVERFLOW: Bool;
+const BUG_EDIT_WITHOUT_DOING_CARD: Bool;
+const BUG_POST_ABORT_TOKEN_USABLE: Bool;
+const BUG_CROSS_WORKSPACE_TOKEN: Bool;
+const BUG_CROSS_TASK_TOKEN: Bool;
+const BUG_EXPIRED_TOKEN_ACCEPTED: Bool;
+
+struct State {
+    frontdoor_tokens: Map<Profile, 0..=200>,
+    card_doing: Bool,
+    task_doing: Bool,
+    mutated_outside_doing: Bool,
+    bot_phase: BotPhase,
+    token_issued: Bool,
+    token_ws: Ws,
+    token_task: TaskId,
+    token_expired: Bool,
+    token_revoked: Bool,
+    cross_ws_access: Bool,
+    cross_task_access: Bool,
+    stale_token_access: Bool,
+    seen_valid_remote_call: Bool,
+    seen_abort_revoked: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            frontdoor_tokens: { p -> 80 for p: Profile },
+            card_doing: false,
+            task_doing: false,
+            mutated_outside_doing: false,
+            bot_phase: BotIdle,
+            token_issued: false,
+            token_ws: WsA,
+            token_task: Task1,
+            token_expired: false,
+            token_revoked: false,
+            cross_ws_access: false,
+            cross_task_access: false,
+            stale_token_access: false,
+            seen_valid_remote_call: false,
+            seen_abort_revoked: false,
+        }
+    }
+
+    action init_frontdoor(self, p: Profile) -> State {
+        let size = if BUG_FRONTDOOR_BUDGET_OVERFLOW { 180 } else { 120 };
+        require self.frontdoor_tokens[p] != size;
+        Self {
+            ..self,
+            frontdoor_tokens: self.frontdoor_tokens.update(p, size),
+        }
+    }
+
+    action set_card_doing(self, active: Bool) -> State {
+        require self.card_doing != active;
+        Self {
+            ..self,
+            card_doing: active,
+        }
+    }
+
+    action set_task_doing(self, active: Bool) -> State {
+        require self.task_doing != active;
+        Self {
+            ..self,
+            task_doing: active,
+        }
+    }
+
+    action mutate_workspace_file(self) -> State {
+        let allowed = self.card_doing && self.task_doing;
+        require BUG_EDIT_WITHOUT_DOING_CARD || allowed;
+        Self {
+            ..self,
+            mutated_outside_doing: self.mutated_outside_doing || !allowed,
+        }
+    }
+
+    action issue_bot_token(self, ws: Ws, task: TaskId) -> State {
+        require self.bot_phase == BotIdle;
+        Self {
+            ..self,
+            bot_phase: BotRunning,
+            token_issued: true,
+            token_ws: ws,
+            token_task: task,
+            token_expired: false,
+            token_revoked: false,
+        }
+    }
+
+    action expire_token(self) -> State {
+        require self.token_issued && !self.token_expired;
+        Self {
+            ..self,
+            token_expired: true,
+        }
+    }
+
+    action abort_or_finish_bot(self, aborted: Bool) -> State {
+        require self.bot_phase == BotRunning;
+        let next_phase = if aborted { BotAborted } else { BotDone };
+        let next_revoked = !BUG_POST_ABORT_TOKEN_USABLE;
+        Self {
+            ..self,
+            bot_phase: next_phase,
+            token_revoked: next_revoked,
+            seen_abort_revoked: self.seen_abort_revoked || (aborted && next_revoked),
+        }
+    }
+
+    action remote_mcp_call(self, req_ws: Ws, req_task: TaskId) -> State {
+        require self.token_issued;
+        let ws_mismatch = req_ws != self.token_ws;
+        let task_mismatch = req_task != self.token_task;
+        let is_stale = self.token_expired || self.token_revoked;
+        require BUG_CROSS_WORKSPACE_TOKEN || !ws_mismatch;
+        require BUG_CROSS_TASK_TOKEN || !task_mismatch;
+        require (BUG_EXPIRED_TOKEN_ACCEPTED && self.token_expired) ||
+                (BUG_POST_ABORT_TOKEN_USABLE && self.token_revoked) ||
+                !is_stale;
+        let is_valid = !ws_mismatch && !task_mismatch && !is_stale;
+        Self {
+            ..self,
+            cross_ws_access: self.cross_ws_access || ws_mismatch,
+            cross_task_access: self.cross_task_access || task_mismatch,
+            stale_token_access: self.stale_token_access || is_stale,
+            seen_valid_remote_call: self.seen_valid_remote_call || is_valid,
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            any p: Profile { self.init_frontdoor(p) },
+            self.set_card_doing(true),
+            self.set_card_doing(false),
+            self.set_task_doing(true),
+            self.set_task_doing(false),
+            self.mutate_workspace_file(),
+            self.issue_bot_token(WsA, Task1),
+            self.issue_bot_token(WsB, Task2),
+            self.expire_token(),
+            self.abort_or_finish_bot(true),
+            self.abort_or_finish_bot(false),
+            any w: Ws {
+                any t: TaskId { self.remote_mcp_call(w, t) }
+            },
+            self.stutter(),
+        }
+    }
+
+    action next_fair(self) -> State {
+        any {
+            self.issue_bot_token(WsA, Task1),
+            self.abort_or_finish_bot(true),
+            self.abort_or_finish_bot(false),
+            self.stutter(),
+        }
+    }
+
+    // Safety 1: every MCP server profile keeps front-door instructions within token budget.
+    fn frontdoor_within_budget(self) -> Bool {
+        all p: Profile { self.frontdoor_tokens[p] <= MAX_FRONTDOOR_TOKENS }
+    }
+
+    // Safety 2: no workspace file mutation occurs unless both card and cardtask are doing.
+    fn no_edit_without_doing_card(self) -> Bool {
+        !self.mutated_outside_doing
+    }
+
+    // Safety 3: aborted or finished remote bots always have revoked tokens.
+    fn terminal_bot_token_revoked(self) -> Bool {
+        (self.bot_phase == BotAborted || self.bot_phase == BotDone) ==> self.token_revoked
+    }
+
+    // Safety 4: remote bots never access another workspace.
+    fn no_cross_workspace_access(self) -> Bool {
+        !self.cross_ws_access
+    }
+
+    // Safety 5: remote bots never mutate or read another cardtask.
+    fn no_cross_task_access(self) -> Bool {
+        !self.cross_task_access
+    }
+
+    // Safety 6: expired or revoked tokens never execute MCP calls.
+    fn no_expired_or_revoked_access(self) -> Bool {
+        !self.stale_token_access
+    }
+
+    // Liveness: every running remote bot terminates with a revoked token.
+    fn bot_terminates_revoked() -> Temporal {
+        leads_to(
+            fn(s: State) { s.bot_phase == BotRunning },
+            fn(s: State) { (s.bot_phase == BotDone || s.bot_phase == BotAborted) && s.token_revoked },
+        )
+    }
+
+    // Negated witness predicates (expected to fail to prove reachability).
+    fn no_valid_remote_call(self) -> Bool {
+        !self.seen_valid_remote_call
+    }
+
+    fn no_abort_revocation(self) -> Bool {
+        !self.seen_abort_revoked
+    }
+}
+
+model safe_model {
+    const MAX_FRONTDOOR_TOKENS = 150;
+    const BUG_FRONTDOOR_BUDGET_OVERFLOW = false;
+    const BUG_EDIT_WITHOUT_DOING_CARD = false;
+    const BUG_POST_ABORT_TOKEN_USABLE = false;
+    const BUG_CROSS_WORKSPACE_TOKEN = false;
+    const BUG_CROSS_TASK_TOKEN = false;
+    const BUG_EXPIRED_TOKEN_ACCEPTED = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::frontdoor_within_budget,
+        State::no_edit_without_doing_card,
+        State::terminal_bot_token_revoked,
+        State::no_cross_workspace_access,
+        State::no_cross_task_access,
+        State::no_expired_or_revoked_access,
+    ];
+    deadlock = false;
+}
+
+model liveness_model {
+    const MAX_FRONTDOOR_TOKENS = 150;
+    const BUG_FRONTDOOR_BUDGET_OVERFLOW = false;
+    const BUG_EDIT_WITHOUT_DOING_CARD = false;
+    const BUG_POST_ABORT_TOKEN_USABLE = false;
+    const BUG_CROSS_WORKSPACE_TOKEN = false;
+    const BUG_CROSS_TASK_TOKEN = false;
+    const BUG_EXPIRED_TOKEN_ACCEPTED = false;
+    init = State::init;
+    next = State::next_fair;
+    fairness = [
+        weakly_fair(fn(s: State) { s.abort_or_finish_bot(false) }),
+    ];
+    properties = [State::bot_terminates_revoked];
+    invariants = [
+        State::frontdoor_within_budget,
+        State::no_edit_without_doing_card,
+        State::terminal_bot_token_revoked,
+        State::no_cross_workspace_access,
+        State::no_cross_task_access,
+        State::no_expired_or_revoked_access,
+    ];
+    deadlock = false;
+}
+
+model trace_model {
+    ..safe_model;
+}
+
+// Six negative mutation models proving every front-door and RBAC invariant detects faults.
+model bug_frontdoor_budget_overflow {
+    ..safe_model;
+    const BUG_FRONTDOOR_BUDGET_OVERFLOW = true;
+    expect = invariant(State::frontdoor_within_budget);
+}
+
+model bug_edit_without_doing_card {
+    ..safe_model;
+    const BUG_EDIT_WITHOUT_DOING_CARD = true;
+    expect = invariant(State::no_edit_without_doing_card);
+}
+
+model bug_post_abort_token_usable {
+    ..safe_model;
+    const BUG_POST_ABORT_TOKEN_USABLE = true;
+    expect = invariant(State::terminal_bot_token_revoked);
+}
+
+model bug_cross_workspace_token {
+    ..safe_model;
+    const BUG_CROSS_WORKSPACE_TOKEN = true;
+    expect = invariant(State::no_cross_workspace_access);
+}
+
+model bug_cross_task_token {
+    ..safe_model;
+    const BUG_CROSS_TASK_TOKEN = true;
+    expect = invariant(State::no_cross_task_access);
+}
+
+model bug_expired_token_accepted {
+    ..safe_model;
+    const BUG_EXPIRED_TOKEN_ACCEPTED = true;
+    expect = invariant(State::no_expired_or_revoked_access);
+}
+
+// Two witness models confirming valid scoped access and clean revocation on abort.
+model witness_valid_scoped_call {
+    ..safe_model;
+    invariants = [State::no_valid_remote_call];
+    expect = invariant(State::no_valid_remote_call);
+}
+
+model witness_abort_revokes_token {
+    ..safe_model;
+    invariants = [State::no_abort_revocation];
+    expect = invariant(State::no_abort_revocation);
+}

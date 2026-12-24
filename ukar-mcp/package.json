@@ -1,0 +1,50 @@
+{
+  "bin": {
+    "ukar-code": "./dist/index-code.js",
+    "ukar-core-lean": "./dist/index-core.js",
+    "ukar-data": "./dist/index-data.js",
+    "ukar-infra": "./dist/index-infra.js",
+    "ukar-kanban": "./dist/index-kanban.js",
+    "ukar-mcp": "./dist/index.js",
+    "ukar-security": "./dist/index-security.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.0",
+    "zod": "^4.4.3"
+  },
+  "overrides": {
+    "hono": "^4.13.28",
+    "@hono/node-server": "^2.1.13",
+    "fast-uri": "^3.1.7",
+    "qs": "^6.16.1",
+    "body-parser": "^2.4.0",
+    "vite": ">=8.0.16",
+    "proxy-addr": "^2.0.8",
+    "cross-spawn": "^7.1.2"
+  },
+  "description": "Thin MCP layer over ukar-core — forwards tool calls via HTTP, zero business logic.",
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@types/node": "^25.9.1",
+    "esbuild": "^0.28.1",
+    "eslint": "^9.18.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.20.0",
+    "vitest": "^4.1.11"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "./dist/index.js",
+  "name": "ukar-mcp",
+  "scripts": {
+    "build": "tsc",
+    "bundle": "mkdir -p ../mcp && esbuild src/index.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../mcp/ukar-mcp.js && esbuild src/index-code.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../mcp/ukar-code.js && esbuild src/index-infra.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../mcp/ukar-infra.js && esbuild src/index-data.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../mcp/ukar-data.js && esbuild src/index-kanban.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../mcp/ukar-kanban.js && esbuild src/index-workspace.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../mcp/ukar-workspace.js && esbuild src/index-system.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../mcp/ukar-system.js && esbuild src/index-security.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../mcp/ukar-security.js && esbuild src/index-core.ts --bundle --platform=node --format=cjs --target=node20 --outfile=../mcp/ukar-core-lean.js",
+    "dev": "tsx src/index.ts",
+    "export-catalog": "tsc && node dist/catalog/cli.js",
+    "lint": "eslint .",
+    "test": "vitest run"
+  },
+  "type": "module",
+  "version": "1.11.3"
+}

@@ -1,0 +1,1 @@
+../../.ukar/commands/check-azure.md

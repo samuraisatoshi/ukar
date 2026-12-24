@@ -1,0 +1,26 @@
+{
+  "status": 200,
+  "body": "{\"card_id\":\"CD-GOLDEN-1\",\"groomed\":false,\"sdd_tla_eval\":{\"requires_sdd_tla\":false,\"reason\":\"simple card\",\"risk_factors\":[],\"complexity_profile\":{\"concurrency\":\"none\",\"state_machine\":\"none\",\"distribution\":\"none\",\"security\":\"none\",\"data_integrity\":\"none\",\"algorithmic\":\"none\"},\"content_hash\":\"2a287781ec2636fa014b478e4751c6882fbc20c86e50d139e84eda5bdaf57cb9\"},\"complexity_profile\":{\"concurrency\":\"none\",\"state_machine\":\"none\",\"distribution\":\"none\",\"security\":\"none\",\"data_integrity\":\"none\",\"algorithmic\":\"none\"},\"ac_completeness\":{\"score\":1,\"issues\":null,\"min_required\":2,\"passed\":true},\"signals\":{\"sdd_complete\":false,\"tla_required\":false,\"reasons\":[\"sdd: missing scope document\",\"sdd: no complete TaskContract (card_summary + unit + postcondition)\"]},\"advisory\":[\"sdd: missing scope document\",\"sdd: no complete TaskContract (card_summary + unit + postcondition)\"],\"suggested_tasks\":[],\"gate_created\":true,\"confidence\":0,\"blocked\":true}\n",
+  "gates": [
+    {
+      "phase": "grooming",
+      "name": "grooming-confidence",
+      "description": "grooming confidence below threshold",
+      "status": "pending",
+      "required": true
+    }
+  ],
+  "meta": [
+    {
+      "card": "CD-GOLDEN-1",
+      "key": "sdd_tla_eval",
+      "value": "{\"requires_sdd_tla\":false,\"reason\":\"simple card\",\"risk_factors\":[],\"complexity_profile\":{\"concurrency\":\"none\",\"state_machine\":\"none\",\"distribution\":\"none\",\"security\":\"none\",\"data_integrity\":\"none\",\"algorithmic\":\"none\"},\"content_hash\":\"2a287781ec2636fa014b478e4751c6882fbc20c86e50d139e84eda5bdaf57cb9\"}"
+    },
+    {
+      "card": "CD-GOLDEN-1",
+      "key": "grooming_profile",
+      "value": "{\"complexity_profile\":{\"concurrency\":\"none\",\"state_machine\":\"none\",\"distribution\":\"none\",\"security\":\"none\",\"data_integrity\":\"none\",\"algorithmic\":\"none\"},\"ac_completeness\":{\"score\":1,\"issues\":null,\"min_required\":2,\"passed\":true}}"
+    }
+  ],
+  "model_calls": 4
+}

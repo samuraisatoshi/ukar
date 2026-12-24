@@ -1,0 +1,6 @@
+resource "google_bigquery_dataset" "{{.Name}}" {
+  dataset_id = "{{.Name}}"
+  location   = "{{if .Meta.location}}{{.Meta.location}}{{else}}US{{end}}"
+{{if .Meta.project}}  project    = "{{.Meta.project}}"
+{{end}}
+}

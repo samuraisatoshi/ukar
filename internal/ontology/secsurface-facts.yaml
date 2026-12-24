@@ -1,0 +1,14 @@
+# Fact vocabulary of the security ontology: each question, its closed set of values and its source.
+# Rules: obsidian-vault/12-Scope-Docs/CD-SECSURF-ONTOLOGY.md. "unknown" is reserved: a resolver gives it when it cannot settle a fact.
+version: 1
+
+facts:
+  exposure:
+    values: [internal, load_balancer, internet]
+    source: deploy.LiveServiceConfig.exposure
+  public_invoker:
+    values: ["true", "false"]
+    source: deploy.LiveServiceConfig.public_invoker
+  auth_mode:
+    values: [iam, app, public]
+    source: deploy.Manifest.auth_mode

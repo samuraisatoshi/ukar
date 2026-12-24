@@ -1,0 +1,2750 @@
+{
+  "version": 1,
+  "accounting": "ceil(chars of the serialized JSON result / 4)",
+  "total_tokens": 1500,
+  "error_tokens": 400,
+  "classes": {
+    "mutation": {
+      "tokens": 60
+    },
+    "get": {
+      "tokens": 300
+    },
+    "list": {
+      "tokens": 1500,
+      "rows": 25
+    },
+    "search": {
+      "tokens": 1500,
+      "rows": 10
+    },
+    "read": {
+      "tokens": 1500,
+      "lines": 120
+    },
+    "exec": {
+      "tokens": 1500
+    },
+    "other": {
+      "tokens": 1500
+    },
+    "raw": {
+      "tokens": 1500,
+      "uncapped": true
+    }
+  },
+  "tools": {
+    "agent_activate": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_broadcast": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_config_validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "agent_deactivate": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_handoff": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_health": {
+      "class": "get",
+      "tokens": 300
+    },
+    "agent_iam": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_inbox-drain": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "agent_inbox-status": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "agent_instances-kill": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_instances-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "agent_launch-domain": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "agent_profile": {
+      "class": "get",
+      "tokens": 300
+    },
+    "agent_register": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_roster": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "agent_roster-announce": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_roster-deregister": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_route": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "agent_send": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_smalltalk-stats": {
+      "class": "get",
+      "tokens": 300
+    },
+    "agent_smalltalk-toggle": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_spawn": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "agent_spawn-adk": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "agent_spawn-validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "agent_status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "agent_think": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "agent_update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-board-column-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "azure-board-field-map": {
+      "class": "get",
+      "tokens": 300
+    },
+    "azure-board-setup": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-comment-add": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-comment-delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-comment-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "azure-comment-resolve": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-pipeline-cancel": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-pipeline-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "azure-pipeline-history": {
+      "class": "get",
+      "tokens": 300
+    },
+    "azure-pipeline-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "azure-pipeline-retry": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-pipeline-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "azure-pipeline-trigger": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-pr-abandon": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-pr-approve": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-pr-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-pr-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "azure-pr-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "azure-pr-merge": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-pr-update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-testcase-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "azure-testplan-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-testplan-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "azure-testrun-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "azure-testrun-update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "bash-analyze": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "bootstrap": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "cardtask_create": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "cardtask_decompose": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "cardtask_dispatch": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "cardtask_get": {
+      "class": "read",
+      "tokens": 1500
+    },
+    "cardtask_integrate": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "cardtask_list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "cardtask_manage": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "cardtask_move": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "cardtask_update": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "cardtask_validate": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "config_get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "config_list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "config_reset": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "config_set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "context_checkpoint": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "context_checkpoint-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "context_compact-resume": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "context_decision-trail-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "context_failed-attempt-record": {
+      "class": "get",
+      "tokens": 300
+    },
+    "context_note-add": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "context_ownership-claim": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "context_ownership-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "context_ownership-release": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "context_pack": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "context_rag-reindex": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "context_rag-search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "context_search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "context_session-finish": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "context_session-list": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "context_session-start": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "context_todo-add": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "context_todo-complete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "context_todo-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "contract_changelog": {
+      "class": "get",
+      "tokens": 300
+    },
+    "contract_dependents-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "contract_gate-check": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "contract_get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "contract_list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "contract_register": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "contract_subscribe": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "contract_unsubscribe": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "credential_rotate": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "credential_status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "credential_store": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "credential_test": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "data-json-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "data-json-set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "data-yaml-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "data-yaml-set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "data_csv-query": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "deploy-cloudrun-spec": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy-container-generate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy-container-push": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy-container-run": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_gate-blocking": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_gate-fail": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_gate-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "deploy_gate-open": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_gate-pass": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_gate-skip": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_generate-manifest": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_generate-pipeline": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_graph-validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_infra-verify": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_log-assess": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_log-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "deploy_log-parse": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_manifest-add-consumer": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-add-env-var": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-add-flag": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-add-iam": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-add-param": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-add-sa": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-add-service": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-add-subscription": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-audit": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_manifest-consumed-by": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_manifest-consumer-parity": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_manifest-env-var-scan": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "deploy_manifest-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_manifest-group-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "deploy_manifest-group-show": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_manifest-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "deploy_manifest-owned-by": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_manifest-parity": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_manifest-patch": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-remove-env-var": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-remove-flag": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-remove-param": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-remove-subscription": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-retire": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-save": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-set-network": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-set-use-groups": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-set-workload": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-set-write-delegation": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-sync": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-target-set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-transfer-owner": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_manifest-validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_manifest-who-owns": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_migrate-scan": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "deploy_param-ingest": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_pipeline-history": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_pipeline-init": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_pipeline-promote": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_pipeline-retry": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_pipeline-rollback": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_pipeline-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_preflight": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_reconcile": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_reconcile-graph": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "deploy_reverse-engineer": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_runbook-compile": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_shell-generate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "deploy_viz-gate-dashboard": {
+      "class": "get",
+      "tokens": 300
+    },
+    "deploy_viz-pipeline-topology": {
+      "class": "get",
+      "tokens": 300
+    },
+    "doc_summarize": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "domainmap_analyze": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "domainmap_analyze-all": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "domainmap_analyze-all-async": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "domainmap_analyze-all-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_analyze-async": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "domainmap_analyze-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_baseline-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_card-context": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_conformance-check": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "domainmap_context-brief": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_contract-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "domainmap_contract-register": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "domainmap_cross-impact": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_dependents": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_entity-enrich": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "domainmap_entity-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "domainmap_federate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "domainmap_gate-check": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "domainmap_generate-ignore-file": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "domainmap_impact": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_implementors": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_prune-orphan-scopes": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "domainmap_purge-ghost-vectors": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "domainmap_query": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "domainmap_rag-index": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "domainmap_rag-index-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_rag-search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "domainmap_reset": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "domainmap_roots-add": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "domainmap_roots-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "domainmap_roots-remove": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "domainmap_snapshot": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "domainmap_view": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_view-export": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "domainmap_view-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "domainmap_views": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "domainmap_where-is": {
+      "class": "get",
+      "tokens": 300
+    },
+    "environment_registry-claim": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "environment_registry-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "environment_registry-reap": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "environment_registry-release": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "envset-baseline": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "envset-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "envset-delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "envset-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "envset-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "envset-merge": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "envset-snapshot": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "envset-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "event-workflow_diff": {
+      "class": "get",
+      "tokens": 300
+    },
+    "event-workflow_session-spec": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "event-workflow_show": {
+      "class": "get",
+      "tokens": 300
+    },
+    "event-workflow_subscription-add": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "event-workflow_topic-add": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "event-workflow_validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "file_add-bullet": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "file_add-heading": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "file_append-section": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "file_create": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "file_delete": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "file_edit-lines": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "file_edit-symbol": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "file_info": {
+      "class": "get",
+      "tokens": 300
+    },
+    "file_move": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "file_read": {
+      "class": "read",
+      "tokens": 1500
+    },
+    "file_read-section": {
+      "class": "read",
+      "tokens": 1500
+    },
+    "file_search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "file_write-section": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "formal-spec_analyze": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "formal-spec_report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "formal-spec_tlc-run": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "formal-spec_tlc-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "formal-spec_validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "formal-spec_verify-drift": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "formal-spec_verify-scaffold": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "gate_fail": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "gate_pass": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "gate_run": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "gate_skip": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "gcp-iam-bind": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "gcp-region-advisor": {
+      "class": "get",
+      "tokens": 300
+    },
+    "gcp-resource-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "gcp-resource-delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "gcp-resource-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "github_pr-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "github_pr-merge": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "github_repo-harden": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "gradle_get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "gradle_list-deps": {
+      "class": "get",
+      "tokens": 300
+    },
+    "gradle_schema": {
+      "class": "get",
+      "tokens": 300
+    },
+    "gradle_search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "gradle_set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "handoff_generate": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "handoff_resume": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "handoff_resume-latest": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "healthcheck": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_apply": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_config-dependency-map": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_config-manage": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_config-matrix": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_config-parity": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_config-preflight": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "iac_config-promote": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_config-schema-init": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_config-schema-sync": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_config-upsert": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_domain-dependency-order": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_domain-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_domain-init": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_domain-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "iac_domain-plan": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "iac_drift-detect": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "iac_drift-latest": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_fail": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_fence-audit": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "iac_mark-drifted": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_mutable-fields-audit": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "iac_param-seed": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_pipeline-generate-ado": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "iac_secret-seed": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_state-bootstrap": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_viz-config-graph": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_viz-consumer-map": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_viz-drift-dashboard": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_viz-parity-matrix": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_viz-publish-all": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_viz-topology": {
+      "class": "get",
+      "tokens": 300
+    },
+    "iac_workspace-delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_workspace-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "iac_workspace-new": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "iac_workspace-select": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "ibom_bill-of-materials": {
+      "class": "get",
+      "tokens": 300
+    },
+    "ibom_infra-verify": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "ibom_port-validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "ibom_service-deps": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_assess-schedule": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_assess-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_codegen-compile": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_codegen-preview": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_compliance-eval": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_compliance-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_deploy-script-gen": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_derive-consumers": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_diff": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_discover": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_edge-history": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_edge-link": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_edge-unlink": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_entity-delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_entity-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_entity-history": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_entity-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "icg_entity-refresh-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_entity-register": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_entity-retype": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_entity-update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_env-workspace-link": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_fixture-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "icg_fixture-save": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_gate-check": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_gate-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "icg_graph-view": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_import-from-state": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_lifecycle-next": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_plan": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_policy-add": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_policy-deactivate": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_policy-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "icg_relation-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "icg_relation-register": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_resolve-config": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_snapshot-export": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_snapshot-restore": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_template-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "icg_template-register": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "icg_template-render": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_test-drift": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_test-generated": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_test-graph": {
+      "class": "get",
+      "tokens": 300
+    },
+    "icg_test-policy": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "icg_type-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "icg_type-register": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "infra-region-advisor": {
+      "class": "get",
+      "tokens": 300
+    },
+    "json_array-push": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "json_delete-key": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "json_list-keys": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "json_schema": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_agent-context-resolve": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_agent-profile-card-set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_agent-profile-epic-set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_agent-profile-resolve": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_auto-groom": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_board-gc": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "kanban_board-stats": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_board-view": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_board-wip": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_card-array-op": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_card-artifact-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "kanban_card-artifact-record": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_card-assign": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_card-assign-epic": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_card-assign-sprint": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_card-blocked-by": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_card-brief": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_card-close": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_card-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_card-criteria-add": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_card-criteria-meet": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_card-delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_card-depends-on": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_card-depends-on-remove": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_card-field-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_card-field-set": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_card-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_card-git-state": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_card-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "kanban_card-move": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_card-scope-doc": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_card-transpile": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "kanban_card-unblock": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_card-update": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_epic-approve": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_epic-artifact-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "kanban_epic-complete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_epic-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_epic-delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_epic-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_epic-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "kanban_epic-pause": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_epic-start": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_epic-update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_fast-track": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_gate-fail": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_gate-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "kanban_gate-pass": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_gate-run": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "kanban_gate-skip": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_governance-policies": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_governance-validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "kanban_grooming-validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "kanban_manage": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_next-step": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_next-work": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_patch-verdict-record": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_sprint-activate": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_sprint-backlog": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "kanban_sprint-cancel": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_sprint-close": {
+      "class": "mutation",
+      "tokens": 60
+    },
+    "kanban_sprint-conflict-detect": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "kanban_sprint-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_sprint-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_sprint-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "kanban_sprint-metrics": {
+      "class": "get",
+      "tokens": 300
+    },
+    "kanban_sprint-orphan-scan": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "kanban_sprint-replan": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_sprint-swap": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_sprint-update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "kanban_stack-verify": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "kanban_workspace-reassign": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "knowledge_search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "lsp_document-symbols": {
+      "class": "get",
+      "tokens": 300
+    },
+    "lsp_find-references": {
+      "class": "get",
+      "tokens": 300
+    },
+    "lsp_goto-definition": {
+      "class": "get",
+      "tokens": 300
+    },
+    "lsp_workspace-symbols": {
+      "class": "get",
+      "tokens": 300
+    },
+    "memory_audit": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "memory_index-rebuild": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "ontology_bootstrap": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "ontology_brief": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "ontology_drift-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "ontology_edge-link": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "ontology_lineage": {
+      "class": "get",
+      "tokens": 300
+    },
+    "ontology_manage": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "ontology_mine": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "ontology_node-upsert": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "ontology_quarantine-promote": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "ontology_query": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "ontology_summary": {
+      "class": "get",
+      "tokens": 300
+    },
+    "oracle_consult": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "oracle_coverage-audit": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "oracle_digest-backfill": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "oracle_digest-generate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "oracle_gaps-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "oracle_guide-factory-approve": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "oracle_guide-factory-batch": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "oracle_guide-factory-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "oracle_guide-factory-reject": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "oracle_guide-factory-run": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "oracle_reindex": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "oracle_reindex-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "oracle_search-tools": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "oracle_stale-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "oracle_stale-resolve": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "oracle_tool-error-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "pipeline_activate": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "pipeline_cancel": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "pipeline_init": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "pipeline_query": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "pipeline_retry": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "pipeline_version-bump": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "plist_delete-key": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "plist_get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "plist_list-keys": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "plist_schema": {
+      "class": "get",
+      "tokens": 300
+    },
+    "plist_search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "plist_set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "pty_session-close": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "pty_session-list": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "pty_session-read": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "pty_session-start": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "pty_session-write": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "qa_answer": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "qa_ask": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "qa_decide": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "qa_list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "qa_status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "rag_contract-index": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "rag_contract-search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "rag_delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "rag_index": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "rag_infra-topology-index": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "rag_metadata-search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "rag_oracle-index": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "rag_oracle-search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "rag_search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "rag_snippet": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "rag_status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "rag_update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "rag_vault-reindex": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "rag_vault-reindex-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "rag_vault-search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "rbac_policy-audit": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "rbac_policy-show": {
+      "class": "get",
+      "tokens": 300
+    },
+    "rbac_policy-update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "rbac_policy-validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "recovery-mode_activate": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "recovery-mode_deactivate": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "recovery-mode_status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "ref_read": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "reflexion": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "release_policy-check": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "release_preflight": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "release_push": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "roadmap_cost-rollup": {
+      "class": "get",
+      "tokens": 300
+    },
+    "roadmap_item-add-epic": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "roadmap_item-complete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "roadmap_item-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "roadmap_item-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "roadmap_item-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "roadmap_item-update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "roadmap_release-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "roadmap_release-delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "roadmap_release-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "roadmap_release-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "roadmap_release-update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "roadmap_view": {
+      "class": "get",
+      "tokens": 300
+    },
+    "runbook_deactivate": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "runbook_delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "runbook_export": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "runbook_import": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "runbook_list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "runbook_prune": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "runbook_register": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "runbook_runs": {
+      "class": "get",
+      "tokens": 300
+    },
+    "runbook_show": {
+      "class": "get",
+      "tokens": 300
+    },
+    "runbook_types": {
+      "class": "get",
+      "tokens": 300
+    },
+    "runbookforge_candidate-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "runbookforge_candidate-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "runbookforge_candidate-promote": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "runbookforge_candidate-reject": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "runbookforge_discover": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "sdd_code-scaffold": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "sdd_spec-scaffold": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "sdd_test-scaffold": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "security_api-key-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "security_api-key-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "security_api-key-revoke": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "security_surface-check": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "sidetask-close": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "sidetask-create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "sidetask-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "sidetask-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "skillforge_candidate-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "skillforge_candidate-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "skillforge_candidate-promote": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "skillforge_candidate-reject": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "skilltelemetry_efficacy-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "skilltelemetry_record-invocation": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "squad_create": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "squad_route": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "squad_status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "swarm_complete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "swarm_fail": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "swarm_run-seal": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "swarm_run-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "swarm_run-teardown": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "swarm_start": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "swarm_status": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "system_bash": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "system_bash-async": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "system_bash-cancel": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "system_bash-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "system_bash-output": {
+      "class": "raw",
+      "tokens": 1500
+    },
+    "system_bash-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "task_cancel": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "task_get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "task_message": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "task_submit": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "terraform_add-resource": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "terraform_get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "terraform_list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "terraform_set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "terraform_validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "terraform_vars-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "terraform_vars-set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "token_agent-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "token_card-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "token_epic-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "token_history": {
+      "class": "get",
+      "tokens": 300
+    },
+    "token_record": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "token_sprint-report": {
+      "class": "get",
+      "tokens": 300
+    },
+    "token_summary": {
+      "class": "get",
+      "tokens": 300
+    },
+    "toml_delete-key": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "toml_get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "toml_list-keys": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "toml_schema": {
+      "class": "get",
+      "tokens": 300
+    },
+    "toml_search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "toml_set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "tool-advisor": {
+      "class": "get",
+      "tokens": 300
+    },
+    "vault_add-table-row": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "vault_compress-apply": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "vault_compress-async": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "vault_compress-async-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "vault_compress-folder": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "vault_create-document": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "vault_dedup-apply": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "vault_dedup-async": {
+      "class": "exec",
+      "tokens": 1500
+    },
+    "vault_dedup-cancel": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "vault_dedup-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "vault_inspect": {
+      "class": "get",
+      "tokens": 300
+    },
+    "vault_list-documents": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "vault_manage": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "vault_read-frontmatter": {
+      "class": "read",
+      "tokens": 1500
+    },
+    "vault_read-section": {
+      "class": "read",
+      "tokens": 1500
+    },
+    "vault_read-table": {
+      "class": "read",
+      "tokens": 1500
+    },
+    "vault_search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "vault_update-table-row": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "vault_write-frontmatter": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "vault_write-section": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_cloud-project-add": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_cloud-project-remove": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_external-path-add": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_external-path-remove": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_get-context": {
+      "class": "get",
+      "tokens": 300
+    },
+    "workspace_get-git-context": {
+      "class": "get",
+      "tokens": 300
+    },
+    "workspace_info": {
+      "class": "get",
+      "tokens": 300
+    },
+    "workspace_kb-add": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_kb-delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_kb-deprecate": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_kb-get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "workspace_kb-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "workspace_kb-oracle-escalate": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_kb-publish": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_kb-search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "workspace_kb-session-load": {
+      "class": "get",
+      "tokens": 300
+    },
+    "workspace_kb-update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_link": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "workspace_register": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_rename": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_reset-complete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_reset-with-backup": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_resolve": {
+      "class": "get",
+      "tokens": 300
+    },
+    "workspace_resolve-path": {
+      "class": "get",
+      "tokens": 300
+    },
+    "workspace_set-active-env": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_set-context": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_set-env": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_set-git-context": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_tip-add": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_tip-bulk-load": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_tip-delete": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_tip-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "workspace_tip-search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "workspace_tip-session-load": {
+      "class": "get",
+      "tokens": 300
+    },
+    "workspace_tip-update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_unset-env": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_update": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_user-model-history": {
+      "class": "get",
+      "tokens": 300
+    },
+    "workspace_user-model-import-claude-memory": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_user-model-list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "workspace_user-model-observe": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "workspace_user-model-reconcile": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "worktree_manage": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "xml_delete-key": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "xml_get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "xml_list-keys": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "xml_schema": {
+      "class": "get",
+      "tokens": 300
+    },
+    "xml_search": {
+      "class": "search",
+      "tokens": 1500
+    },
+    "xml_set": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "yaml_add-comment": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "yaml_delete-key": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "yaml_list-keys": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "yaml_schema": {
+      "class": "get",
+      "tokens": 300
+    },
+    "yaml_search": {
+      "class": "search",
+      "tokens": 1500
+    }
+  }
+}

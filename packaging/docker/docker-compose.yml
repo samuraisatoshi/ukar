@@ -1,0 +1,87 @@
+# UKAR stack via container — compatible with `docker compose` and
+# `podman-compose` (Compose Spec only, no Docker-Engine-only extensions).
+#
+# From the repo root:
+#   cp packaging/docker/.env.example packaging/docker/.env   # then edit UKAR_API_TOKEN
+#   docker compose -f packaging/docker/docker-compose.yml --env-file packaging/docker/.env up -d
+#   podman-compose -f packaging/docker/docker-compose.yml --env-file packaging/docker/.env up -d
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ukar
+      POSTGRES_PASSWORD: ukar
+      POSTGRES_DB: ukar
+    volumes:
+      - ukar-postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ukar -d ukar"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  ollama:
+    image: ollama/ollama:latest
+    restart: unless-stopped
+    volumes:
+      - ukar-ollama-data:/root/.ollama
+    healthcheck:
+      test: ["CMD-SHELL", "ollama list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ollama-init:
+    image: ollama/ollama:latest
+    depends_on:
+      ollama:
+        condition: service_healthy
+    environment:
+      OLLAMA_HOST: http://ollama:11434
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        ollama pull embeddinggemma &&
+        ollama pull gpt-oss:20b &&
+        ollama pull llama3.2
+    restart: "no"
+
+  ukar-core:
+    build:
+      context: ../..
+      dockerfile: packaging/docker/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      ollama:
+        condition: service_healthy
+    environment:
+      UKAR_PG_DSN: postgres://ukar:ukar@postgres:5432/ukar?sslmode=disable
+      OLLAMA_URL: http://ollama:11434
+      UKAR_WORKSPACE_ID: ${UKAR_WORKSPACE_ID:-default}
+      # Required — ukar-core refuses a non-loopback bind (0.0.0.0, mandatory
+      # inside a container for the published port to work) without a token.
+      # Same value must be set as UKAR_API_TOKEN in the host-side Claude
+      # Code/opencode MCP server config (mcp/ukar-*.js send it as a Bearer
+      # header) — see INSTALL.md "Container (Docker/Podman)".
+      UKAR_API_TOKEN: ${UKAR_API_TOKEN:?set UKAR_API_TOKEN in .env — see packaging/docker/.env.example}
+    ports:
+      # Override with UKAR_HOST_PORT in .env if 6583 is already taken on the host.
+      - "127.0.0.1:${UKAR_HOST_PORT:-6583}:6583"
+    volumes:
+      - ukar-workspace-data:/app/workspace
+      - ukar-runtime-data:/app/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:6583/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  ukar-postgres-data:
+  ukar-ollama-data:
+  ukar-workspace-data:
+  ukar-runtime-data:

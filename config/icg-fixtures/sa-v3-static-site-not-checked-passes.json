@@ -1,0 +1,16 @@
+{
+  "name": "sa-v3-static-site-not-checked-passes",
+  "policy_tested": "service-must-use-dedicated-sa-v3",
+  "expected_result": "pass",
+  "fixture": {
+    "entities": [
+      {
+        "type_id": "firebase_hosting_site",
+        "name": "client-portal",
+        "metadata": {
+          "project": "acme-api-dev"
+        }
+      }
+    ]
+  }
+}

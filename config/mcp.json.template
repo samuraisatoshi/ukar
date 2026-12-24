@@ -1,0 +1,53 @@
+{
+  "mcpServers": {
+    "ukar-kanban": {
+      "command": "node",
+      "args": ["{{UKAR_DIR}}/mcp/ukar-kanban.js"],
+      "env": {
+        "UKAR_CORE_URL": "http://127.0.0.1:6583"
+      }
+    },
+    "ukar-code": {
+      "command": "node",
+      "args": ["{{UKAR_DIR}}/mcp/ukar-code.js"],
+      "env": {
+        "UKAR_CORE_URL": "http://127.0.0.1:6583"
+      }
+    },
+    "ukar-infra": {
+      "command": "node",
+      "args": ["{{UKAR_DIR}}/mcp/ukar-infra.js"],
+      "env": {
+        "UKAR_CORE_URL": "http://127.0.0.1:6583"
+      }
+    },
+    "ukar-data": {
+      "command": "node",
+      "args": ["{{UKAR_DIR}}/mcp/ukar-data.js"],
+      "env": {
+        "UKAR_CORE_URL": "http://127.0.0.1:6583"
+      }
+    },
+    "ukar-security": {
+      "command": "node",
+      "args": ["{{UKAR_DIR}}/mcp/ukar-security.js"],
+      "env": {
+        "UKAR_CORE_URL": "http://127.0.0.1:6583"
+      }
+    },
+    "ukar-workspace": {
+      "command": "node",
+      "args": ["{{UKAR_DIR}}/mcp/ukar-workspace.js"],
+      "env": {
+        "UKAR_CORE_URL": "http://127.0.0.1:6583"
+      }
+    },
+    "ukar-system": {
+      "command": "node",
+      "args": ["{{UKAR_DIR}}/mcp/ukar-system.js"],
+      "env": {
+        "UKAR_CORE_URL": "http://127.0.0.1:6583"
+      }
+    }
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "valid": [
+    {"claude": "mcp__ukar-kanban__cardtask_decompose", "opencode": "ukar-kanban_cardtask_decompose", "server": "ukar-kanban", "tool": "cardtask_decompose"},
+    {"claude": "mcp__ukar-code__file_edit-lines", "opencode": "ukar-code_file_edit-lines", "server": "ukar-code", "tool": "file_edit-lines"},
+    {"claude": "mcp__ukar-code__domainmap_card-context", "opencode": "ukar-code_domainmap_card-context", "server": "ukar-code", "tool": "domainmap_card-context"},
+    {"claude": "mcp__ukar-system__system_bash-async", "opencode": "ukar-system_system_bash-async", "server": "ukar-system", "tool": "system_bash-async"},
+    {"claude": "mcp__snyk__snyk_code_scan", "opencode": "snyk_snyk_code_scan", "server": "snyk", "tool": "snyk_code_scan"}
+  ],
+  "invalid": [
+    "",
+    "Bash",
+    "mcp__",
+    "mcp____file_read",
+    "mcp__ukar-code__",
+    "mcp__ukar-code",
+    "mcp__ukar_code__file_read",
+    "mcp__ukar-code_file_read",
+    "mcp__ukar-code___file_read",
+    "ukar-code_",
+    "_file_read",
+    "ukar-code__file_read",
+    "ukar-code",
+    "ukar code_file_read",
+    "mcp__ukar-code__file read"
+  ]
+}

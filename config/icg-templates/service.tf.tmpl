@@ -1,0 +1,11 @@
+resource "google_cloud_run_v2_service" "{{.Name}}" {
+  name     = "{{.Name}}"
+  location = "{{if .Meta.region}}{{.Meta.region}}{{else}}us-central1{{end}}"
+{{if .Meta.project}}  project  = "{{.Meta.project}}"
+{{end}}
+  template {
+    containers {
+      image = "{{if .Meta.image}}{{.Meta.image}}{{else}}gcr.io/cloudrun/hello{{end}}"
+    }
+  }
+}

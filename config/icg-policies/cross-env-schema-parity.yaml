@@ -1,0 +1,12 @@
+id: cross-env-schema-parity
+domain: config
+severity: warning
+description: "The set of config keys declared for a service in staging must match the keys declared in production."
+active: true
+rule:
+  check: schema_parity
+  entity_types:
+    - cloud_run_service
+    - cloud_sql_instance
+  reference_env: prod
+  message: "Service configuration schema must be consistent across environments"

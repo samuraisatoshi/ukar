@@ -1,0 +1,25 @@
+title = "Ukar Gitleaks configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Confirmed synthetic test fixtures and minified xterm.js property names"
+paths = [
+  '''^cmd/ukar-cli/mask_test\.go$''',
+  '''^cmd/ukar-core/cli_remote_probe_test\.go$''',
+  '''^docs/oracle-guides/data-yaml\.md$''',
+  '''^docs/oracle-guides/workspace-reset-complete\.md$''',
+  '''^internal/app/deploy/reverse_engineer_account_test\.go$''',
+  '''^internal/app/deploy/reverse_engineer_service_test\.go$''',
+  '''^internal/app/docsummary/egress_guard_fakes_test\.go$''',
+  '''^internal/app/runbook/export_test\.go$''',
+  '''^internal/app/runbookforge/skeleton_test\.go$''',
+  '''^internal/domain/icg/credential_guard_test\.go$''',
+  '''^internal/infra/docsummary/guard/secret_masker_test\.go$''',
+  '''^internal/infra/httpapi/system/bash_sse_test\.go$''',
+  '''^internal/infra/webui/assets/xterm\.js$''',
+  '''^scripts/mcphttp-e2e-harness/main\.go$''',
+  '''^scripts/redact-test\.js$''',
+  '''^ukar-mcp/src/streamableHttp\.e2e\.test\.ts$''',
+]

@@ -1,0 +1,20 @@
+# dependencies
+/node_modules
+
+# next
+/.next
+/out
+
+# build / test
+/coverage
+*.tsbuildinfo
+next-env.d.ts
+
+# playwright e2e artifacts
+/test-results
+/playwright-report
+/playwright/.cache
+
+# env (never commit secrets)
+.env*.local
+.env

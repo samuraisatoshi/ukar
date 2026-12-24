@@ -1,0 +1,11 @@
+id: waf-required-non-dev
+domain: networking
+severity: warning
+description: "Load balancers in staging and production environments must have a Cloud Armor policy attached."
+active: true
+rule:
+  check: must_have_relation
+  for_type: load_balancer
+  env_exclude: dev
+  must_have_relation: protected_by
+  message: "Non-dev load balancers should be protected by Cloud Armor (WAF)"

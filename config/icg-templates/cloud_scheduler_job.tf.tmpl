@@ -1,0 +1,7 @@
+resource "google_cloud_scheduler_job" "{{.Name}}" {
+  name     = "{{.Name}}"
+{{if .Meta.project}}  project  = "{{.Meta.project}}"
+{{end}}
+  region   = "{{if .Meta.region}}{{.Meta.region}}{{else}}us-central1{{end}}"
+  schedule = "{{if .Meta.schedule}}{{.Meta.schedule}}{{else}}0 * * * *{{end}}"
+}

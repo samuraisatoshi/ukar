@@ -1,0 +1,93 @@
+# Canonical technology ids for the declared stack of a workspace. UKAR reads the stack through this file and never rewrites it.
+# Rules: obsidian-vault/12-Scope-Docs/CD-WORKSPACE-STACK-VOCAB.md. An alias is lower case, trimmed, with single spaces and no comma.
+version: 1
+
+# Closed sets. The loader refuses any other value.
+classes: [language, framework, runtime, library, build_tool, datastore, messaging, cloud, cloud_service, ai_service, os]
+layers: [platform, stack]
+platforms: [gcp, aws, azure, cloudflare, docker]
+
+# platform: the hosting platform that the technology implies. Empty when it implies none.
+techs:
+  # Hosting platforms
+  gcp: {class: cloud, layer: platform, platform: gcp, aliases: [google cloud, google cloud platform]}
+  firebase: {class: cloud, layer: platform, platform: gcp, aliases: [google firebase]}
+  aws: {class: cloud, layer: platform, platform: aws, aliases: [amazon web services]}
+  azure: {class: cloud, layer: platform, platform: azure, aliases: [microsoft azure]}
+  cloudflare: {class: cloud, layer: platform, platform: cloudflare, aliases: []}
+  docker: {class: runtime, layer: stack, platform: "", aliases: []} # runs on any host; only deploy_target docker-registry sets platform docker
+  # GCP services
+  cloud_run: {class: cloud_service, layer: stack, platform: gcp, aliases: [cloud run, google cloud run]}
+  cloud_sql: {class: datastore, layer: stack, platform: gcp, aliases: [cloud sql]}
+  firestore: {class: datastore, layer: stack, platform: gcp, aliases: [cloud firestore]}
+  bigquery: {class: datastore, layer: stack, platform: gcp, aliases: [big query]}
+  # AWS services
+  aws_lambda: {class: cloud_service, layer: stack, platform: aws, aliases: [lambda]}
+  aws_ecs: {class: cloud_service, layer: stack, platform: aws, aliases: [ecs, fargate]}
+  aws_s3: {class: datastore, layer: stack, platform: aws, aliases: [s3, amazon s3]}
+  aws_dynamodb: {class: datastore, layer: stack, platform: aws, aliases: [dynamodb]}
+  aws_rds: {class: datastore, layer: stack, platform: aws, aliases: [rds, amazon rds]}
+  aws_cloudfront: {class: cloud_service, layer: stack, platform: aws, aliases: [cloudfront]}
+  aws_cognito: {class: cloud_service, layer: stack, platform: aws, aliases: [cognito]}
+  # Azure services
+  azure_app_service: {class: cloud_service, layer: stack, platform: azure, aliases: [app service]}
+  azure_functions: {class: cloud_service, layer: stack, platform: azure, aliases: [azure function]}
+  azure_cosmos_db: {class: datastore, layer: stack, platform: azure, aliases: [cosmos db, cosmosdb]}
+  azure_blob_storage: {class: datastore, layer: stack, platform: azure, aliases: [blob storage]}
+  azure_sql: {class: datastore, layer: stack, platform: azure, aliases: [azure sql database]}
+  azure_entra_id: {class: cloud_service, layer: stack, platform: azure, aliases: [entra id, azure ad, azure active directory]}
+  # Cloudflare services
+  cloudflare_workers: {class: cloud_service, layer: stack, platform: cloudflare, aliases: [workers, cloudflare worker]}
+  cloudflare_pages: {class: cloud_service, layer: stack, platform: cloudflare, aliases: []}
+  cloudflare_r2: {class: datastore, layer: stack, platform: cloudflare, aliases: [r2]}
+  cloudflare_d1: {class: datastore, layer: stack, platform: cloudflare, aliases: [d1]}
+  cloudflare_kv: {class: datastore, layer: stack, platform: cloudflare, aliases: [workers kv]}
+  # Client platforms
+  android: {class: os, layer: platform, platform: "", aliases: []}
+  ios: {class: os, layer: platform, platform: "", aliases: []}
+  android_ndk: {class: library, layer: stack, platform: "", aliases: [android ndk, ndk]}
+  # Languages
+  dart: {class: language, layer: stack, platform: "", aliases: []}
+  go: {class: language, layer: stack, platform: "", aliases: [golang]}
+  kotlin: {class: language, layer: stack, platform: "", aliases: []}
+  java: {class: language, layer: stack, platform: "", aliases: []}
+  swift: {class: language, layer: stack, platform: "", aliases: []}
+  python: {class: language, layer: stack, platform: "", aliases: [python3]}
+  rust: {class: language, layer: stack, platform: "", aliases: []}
+  typescript: {class: language, layer: stack, platform: "", aliases: [ts]}
+  javascript: {class: language, layer: stack, platform: "", aliases: [js]}
+  cpp: {class: language, layer: stack, platform: "", aliases: [c++, c++/jni]}
+  # Frameworks and libraries
+  flutter: {class: framework, layer: stack, platform: "", aliases: []}
+  jetpack_compose: {class: framework, layer: stack, platform: "", aliases: [jetpack compose]}
+  react: {class: framework, layer: stack, platform: "", aliases: [react.js, reactjs]}
+  vue: {class: framework, layer: stack, platform: "", aliases: [vue.js, vuejs]}
+  express: {class: framework, layer: stack, platform: "", aliases: [express.js, expressjs]}
+  socket_io: {class: library, layer: stack, platform: "", aliases: [socket.io]}
+  sharp: {class: library, layer: stack, platform: "", aliases: []}
+  bull: {class: messaging, layer: stack, platform: "", aliases: [bullmq]}
+  litert: {class: library, layer: stack, platform: "", aliases: [litert c api, tflite, tensorflow lite]}
+  # Runtimes and build tools
+  nodejs: {class: runtime, layer: stack, platform: "", aliases: [node, node.js]}
+  gradle: {class: build_tool, layer: stack, platform: "", aliases: []}
+  cmake: {class: build_tool, layer: stack, platform: "", aliases: []}
+  vite: {class: build_tool, layer: stack, platform: "", aliases: []}
+  # Datastores
+  postgres: {class: datastore, layer: stack, platform: "", aliases: [postgresql]}
+  redis: {class: datastore, layer: stack, platform: "", aliases: []}
+  sqlite: {class: datastore, layer: stack, platform: "", aliases: [sqlite3]}
+  mongodb: {class: datastore, layer: stack, platform: "", aliases: [mongo, mongodb atlas]}
+  # AI services and models
+  gemini: {class: ai_service, layer: stack, platform: "", aliases: [google gemini]}
+  flux2_klein: {class: ai_service, layer: stack, platform: "", aliases: [flux.2 klein]}
+
+# Map from the deploy_target value of a workspace to its hosting platform. "none" declares no platform.
+deploy_targets:
+  gcp-cloud-run: gcp
+  aws-ecs: aws
+  docker-registry: docker
+  none: ""
+  gcp: gcp
+  aws: aws
+  azure: azure
+  cloudflare: cloudflare

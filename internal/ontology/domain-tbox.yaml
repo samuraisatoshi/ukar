@@ -1,0 +1,80 @@
+# Domain Ontology TBox: intent, semantic, governance, and engineering artifact classes.
+version: 1
+
+classes:
+  entity: {abstract: true}
+
+  intent: {parent: entity, abstract: true}
+  objective: {parent: intent, abstract: false}
+  problem: {parent: intent, abstract: false}
+
+  semantic: {parent: entity, abstract: true}
+  capability: {parent: semantic, abstract: false}
+  business_rule: {parent: semantic, abstract: false}
+  invariant: {parent: semantic, abstract: false}
+
+  governance: {parent: entity, abstract: true}
+  decision: {parent: governance, abstract: false}
+  constraint: {parent: governance, abstract: false}
+
+  artifact: {parent: entity, abstract: true}
+  code_entity: {parent: artifact, abstract: false}
+  icg_entity: {parent: artifact, abstract: false}
+  kanban_epic: {parent: artifact, abstract: false}
+  kanban_card: {parent: artifact, abstract: false}
+  cardtask: {parent: artifact, abstract: false}
+  vault_doc: {parent: artifact, abstract: false}
+  tla_spec: {parent: artifact, abstract: false}
+
+relations:
+  motivated_by:
+    domain: [objective, capability, decision]
+    range: [problem, objective]
+  decomposes_into:
+    domain: [objective, capability, problem, business_rule]
+    range: [objective, capability, problem, business_rule, invariant]
+  protects:
+    domain: [business_rule, invariant, constraint, decision]
+    range: [objective, capability]
+  mitigates:
+    domain: [business_rule, invariant, constraint, decision, capability]
+    range: [problem]
+  conflicts_with:
+    domain: [business_rule, invariant, constraint, decision, objective]
+    range: [business_rule, invariant, constraint, decision, objective]
+  constrains:
+    domain: [constraint, invariant, decision]
+    range: [capability, business_rule, objective, code_entity, icg_entity]
+  supersedes:
+    domain: [decision, business_rule, constraint]
+    range: [decision, business_rule, constraint]
+  resolves:
+    domain: [decision, business_rule, kanban_epic, kanban_card, cardtask]
+    range: [problem, constraint]
+  realized_by:
+    domain: [capability, objective]
+    range: [code_entity, cardtask, icg_entity, capability]
+  enforced_by:
+    domain: [business_rule, invariant, constraint]
+    range: [code_entity, cardtask, icg_entity]
+  verified_by:
+    domain: [business_rule, invariant, objective, constraint, decision]
+    range: [code_entity, tla_spec, cardtask, vault_doc]
+  governed_by:
+    domain: [code_entity, icg_entity, capability, kanban_card, cardtask]
+    range: [business_rule, invariant, constraint, decision]
+  addresses:
+    domain: [kanban_epic, kanban_card, cardtask, decision]
+    range: [problem, objective, capability, business_rule]
+  deployed_on:
+    domain: [code_entity, capability]
+    range: [icg_entity]
+  reads_datastore:
+    domain: [code_entity, capability]
+    range: [icg_entity]
+  reads_secret:
+    domain: [code_entity, capability]
+    range: [icg_entity]
+  exposes_endpoint:
+    domain: [code_entity, capability]
+    range: [icg_entity]

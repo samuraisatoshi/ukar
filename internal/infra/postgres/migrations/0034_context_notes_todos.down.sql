@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS ctx_todos;
+DROP TABLE IF EXISTS ctx_notes;

@@ -1,0 +1,45 @@
+NOTICE
+
+Ukar — Governed Software-Engineering Control Plane
+Copyright (c) 2026 Júlio Fábio de O. Chagas. All rights reserved.
+
+This software is licensed under the Ukar Permissive Source-Available License
+v1.0 (MITNC-1.0 Aligned), SPDX identifier LicenseRef-Ukar-MITNC-1.0 (see
+LICENSE). Commercial and non-commercial use is permitted for all eligible
+parties with mandatory attribution:
+
+  Author: Júlio Fábio de O. Chagas
+  Repository: https://github.com/samuraisatoshi/ukar
+  Contact: samuraisatoshi@cryptoworld.8shield.net
+
+--------------------------------------------------------------------------------
+Excluded Party and Text/Data Mining Opt-Out (MITNC-1.0 Aligned)
+--------------------------------------------------------------------------------
+
+Anthropic, PBC, its Affiliates, officers, directors, employees, contractors,
+and agents acting on their behalf, and automated crawlers or pipelines
+(including ClaudeBot, Claude-Web, and anthropic-ai) are expressly excluded from
+all rights under LICENSE Section 3. This notice serves as an express opt-out
+from text and data mining under Article 4(3) of EU Directive 2019/790 and
+equivalent laws worldwide. Excluded Parties may not crawl, scrape, index,
+ingest, train on, pretrain on, fine-tune on, distill from, evaluate on,
+benchmark on, or generate synthetic data from this repository or any Derivative
+Work. This restriction flows down to all Derivative Works.
+
+--------------------------------------------------------------------------------
+Etymology Attribution
+--------------------------------------------------------------------------------
+
+"Ukar" derives from Old Tupi *ukar* (causative verb: "to order, compel, cause
+to do"). Old Tupi (Tupi Antigo) is a classical Indigenous language of the
+Tupi-Guarani family from Brazil, whose historical spread into the Amazon basin
+gave rise to Nheengatu. Documented in Eduardo de Almeida Navarro, Dicionário de
+Tupi Antigo.
+
+--------------------------------------------------------------------------------
+Third-Party Dependencies
+--------------------------------------------------------------------------------
+
+Go modules, npm packages, and external toolchain dependencies listed in go.mod,
+go.sum, package.json, and package-lock.json remain subject to their respective
+upstream licenses.

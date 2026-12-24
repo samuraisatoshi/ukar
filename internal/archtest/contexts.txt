@@ -1,0 +1,123 @@
+# Bounded contexts and technical packages of internal/domain, internal/app and internal/infra (CD-ARCH-CONFORMANCE-ARCHTEST).
+# The archtest suite fails when a folder is not listed here, or when a listed name has no folder.
+# context <name>: the layer rules R1 to R7 apply.
+# technical <name> <reason>: shared code with no context rules.
+
+technical adohttp Azure DevOps HTTP client
+context adoops
+context adopr
+context agentcontext
+context agentops
+context agentregistry
+context agentrules
+context artifact
+technical artifactfs file store for artifacts
+context ukarconfig
+technical azuread Azure AD client
+context azurecred
+technical azuredevops Azure DevOps adapters
+context bashanalyze
+context broker
+context cardtask
+context catalog
+technical chunker text chunker for RAG
+technical claudecli Claude CLI runner
+technical cloud cloud SDK helpers
+context cloudprovider
+context context
+context contextownership
+context contract
+context deploy
+context docsummary
+context domainmap
+technical envprobe environment probe
+context envregistry
+context envset
+context envsnap
+context evals
+context eventworkflow
+technical extractor code extractors, adapters of the domainmap context
+context fileformat
+context filemanager
+context formalspec
+technical fsconfine file system confinement
+technical gcp GCP clients
+technical gcpadapter GCP adapters
+technical gitstate git state reader
+context gradle
+context guidefactory
+context handoff
+technical httpapi HTTP transport, one sub-folder for each context
+technical httputil HTTP helpers
+context iac
+context ibom
+context icg
+context inference
+context kanban
+context kanbanintel
+context kb
+context lsp
+technical magnitude Magnitude OpenAI-compatible inference client
+technical mcpgateway Streamable HTTP MCP gateway for remote bots
+technical mcphttp Native Go Streamable HTTP MCP server and embedded tool catalog
+context mcppolicy
+technical mcptools MCP tool catalog reader
+context memory
+context memoryindex
+technical ollama Ollama client
+context ontology
+technical opencodeserve OpenCode server host
+context oracle
+context oracleaudit
+context oracleconsult
+context oracledigest
+context oraclemiss
+context oraclestale
+technical pathsafe path safety helper of the domain layer, no business rule
+context pipeline
+technical postgres Postgres adapters of many contexts
+context prompts
+context provision
+context pty
+context rag
+context rbac
+technical rbacinfra RBAC adapters
+context ref
+context reflexion
+context releasegov
+context roadmap
+context runbook
+context runbookforge
+context sdd
+context secsurface
+context sessionqa
+technical shared shared kernel of the domain layer, imported by many contexts
+context sidetask
+context skillforge
+context skilltelemetry
+context ste
+context swarm
+technical swarmacp ACP swarm worker driver
+technical swarmcli Headless CLI swarm worker driver
+technical swarmopencode OpenCode swarm runner
+technical swarmremote Remote cloud bot swarm worker driver
+context terraform
+context tip
+
+technical tlcrs tlc-rs runner
+context tokenmetrics
+context toolerror
+context toolname
+context usermodel
+context vault
+context vaultcompress
+context vaultdedup
+technical vaultgit git adapter of the vault
+context vaultops
+context vector
+technical webui web UI server and assets
+context workspace
+technical workspacefs workspace file system helpers
+context workspacehealth
+context worktree
+technical yamlpolicy YAML policy loader

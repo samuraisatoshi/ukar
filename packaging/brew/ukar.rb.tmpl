@@ -1,0 +1,51 @@
+# Homebrew formula template for Ukar (rendered by packaging/render.sh).
+# Placeholders (@...@) are filled from SHA256SUMS and GitHub Releases base URL.
+class Ukar < Formula
+  desc "Governed AI engineering control plane (ukar-core, ukar-migrate, ukar-install)"
+  homepage "https://github.com/samuraisatoshi/ukar"
+  version "@VERSION@"
+  license :cannot_represent
+
+  on_macos do
+    if Hardware::CPU.arm?
+      url "@BASE_URL@/ukar-v@VERSION@-mac-apple-silicon.tar.gz"
+      sha256 "@SHA_DARWIN_ARM64@"
+    else
+      url "@BASE_URL@/ukar-v@VERSION@-mac-intel.tar.gz"
+      sha256 "@SHA_DARWIN_AMD64@"
+    end
+  end
+
+  on_linux do
+    if Hardware::CPU.arm?
+      url "@BASE_URL@/ukar-v@VERSION@-linux-arm64.tar.gz"
+      sha256 "@SHA_LINUX_ARM64@"
+    else
+      url "@BASE_URL@/ukar-v@VERSION@-linux-x86_64.tar.gz"
+      sha256 "@SHA_LINUX_AMD64@"
+    end
+  end
+
+  def install
+    bin.install "bin/ukar-core", "bin/ukar-migrate", "bin/ukar-install"
+    prefix.install "LICENSE", "NOTICE" if File.exist?("LICENSE") && File.exist?("NOTICE")
+    pkgshare.install "harness" if Dir.exist?("harness")
+  end
+
+  def caveats
+    <<~EOS
+      Run the installer to configure PostgreSQL, Ollama, and MCP clients:
+        ukar-install
+
+      Check the installed core version:
+        ukar-core --version
+
+      Compiled harness reference trees are installed under:
+        #{pkgshare}/harness
+    EOS
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/ukar-core --version")
+  end
+end

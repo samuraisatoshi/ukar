@@ -1,0 +1,21 @@
+# Synthetic pack for the loader golden test. No real project data.
+id: stack-sample
+version: "0.1.0"
+layer: stack
+techs: [nodejs]
+checks:
+  sample-no-wildcard-cors:
+    class: endpoint
+    severity: high
+    rationale: An endpoint does not allow requests from any origin.
+    fix: Allow only the known origins.
+    detector:
+      kind: file_rule
+      params: {glob: "**/*.ts", mode: forbid, regex: "origin: *'\\*'"}
+  sample-public-policy:
+    class: datastore
+    severity: critical
+    rationale: A datastore has no public read policy.
+    fix: Remove the public read policy.
+    detector: {kind: icg_policy}
+    icg_policy: datastore-no-public-read

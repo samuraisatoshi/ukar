@@ -1,0 +1,3 @@
+ALTER TABLE runbooks
+    DROP COLUMN IF EXISTS chain,
+    DROP COLUMN IF EXISTS type;

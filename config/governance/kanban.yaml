@@ -1,0 +1,48 @@
+policies:
+  - name: wip-limit
+    description: "Limits the number of cards in the doing column simultaneously."
+    rule: "At most 3 cards may be in status=doing per sprint at any time."
+
+  - name: review-gate
+    description: "Every card must pass a human or automated review gate before moving to tested."
+    rule: "A gate with phase=review must be passed or skipped before status→tested."
+
+  - name: ac-required
+    description: "Cards must have at least 2 acceptance criteria defined before entering ready."
+    rule: "len(card.Criteria) >= 2 before status→ready."
+
+  - name: scope-doc-required
+    description: "Cards must reference a scope document before they can be groomed."
+    rule: "card.ScopeDoc must be non-empty before status→ready."
+
+  - name: branch-required
+    description: "Cards in doing must have an associated git branch recorded."
+    rule: "card.GitBranch must be set within 24h of entering status=doing."
+
+  - name: agent-assignment
+    description: "A card must be assigned to an agent before it can start work."
+    rule: "card.Agent must be non-empty before status→doing."
+
+  - name: sprint-assignment
+    description: "A card must belong to an active sprint before it can start work."
+    rule: "card.SprintID must reference an active sprint before status→doing."
+
+  - name: all-ac-met-before-done
+    description: "All acceptance criteria must be met before a card can be marked done."
+    rule: "All card.Criteria[*].Met == true before status→done."
+
+  - name: epic-approval
+    description: "Epics require explicit human approval before they can be closed."
+    rule: "epic.ApprovedByHuman == true before epic status→closed."
+
+  - name: card-tasks-required
+    description: "Cards must have at least one decomposed task before entering doing. Use cardtask_decompose to break the card into atomic tasks."
+    rule: "len(cardTasks) >= 1 before status→doing (enforced by GovernanceService.checkCardTasks, EP-067)."
+
+  - name: sprint-active-required
+    description: "The assigned sprint must be in active status before a card can enter doing. Planning-phase sprints are not sufficient."
+    rule: "sprint.Status == SprintActive before status→doing (enforced by GovernanceService.checkSprintActive, EP-067)."
+
+  - name: grooming-tasks-gate
+    description: "grooming-validate blocks if the card has no card-tasks. The user must decompose the card before grooming can complete."
+    rule: "len(cardTasks) >= 1 at grooming-validate time; blocked=true with hint to use cardtask_decompose (EP-067)."

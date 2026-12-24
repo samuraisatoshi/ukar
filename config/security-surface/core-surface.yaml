@@ -1,0 +1,47 @@
+# Core surface pack: the checks of the seed ontology rules (internal/ontology/secsurface-rules.yaml).
+# Format: obsidian-vault/12-Scope-Docs/CD-SECSURF-PACK-SCHEMA.md. ontology_rule: the rule body is the violation.
+id: core-surface
+version: "1.0.0"
+layer: platform
+always: true
+checks:
+  datastore-access-control:
+    class: datastore
+    severity: high
+    rationale: A datastore must enforce access control for each request, so data is not read without permission.
+    fix: Enforce access control in the datastore for each request, and attest it with the owner.
+    detector: {kind: attestation}
+    refs: [cwe/CWE-284, attack/T1530, asvs/8.3.1, nist80053/AC-3]
+  no-unauthenticated-public-invoke:
+    class: compute_workload
+    severity: critical
+    rationale: A workload that the internet can reach must not let unauthenticated callers invoke it.
+    fix: Require authentication on the workload (IAM invoker or app auth), or remove its public ingress.
+    detector: {kind: ontology_rule}
+    refs: [cwe/CWE-306, capec/CAPEC-115, attack/T1190, asvs/8.2.1]
+  auth-mode-declared:
+    class: compute_workload
+    severity: medium
+    rationale: Each workload declares how callers are authenticated (iam or app). Unknown or public needs a review.
+    detector: {kind: ontology_rule}
+    refs: [cwe/CWE-306]
+  restrict-public-ingress:
+    class: compute_workload
+    severity: high
+    rationale: A workload that the internet can reach and that declares no authentication must restrict its ingress.
+    fix: Set the ingress to internal or behind a load balancer, or declare the authentication of the workload.
+    detector: {kind: ontology_rule}
+    refs: [d3fend/D3-NI]
+  secret-reader-least-privilege:
+    class: compute_workload
+    severity: medium
+    rationale: A workload that reads secrets runs with only the permissions it needs.
+    detector: {kind: attestation}
+    refs: [cwe/CWE-250, d3fend/D3-UAP]
+  client-app-auth:
+    class: client_app
+    severity: high
+    rationale: A client app uses secure authentication and authorization protocols.
+    fix: Use the platform auth SDK with a secure protocol (OAuth 2.0 or OIDC), and attest it with the owner.
+    detector: {kind: attestation}
+    refs: [masvs/MASVS-AUTH-1]

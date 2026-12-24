@@ -1,0 +1,16 @@
+{
+  "name": "sa-v3-legacy-dev-fails",
+  "policy_tested": "service-must-use-dedicated-sa-v3",
+  "expected_result": "fail",
+  "fixture": {
+    "entities": [
+      {
+        "type_id": "service",
+        "name": "core-api",
+        "metadata": {
+          "service_account": "acme-api-service@acme-api-dev.iam.gserviceaccount.com"
+        }
+      }
+    ]
+  }
+}

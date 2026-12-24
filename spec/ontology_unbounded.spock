@@ -1,0 +1,174 @@
+// Unbounded SMT inductive proof of the closed-loop ontology safety invariants.
+// Leaves Rule, Symbol, Card, and Workspace abstract and unbounded for `spock prove`.
+
+type Rule;
+type Symbol;
+type Card;
+type Workspace;
+
+type EdgeStatus =
+    | Absent
+    | Planned
+    | Implemented
+    | Verified
+    | Drifted
+
+type CardStatus =
+    | Backlog
+    | Doing
+    | Done
+
+struct State {
+    rule_ws: Map<Rule, Workspace>,
+    sym_ws: Map<Symbol, Workspace>,
+    card_ws: Map<Card, Workspace>,
+    sym_hash: Map<Symbol, Nat>,
+    edge_status: Map<(Rule, Symbol), EdgeStatus>,
+    edge_hash: Map<(Rule, Symbol), Nat>,
+    card_status: Map<Card, CardStatus>,
+    card_rule: Map<Card, Rule>,
+    card_sym: Map<Card, Symbol>,
+}
+
+impl State {
+    action init() -> State {
+        let rules: Set<Rule> = { r for r: Rule };
+        let syms: Set<Symbol> = { s for s: Symbol };
+        let cards: Set<Card> = { c for c: Card };
+        let wss: Set<Workspace> = { w for w: Workspace };
+        let rws = one_of(maps(rules, wss));
+        let sws = one_of(maps(syms, wss));
+        let cws = one_of(maps(cards, wss));
+        let cr = one_of(maps(cards, rules));
+        let cs = one_of(maps(cards, syms));
+        require all c: Card { cws[c] == rws[cr[c]] && cws[c] == sws[cs[c]] };
+        State {
+            rule_ws: rws,
+            sym_ws: sws,
+            card_ws: cws,
+            sym_hash: { s -> 0 for s: Symbol },
+            edge_status: { (r, s) -> Absent for r: Rule, s: Symbol },
+            edge_hash: { (r, s) -> 0 for r: Rule, s: Symbol },
+            card_status: { c -> Backlog for c: Card },
+            card_rule: cr,
+            card_sym: cs,
+        }
+    }
+
+    action plan_binding(self, c: Card, r: Rule, s: Symbol) -> State {
+        require self.card_status[c] == Backlog;
+        require self.rule_ws[r] == self.sym_ws[s] && self.card_ws[c] == self.rule_ws[r];
+        require self.edge_status[(r, s)] == Absent;
+        Self {
+            ..self,
+            edge_status: self.edge_status.update((r, s), Planned),
+            edge_hash: self.edge_hash.update((r, s), self.sym_hash[s]),
+            card_rule: self.card_rule.update(c, r),
+            card_sym: self.card_sym.update(c, s),
+        }
+    }
+
+    action start_card(self, c: Card) -> State {
+        require self.card_status[c] == Backlog;
+        Self { ..self, card_status: self.card_status.update(c, Doing) }
+    }
+
+    action analyze_bind(self, r: Rule, s: Symbol) -> State {
+        require self.rule_ws[r] == self.sym_ws[s];
+        let st = self.edge_status[(r, s)];
+        require st == Absent || st == Planned || st == Drifted;
+        Self {
+            ..self,
+            edge_status: self.edge_status.update((r, s), Implemented),
+            edge_hash: self.edge_hash.update((r, s), self.sym_hash[s]),
+        }
+    }
+
+    action verify_by_test(self, r: Rule, s: Symbol) -> State {
+        require self.edge_status[(r, s)] == Implemented;
+        require self.edge_hash[(r, s)] == self.sym_hash[s];
+        Self { ..self, edge_status: self.edge_status.update((r, s), Verified) }
+    }
+
+    action mutate_code(self, s: Symbol) -> State {
+        let next_h = self.sym_hash[s] + 1;
+        let next_edges = {
+            (r, sym) -> if sym == s && (self.edge_status[(r, sym)] == Implemented || self.edge_status[(r, sym)] == Verified) {
+                Drifted
+            } else {
+                self.edge_status[(r, sym)]
+            }
+            for r: Rule, sym: Symbol
+        };
+        Self {
+            ..self,
+            sym_hash: self.sym_hash.update(s, next_h),
+            edge_status: next_edges,
+        }
+    }
+
+    action close_card(self, c: Card) -> State {
+        require self.card_status[c] == Doing;
+        let r = self.card_rule[c];
+        let s = self.card_sym[c];
+        require self.edge_status[(r, s)] == Verified && self.edge_hash[(r, s)] == self.sym_hash[s];
+        Self { ..self, card_status: self.card_status.update(c, Done) }
+    }
+
+    action next(self) -> State {
+        any {
+            any c: Card, r: Rule, s: Symbol { self.plan_binding(c, r, s) },
+            any c: Card { self.start_card(c) },
+            any r: Rule, s: Symbol { self.analyze_bind(r, s) },
+            any r: Rule, s: Symbol { self.verify_by_test(r, s) },
+            any s: Symbol { self.mutate_code(s) },
+            any c: Card { self.close_card(c) },
+        }
+    }
+
+    fn maps_total(self) -> Bool {
+        (all r: Rule { r in self.rule_ws.keys() }) &&
+        (all s: Symbol { s in self.sym_ws.keys() && s in self.sym_hash.keys() }) &&
+        (all c: Card { c in self.card_ws.keys() && c in self.card_status.keys() && c in self.card_rule.keys() && c in self.card_sym.keys() }) &&
+        (all r: Rule, s: Symbol { (r, s) in self.edge_status.keys() && (r, s) in self.edge_hash.keys() })
+    }
+
+    fn workspace_isolation(self) -> Bool {
+        all r: Rule, s: Symbol {
+            self.edge_status[(r, s)] != Absent ==> self.rule_ws[r] == self.sym_ws[s]
+        }
+    }
+
+    fn implemented_hash_fresh(self) -> Bool {
+        all r: Rule, s: Symbol {
+            self.edge_status[(r, s)] == Implemented ==> self.edge_hash[(r, s)] == self.sym_hash[s]
+        }
+    }
+
+    fn hash_consistency(self) -> Bool {
+        all r: Rule, s: Symbol {
+            self.edge_status[(r, s)] == Verified ==> self.edge_hash[(r, s)] == self.sym_hash[s]
+        }
+    }
+
+    fn done_requires_verified_fresh(self, next: State) -> Bool {
+        all c: Card {
+            (self.card_status[c] != Done && next.card_status[c] == Done) ==>
+                (self.edge_status[(self.card_rule[c], self.card_sym[c])] == Verified &&
+                 self.edge_hash[(self.card_rule[c], self.card_sym[c])] == self.sym_hash[self.card_sym[c]])
+        }
+    }
+}
+
+model unbounded_safe {
+    type Rule = {r1, r2};
+    type Symbol = {s1, s2};
+    type Card = {c1};
+    type Workspace = {ws1, ws2};
+    init = State::init;
+    next = State::next;
+    inductive = [State::maps_total, State::workspace_isolation, State::implemented_hash_fresh, State::hash_consistency];
+    invariants = [State::workspace_isolation, State::hash_consistency];
+    step_properties = [State::done_requires_verified_fresh];
+    deadlock = false;
+}

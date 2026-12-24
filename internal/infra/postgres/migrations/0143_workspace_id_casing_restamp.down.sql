@@ -1,0 +1,7 @@
+-- 0143 down: no-op. This migration only re-stamps workspace_id casing on
+-- existing rows (no schema change, no column/constraint added or removed) and
+-- does not record which rows it touched or what their prior casing was — a
+-- faithful reversal is not recoverable from the data alone. Re-running the up
+-- migration is idempotent (every UPDATE is already a no-op once workspace_id
+-- matches the canonical casing), so there is nothing unsafe left behind by
+-- leaving this down migration empty.

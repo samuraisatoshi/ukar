@@ -1,0 +1,6 @@
+resource "google_cloudbuild_trigger" "{{.Name}}" {
+  name     = "{{.Name}}"
+{{if .Meta.project}}  project  = "{{.Meta.project}}"
+{{end}}
+{{if .Meta.location}}  location = "{{.Meta.location}}"
+{{end}}}

@@ -1,0 +1,6 @@
+resource "google_project_service" "{{.Name}}" {
+{{if .Meta.project}}  project            = "{{.Meta.project}}"
+{{end}}
+  service            = "{{.Name}}"
+  disable_on_destroy = false
+}

@@ -1,0 +1,11 @@
+{
+  "name": "@ukar/ukar-mcp",
+  "version": "0.2.3",
+  "description": "UKAR MCP server bundles — thin HTTP bridge over ukar-core (Claude Code / opencode).",
+  "files": ["mcp/"],
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/samuraisatoshi/ukar"
+  }
+}

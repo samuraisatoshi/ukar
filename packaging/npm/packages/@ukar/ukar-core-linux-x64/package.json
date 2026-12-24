@@ -1,0 +1,16 @@
+{
+  "name": "@ukar/ukar-core-linux-x64",
+  "version": "0.2.3",
+  "description": "ukar-core binary for linux/x64",
+  "os": ["linux"],
+  "cpu": ["x64"],
+  "bin": {
+    "ukar-core": "./bin/ukar-core"
+  },
+  "files": ["bin/"],
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/samuraisatoshi/ukar"
+  }
+}

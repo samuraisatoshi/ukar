@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Ukar — Mission Control</title>
+    <!--
+      NEUTRAL PLACEHOLDER — committed to git only so //go:embed spa compiles
+      without a prior build. It references NO hashed asset: a binary built
+      without the SPA step therefore shows the message below instead of a
+      blank page. The real Vite build (make build-web / dev/run.sh) OVERWRITES
+      this file on disk with the hashed bundle before `go build` embeds it.
+      Do NOT commit the built (hashed) index.html over this placeholder.
+    -->
+    <style>
+      :root { color-scheme: dark; }
+      body { margin: 0; min-height: 100vh; display: grid; place-items: center;
+             background: #0A1424; color: #F8FAFC;
+             font: 15px/1.6 system-ui, -apple-system, sans-serif; }
+      .card { max-width: 46ch; padding: 2rem; text-align: center; }
+      .logo { width: 48px; height: 48px; margin: 0 auto 1rem; display: block; }
+      h1 { font-size: 1.1rem; font-weight: 600; margin: 0 0 .75rem; }
+      p { margin: .4rem 0; color: #94A3B8; }
+      code { background: #111E33; padding: .15em .45em; border-radius: 4px; color: #CBD5E1; border: 1px solid #1E2E4A; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <svg class="logo" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <defs>
+          <linearGradient id="ukar-ph-edge" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0EA5E9"/>
+            <stop offset="50%" stop-color="#10B981"/>
+            <stop offset="100%" stop-color="#F5B041"/>
+          </linearGradient>
+        </defs>
+        <polygon points="64,6 114,35 114,93 64,122 14,93 14,35" fill="#0A1424" stroke="url(#ukar-ph-edge)" stroke-width="4" stroke-linejoin="round"/>
+        <polygon points="64,22 98,42 98,86 64,106 30,86 30,42" fill="#0E1B31" stroke="#1E3354" stroke-width="1.5"/>
+        <path d="M64 22 L64 56 M30 42 L50 56 M98 42 L78 56 M30 86 L50 76 M98 86 L78 76" stroke="#1E3354" stroke-width="2" stroke-linecap="round"/>
+        <path d="M44 40 V68 C44 82 52 90 64 90 C76 90 84 82 84 68 V40" stroke="#F8FAFC" stroke-width="10" stroke-linecap="round"/>
+        <path d="M58 50 L68 58 L58 66" stroke="#0EA5E9" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M52 100 H76" stroke="#E11D48" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="64" cy="22" r="5.5" fill="#F472B6" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="30" cy="42" r="5.5" fill="#0EA5E9" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="98" cy="42" r="5.5" fill="#F5B041" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="30" cy="86" r="5.5" fill="#10B981" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="98" cy="86" r="5.5" fill="#E11D48" stroke="#0A1424" stroke-width="2"/>
+      </svg>
+      <h1>Ukar web console not built</h1>
+      <p>This binary was compiled without the SPA bundle.</p>
+      <p>Run <code>make build-web</code> (or <code>dev/run.sh</code>) to build and embed the console, then restart ukar-core.</p>
+    </div>
+  </body>
+</html>

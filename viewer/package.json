@@ -1,0 +1,50 @@
+{
+  "name": "ukar-viewer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Live viewer for ukar-core — Next.js app consuming the core over a tRPC BFF.",
+  "type": "module",
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "^5.100.14",
+    "@trpc/client": "^11.17.0",
+    "@trpc/react-query": "^11.17.0",
+    "@trpc/server": "^11.17.0",
+    "next": "^16.1.5",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "superjson": "^2.2.6",
+    "zod": "^4.6.7"
+  },
+  "overrides": {
+    "vite": ">=8.3.3",
+    "postcss": ">=8.5.18",
+    "js-yaml": ">=5.2.2",
+    "cross-spawn": "^7.1.2",
+    "minimatch": "^11.0.22",
+    "semver": "^7.8.6"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.18.0",
+    "@playwright/test": "^1.49.1",
+    "@types/node": "^25.9.1",
+    "@types/react": "^19.0.7",
+    "@types/react-dom": "^19.0.3",
+    "eslint": "^9.18.0",
+    "globals": "^15.14.0",
+    "typescript": "^5.7.3",
+    "typescript-eslint": "^8.20.0",
+    "vitest": "^4.1.7"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

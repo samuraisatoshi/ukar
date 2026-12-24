@@ -1,0 +1,427 @@
+flowchart TD
+  %% gcp / service
+  n0{"fact:auth_mode"}
+  n1{"fact:exposure"}
+  n2{"fact:public_invoker"}
+  n3{"rel:reads_secret"}
+  n4["checks: secret-reader-least-privilege"]
+  n3 -->|yes| n4
+  n5["checks: none"]
+  n3 -->|no| n5
+  n6["checks: secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n3 -->|unknown| n6
+  n2 -->|true| n3
+  n7{"rel:reads_secret"}
+  n8["checks: secret-reader-least-privilege"]
+  n7 -->|yes| n8
+  n9["checks: none"]
+  n7 -->|no| n9
+  n10["checks: secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n7 -->|unknown| n10
+  n2 -->|false| n7
+  n11{"rel:reads_secret"}
+  n12["checks: secret-reader-least-privilege<br/>unknown: fact:public_invoker"]
+  n11 -->|yes| n12
+  n13["checks: none<br/>unknown: fact:public_invoker"]
+  n11 -->|no| n13
+  n14["checks: secret-reader-least-privilege<br/>unknown: fact:public_invoker, rel:reads_secret"]
+  n11 -->|unknown| n14
+  n2 -->|unknown| n11
+  n1 -->|internal| n2
+  n15{"fact:public_invoker"}
+  n16{"rel:reads_secret"}
+  n17["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege"]
+  n16 -->|yes| n17
+  n18["checks: no-unauthenticated-public-invoke"]
+  n16 -->|no| n18
+  n19["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n16 -->|unknown| n19
+  n15 -->|true| n16
+  n20{"rel:reads_secret"}
+  n21["checks: secret-reader-least-privilege"]
+  n20 -->|yes| n21
+  n22["checks: none"]
+  n20 -->|no| n22
+  n23["checks: secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n20 -->|unknown| n23
+  n15 -->|false| n20
+  n24{"rel:reads_secret"}
+  n25["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:public_invoker"]
+  n24 -->|yes| n25
+  n26["checks: no-unauthenticated-public-invoke<br/>unknown: fact:public_invoker"]
+  n24 -->|no| n26
+  n27["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:public_invoker, rel:reads_secret"]
+  n24 -->|unknown| n27
+  n15 -->|unknown| n24
+  n1 -->|load_balancer| n15
+  n28{"fact:public_invoker"}
+  n29{"rel:reads_secret"}
+  n30["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege"]
+  n29 -->|yes| n30
+  n31["checks: no-unauthenticated-public-invoke"]
+  n29 -->|no| n31
+  n32["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n29 -->|unknown| n32
+  n28 -->|true| n29
+  n33{"rel:reads_secret"}
+  n34["checks: secret-reader-least-privilege"]
+  n33 -->|yes| n34
+  n35["checks: none"]
+  n33 -->|no| n35
+  n36["checks: secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n33 -->|unknown| n36
+  n28 -->|false| n33
+  n37{"rel:reads_secret"}
+  n38["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:public_invoker"]
+  n37 -->|yes| n38
+  n39["checks: no-unauthenticated-public-invoke<br/>unknown: fact:public_invoker"]
+  n37 -->|no| n39
+  n40["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:public_invoker, rel:reads_secret"]
+  n37 -->|unknown| n40
+  n28 -->|unknown| n37
+  n1 -->|internet| n28
+  n41{"fact:public_invoker"}
+  n42{"rel:reads_secret"}
+  n43["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:exposure"]
+  n42 -->|yes| n43
+  n44["checks: no-unauthenticated-public-invoke<br/>unknown: fact:exposure"]
+  n42 -->|no| n44
+  n45["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:exposure, rel:reads_secret"]
+  n42 -->|unknown| n45
+  n41 -->|true| n42
+  n46{"rel:reads_secret"}
+  n47["checks: secret-reader-least-privilege<br/>unknown: fact:exposure"]
+  n46 -->|yes| n47
+  n48["checks: none<br/>unknown: fact:exposure"]
+  n46 -->|no| n48
+  n49["checks: secret-reader-least-privilege<br/>unknown: fact:exposure, rel:reads_secret"]
+  n46 -->|unknown| n49
+  n41 -->|false| n46
+  n50{"rel:reads_secret"}
+  n51["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:exposure, fact:public_invoker"]
+  n50 -->|yes| n51
+  n52["checks: no-unauthenticated-public-invoke<br/>unknown: fact:exposure, fact:public_invoker"]
+  n50 -->|no| n52
+  n53["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:exposure, fact:public_invoker, rel:reads_secret"]
+  n50 -->|unknown| n53
+  n41 -->|unknown| n50
+  n1 -->|unknown| n41
+  n0 -->|iam| n1
+  n54{"fact:exposure"}
+  n55{"fact:public_invoker"}
+  n56{"rel:reads_secret"}
+  n57["checks: secret-reader-least-privilege"]
+  n56 -->|yes| n57
+  n58["checks: none"]
+  n56 -->|no| n58
+  n59["checks: secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n56 -->|unknown| n59
+  n55 -->|true| n56
+  n60{"rel:reads_secret"}
+  n61["checks: secret-reader-least-privilege"]
+  n60 -->|yes| n61
+  n62["checks: none"]
+  n60 -->|no| n62
+  n63["checks: secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n60 -->|unknown| n63
+  n55 -->|false| n60
+  n64{"rel:reads_secret"}
+  n65["checks: secret-reader-least-privilege<br/>unknown: fact:public_invoker"]
+  n64 -->|yes| n65
+  n66["checks: none<br/>unknown: fact:public_invoker"]
+  n64 -->|no| n66
+  n67["checks: secret-reader-least-privilege<br/>unknown: fact:public_invoker, rel:reads_secret"]
+  n64 -->|unknown| n67
+  n55 -->|unknown| n64
+  n54 -->|internal| n55
+  n68{"fact:public_invoker"}
+  n69{"rel:reads_secret"}
+  n70["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege"]
+  n69 -->|yes| n70
+  n71["checks: no-unauthenticated-public-invoke"]
+  n69 -->|no| n71
+  n72["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n69 -->|unknown| n72
+  n68 -->|true| n69
+  n73{"rel:reads_secret"}
+  n74["checks: secret-reader-least-privilege"]
+  n73 -->|yes| n74
+  n75["checks: none"]
+  n73 -->|no| n75
+  n76["checks: secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n73 -->|unknown| n76
+  n68 -->|false| n73
+  n77{"rel:reads_secret"}
+  n78["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:public_invoker"]
+  n77 -->|yes| n78
+  n79["checks: no-unauthenticated-public-invoke<br/>unknown: fact:public_invoker"]
+  n77 -->|no| n79
+  n80["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:public_invoker, rel:reads_secret"]
+  n77 -->|unknown| n80
+  n68 -->|unknown| n77
+  n54 -->|load_balancer| n68
+  n81{"fact:public_invoker"}
+  n82{"rel:reads_secret"}
+  n83["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege"]
+  n82 -->|yes| n83
+  n84["checks: no-unauthenticated-public-invoke"]
+  n82 -->|no| n84
+  n85["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n82 -->|unknown| n85
+  n81 -->|true| n82
+  n86{"rel:reads_secret"}
+  n87["checks: secret-reader-least-privilege"]
+  n86 -->|yes| n87
+  n88["checks: none"]
+  n86 -->|no| n88
+  n89["checks: secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n86 -->|unknown| n89
+  n81 -->|false| n86
+  n90{"rel:reads_secret"}
+  n91["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:public_invoker"]
+  n90 -->|yes| n91
+  n92["checks: no-unauthenticated-public-invoke<br/>unknown: fact:public_invoker"]
+  n90 -->|no| n92
+  n93["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:public_invoker, rel:reads_secret"]
+  n90 -->|unknown| n93
+  n81 -->|unknown| n90
+  n54 -->|internet| n81
+  n94{"fact:public_invoker"}
+  n95{"rel:reads_secret"}
+  n96["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:exposure"]
+  n95 -->|yes| n96
+  n97["checks: no-unauthenticated-public-invoke<br/>unknown: fact:exposure"]
+  n95 -->|no| n97
+  n98["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:exposure, rel:reads_secret"]
+  n95 -->|unknown| n98
+  n94 -->|true| n95
+  n99{"rel:reads_secret"}
+  n100["checks: secret-reader-least-privilege<br/>unknown: fact:exposure"]
+  n99 -->|yes| n100
+  n101["checks: none<br/>unknown: fact:exposure"]
+  n99 -->|no| n101
+  n102["checks: secret-reader-least-privilege<br/>unknown: fact:exposure, rel:reads_secret"]
+  n99 -->|unknown| n102
+  n94 -->|false| n99
+  n103{"rel:reads_secret"}
+  n104["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:exposure, fact:public_invoker"]
+  n103 -->|yes| n104
+  n105["checks: no-unauthenticated-public-invoke<br/>unknown: fact:exposure, fact:public_invoker"]
+  n103 -->|no| n105
+  n106["checks: no-unauthenticated-public-invoke, secret-reader-least-privilege<br/>unknown: fact:exposure, fact:public_invoker, rel:reads_secret"]
+  n103 -->|unknown| n106
+  n94 -->|unknown| n103
+  n54 -->|unknown| n94
+  n0 -->|app| n54
+  n107{"fact:exposure"}
+  n108{"fact:public_invoker"}
+  n109{"rel:reads_secret"}
+  n110["checks: auth-mode-declared, secret-reader-least-privilege"]
+  n109 -->|yes| n110
+  n111["checks: auth-mode-declared"]
+  n109 -->|no| n111
+  n112["checks: auth-mode-declared, secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n109 -->|unknown| n112
+  n108 -->|true| n109
+  n113{"rel:reads_secret"}
+  n114["checks: auth-mode-declared, secret-reader-least-privilege"]
+  n113 -->|yes| n114
+  n115["checks: auth-mode-declared"]
+  n113 -->|no| n115
+  n116["checks: auth-mode-declared, secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n113 -->|unknown| n116
+  n108 -->|false| n113
+  n117{"rel:reads_secret"}
+  n118["checks: auth-mode-declared, secret-reader-least-privilege<br/>unknown: fact:public_invoker"]
+  n117 -->|yes| n118
+  n119["checks: auth-mode-declared<br/>unknown: fact:public_invoker"]
+  n117 -->|no| n119
+  n120["checks: auth-mode-declared, secret-reader-least-privilege<br/>unknown: fact:public_invoker, rel:reads_secret"]
+  n117 -->|unknown| n120
+  n108 -->|unknown| n117
+  n107 -->|internal| n108
+  n121{"fact:public_invoker"}
+  n122{"rel:reads_secret"}
+  n123["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege"]
+  n122 -->|yes| n123
+  n124["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress"]
+  n122 -->|no| n124
+  n125["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n122 -->|unknown| n125
+  n121 -->|true| n122
+  n126{"rel:reads_secret"}
+  n127["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege"]
+  n126 -->|yes| n127
+  n128["checks: auth-mode-declared, restrict-public-ingress"]
+  n126 -->|no| n128
+  n129["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n126 -->|unknown| n129
+  n121 -->|false| n126
+  n130{"rel:reads_secret"}
+  n131["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:public_invoker"]
+  n130 -->|yes| n131
+  n132["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress<br/>unknown: fact:public_invoker"]
+  n130 -->|no| n132
+  n133["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:public_invoker, rel:reads_secret"]
+  n130 -->|unknown| n133
+  n121 -->|unknown| n130
+  n107 -->|load_balancer| n121
+  n134{"fact:public_invoker"}
+  n135{"rel:reads_secret"}
+  n136["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege"]
+  n135 -->|yes| n136
+  n137["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress"]
+  n135 -->|no| n137
+  n138["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n135 -->|unknown| n138
+  n134 -->|true| n135
+  n139{"rel:reads_secret"}
+  n140["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege"]
+  n139 -->|yes| n140
+  n141["checks: auth-mode-declared, restrict-public-ingress"]
+  n139 -->|no| n141
+  n142["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: rel:reads_secret"]
+  n139 -->|unknown| n142
+  n134 -->|false| n139
+  n143{"rel:reads_secret"}
+  n144["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:public_invoker"]
+  n143 -->|yes| n144
+  n145["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress<br/>unknown: fact:public_invoker"]
+  n143 -->|no| n145
+  n146["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:public_invoker, rel:reads_secret"]
+  n143 -->|unknown| n146
+  n134 -->|unknown| n143
+  n107 -->|internet| n134
+  n147{"fact:public_invoker"}
+  n148{"rel:reads_secret"}
+  n149["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:exposure"]
+  n148 -->|yes| n149
+  n150["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress<br/>unknown: fact:exposure"]
+  n148 -->|no| n150
+  n151["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:exposure, rel:reads_secret"]
+  n148 -->|unknown| n151
+  n147 -->|true| n148
+  n152{"rel:reads_secret"}
+  n153["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:exposure"]
+  n152 -->|yes| n153
+  n154["checks: auth-mode-declared, restrict-public-ingress<br/>unknown: fact:exposure"]
+  n152 -->|no| n154
+  n155["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:exposure, rel:reads_secret"]
+  n152 -->|unknown| n155
+  n147 -->|false| n152
+  n156{"rel:reads_secret"}
+  n157["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:exposure, fact:public_invoker"]
+  n156 -->|yes| n157
+  n158["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress<br/>unknown: fact:exposure, fact:public_invoker"]
+  n156 -->|no| n158
+  n159["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:exposure, fact:public_invoker, rel:reads_secret"]
+  n156 -->|unknown| n159
+  n147 -->|unknown| n156
+  n107 -->|unknown| n147
+  n0 -->|public| n107
+  n160{"fact:exposure"}
+  n161{"fact:public_invoker"}
+  n162{"rel:reads_secret"}
+  n163["checks: auth-mode-declared, secret-reader-least-privilege<br/>unknown: fact:auth_mode"]
+  n162 -->|yes| n163
+  n164["checks: auth-mode-declared<br/>unknown: fact:auth_mode"]
+  n162 -->|no| n164
+  n165["checks: auth-mode-declared, secret-reader-least-privilege<br/>unknown: fact:auth_mode, rel:reads_secret"]
+  n162 -->|unknown| n165
+  n161 -->|true| n162
+  n166{"rel:reads_secret"}
+  n167["checks: auth-mode-declared, secret-reader-least-privilege<br/>unknown: fact:auth_mode"]
+  n166 -->|yes| n167
+  n168["checks: auth-mode-declared<br/>unknown: fact:auth_mode"]
+  n166 -->|no| n168
+  n169["checks: auth-mode-declared, secret-reader-least-privilege<br/>unknown: fact:auth_mode, rel:reads_secret"]
+  n166 -->|unknown| n169
+  n161 -->|false| n166
+  n170{"rel:reads_secret"}
+  n171["checks: auth-mode-declared, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:public_invoker"]
+  n170 -->|yes| n171
+  n172["checks: auth-mode-declared<br/>unknown: fact:auth_mode, fact:public_invoker"]
+  n170 -->|no| n172
+  n173["checks: auth-mode-declared, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:public_invoker, rel:reads_secret"]
+  n170 -->|unknown| n173
+  n161 -->|unknown| n170
+  n160 -->|internal| n161
+  n174{"fact:public_invoker"}
+  n175{"rel:reads_secret"}
+  n176["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode"]
+  n175 -->|yes| n176
+  n177["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress<br/>unknown: fact:auth_mode"]
+  n175 -->|no| n177
+  n178["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, rel:reads_secret"]
+  n175 -->|unknown| n178
+  n174 -->|true| n175
+  n179{"rel:reads_secret"}
+  n180["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode"]
+  n179 -->|yes| n180
+  n181["checks: auth-mode-declared, restrict-public-ingress<br/>unknown: fact:auth_mode"]
+  n179 -->|no| n181
+  n182["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, rel:reads_secret"]
+  n179 -->|unknown| n182
+  n174 -->|false| n179
+  n183{"rel:reads_secret"}
+  n184["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:public_invoker"]
+  n183 -->|yes| n184
+  n185["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress<br/>unknown: fact:auth_mode, fact:public_invoker"]
+  n183 -->|no| n185
+  n186["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:public_invoker, rel:reads_secret"]
+  n183 -->|unknown| n186
+  n174 -->|unknown| n183
+  n160 -->|load_balancer| n174
+  n187{"fact:public_invoker"}
+  n188{"rel:reads_secret"}
+  n189["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode"]
+  n188 -->|yes| n189
+  n190["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress<br/>unknown: fact:auth_mode"]
+  n188 -->|no| n190
+  n191["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, rel:reads_secret"]
+  n188 -->|unknown| n191
+  n187 -->|true| n188
+  n192{"rel:reads_secret"}
+  n193["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode"]
+  n192 -->|yes| n193
+  n194["checks: auth-mode-declared, restrict-public-ingress<br/>unknown: fact:auth_mode"]
+  n192 -->|no| n194
+  n195["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, rel:reads_secret"]
+  n192 -->|unknown| n195
+  n187 -->|false| n192
+  n196{"rel:reads_secret"}
+  n197["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:public_invoker"]
+  n196 -->|yes| n197
+  n198["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress<br/>unknown: fact:auth_mode, fact:public_invoker"]
+  n196 -->|no| n198
+  n199["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:public_invoker, rel:reads_secret"]
+  n196 -->|unknown| n199
+  n187 -->|unknown| n196
+  n160 -->|internet| n187
+  n200{"fact:public_invoker"}
+  n201{"rel:reads_secret"}
+  n202["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:exposure"]
+  n201 -->|yes| n202
+  n203["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress<br/>unknown: fact:auth_mode, fact:exposure"]
+  n201 -->|no| n203
+  n204["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:exposure, rel:reads_secret"]
+  n201 -->|unknown| n204
+  n200 -->|true| n201
+  n205{"rel:reads_secret"}
+  n206["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:exposure"]
+  n205 -->|yes| n206
+  n207["checks: auth-mode-declared, restrict-public-ingress<br/>unknown: fact:auth_mode, fact:exposure"]
+  n205 -->|no| n207
+  n208["checks: auth-mode-declared, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:exposure, rel:reads_secret"]
+  n205 -->|unknown| n208
+  n200 -->|false| n205
+  n209{"rel:reads_secret"}
+  n210["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:exposure, fact:public_invoker"]
+  n209 -->|yes| n210
+  n211["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress<br/>unknown: fact:auth_mode, fact:exposure, fact:public_invoker"]
+  n209 -->|no| n211
+  n212["checks: auth-mode-declared, no-unauthenticated-public-invoke, restrict-public-ingress, secret-reader-least-privilege<br/>unknown: fact:auth_mode, fact:exposure, fact:public_invoker, rel:reads_secret"]
+  n209 -->|unknown| n212
+  n200 -->|unknown| n209
+  n160 -->|unknown| n200
+  n0 -->|unknown| n160

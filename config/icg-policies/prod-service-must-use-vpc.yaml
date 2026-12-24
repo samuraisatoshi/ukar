@@ -1,0 +1,10 @@
+id: prod-service-must-use-vpc
+domain: networking
+severity: violation
+description: "All services running in production must connect to the VPC via a VPC Access Connector."
+active: true
+rule:
+  for_type: cloud_run_service
+  env_filter: prod
+  condition: "metadata.vpc_connector != null"
+  message: "Production Cloud Run services must be connected to a VPC connector"

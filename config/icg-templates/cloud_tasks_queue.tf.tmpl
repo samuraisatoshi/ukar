@@ -1,0 +1,6 @@
+resource "google_cloud_tasks_queue" "{{.Name}}" {
+  name     = "{{.Name}}"
+{{if .Meta.project}}  project  = "{{.Meta.project}}"
+{{end}}
+  location = "{{if .Meta.region}}{{.Meta.region}}{{else}}us-central1{{end}}"
+}

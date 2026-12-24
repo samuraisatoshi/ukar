@@ -1,0 +1,28 @@
+{
+  "_comment": "Copy to your project root as .mcp.json and replace <ABS_PATH> with the absolute path to the ukar-mcp directory. EP-005 multi-MCP split: run focused servers (ukar-code/ukar-infra/ukar-data) for better tool selection, or the single 'ukar' (all tools) for back-compat. All attach to the same ukar-core via UKAR_CORE_URL.",
+
+  "mcpServers": {
+    "ukar-code": {
+      "command": "node",
+      "args": ["<ABS_PATH>/ukar-mcp/dist/index-code.js"],
+      "env": { "UKAR_CORE_URL": "http://localhost:6583" }
+    },
+    "ukar-infra": {
+      "command": "node",
+      "args": ["<ABS_PATH>/ukar-mcp/dist/index-infra.js"],
+      "env": { "UKAR_CORE_URL": "http://localhost:6583" }
+    },
+    "ukar-data": {
+      "command": "node",
+      "args": ["<ABS_PATH>/ukar-mcp/dist/index-data.js"],
+      "env": { "UKAR_CORE_URL": "http://localhost:6583" }
+    },
+
+    "_comment_all": "Alternative: a single server exposing every tool (back-compat). UKAR_MCP_PROFILE may be set to code|infra|data to scope dist/index.js without a dedicated bin.",
+    "ukar": {
+      "command": "node",
+      "args": ["<ABS_PATH>/ukar-mcp/dist/index.js"],
+      "env": { "UKAR_CORE_URL": "http://localhost:6583" }
+    }
+  }
+}

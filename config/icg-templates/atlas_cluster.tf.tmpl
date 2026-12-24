@@ -1,0 +1,17 @@
+resource "mongodbatlas_advanced_cluster" "{{.Name}}" {
+  project_id   = "{{if .Meta.atlas_project_id}}{{.Meta.atlas_project_id}}{{else}}{{.Meta.project}}{{end}}"
+  name         = "{{.Name}}"
+  cluster_type = "{{if .Meta.cluster_type}}{{.Meta.cluster_type}}{{else}}REPLICASET{{end}}"
+
+  replication_specs {
+    region_configs {
+      provider_name = "GCP"
+      region_name   = "{{if .Meta.region}}{{.Meta.region}}{{else}}SOUTH_AMERICA_EAST_1{{end}}"
+      priority      = 7
+      electable_specs {
+        instance_size = "{{if .Meta.instance_size}}{{.Meta.instance_size}}{{else}}M10{{end}}"
+        node_count    = 3
+      }
+    }
+  }
+}

@@ -1,0 +1,8 @@
+resource "google_redis_instance" "{{.Name}}" {
+  name           = "{{.Name}}"
+{{if .Meta.project}}  project        = "{{.Meta.project}}"
+{{end}}
+  region         = "{{if .Meta.region}}{{.Meta.region}}{{else}}us-central1{{end}}"
+  memory_size_gb = {{if .Meta.memory_size_gb}}{{.Meta.memory_size_gb}}{{else}}1{{end}}
+  tier           = "{{if .Meta.tier}}{{.Meta.tier}}{{else}}BASIC{{end}}"
+}

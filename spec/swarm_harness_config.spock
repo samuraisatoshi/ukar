@@ -1,0 +1,239 @@
+// Hardened multi-harness MCP registration, re-registration idempotency,
+// zero-key local routing to Magnitude/Ollama, and coupled GPU memory budget
+// between local inference workers and embedding jobs.
+
+type Harness =
+    | Antigravity
+    | ClaudeCode
+    | Codex
+    | OpenCode
+    | GrokBuild
+
+type LocalBackend =
+    | BackendNone
+    | MagnitudeOpenAI
+    | MagnitudeAnthropic
+    | OllamaLocal
+
+const TOTAL_GPU_BUDGET: Int;
+const EMBEDDING_RESERVE: Int;
+const BUG_GLOBAL_WS_PIN: Bool;
+const BUG_CLOBBER_FOREIGN_MCP: Bool;
+const BUG_DUPLICATE_SKILL_LOAD: Bool;
+const BUG_NON_IDEMPOTENT_REREGISTER: Bool;
+const BUG_REQUIRE_EXTERNAL_KEY: Bool;
+const BUG_STARVE_EMBEDDINGS: Bool;
+
+struct State {
+    reg_runs: Map<Harness, 0..=2>,
+    foreign_mcp: Map<Harness, Bool>,
+    global_ws_pin: Map<Harness, Bool>,
+    skill_load_count: Map<Harness, 0..=2>,
+    local_backend: Map<Harness, LocalBackend>,
+    requires_external_key: Map<Harness, Bool>,
+    active_local_workers: 0..=3,
+    active_embeddings: 0..=1,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            reg_runs: { h -> 0 for h: Harness },
+            foreign_mcp: { h -> true for h: Harness },
+            global_ws_pin: { h -> false for h: Harness },
+            skill_load_count: { h -> 0 for h: Harness },
+            local_backend: { h -> BackendNone for h: Harness },
+            requires_external_key: { h -> false for h: Harness },
+            active_local_workers: 0,
+            active_embeddings: 0,
+        }
+    }
+
+    // Allows running register_harness twice to verify true idempotency on upgrade/reinstall.
+    action register_harness(self, h: Harness) -> State {
+        require self.reg_runs[h] < 2;
+        let is_repeat = self.reg_runs[h] == 1;
+        let next_skills =
+            if BUG_DUPLICATE_SKILL_LOAD {
+                2
+            } else if BUG_NON_IDEMPOTENT_REREGISTER && is_repeat {
+                2
+            } else {
+                1
+            };
+        Self {
+            ..self,
+            reg_runs: self.reg_runs.update(h, self.reg_runs[h] + 1),
+            foreign_mcp: self.foreign_mcp.update(h, if BUG_CLOBBER_FOREIGN_MCP { false } else { self.foreign_mcp[h] }),
+            global_ws_pin: self.global_ws_pin.update(h, self.global_ws_pin[h] || BUG_GLOBAL_WS_PIN),
+            skill_load_count: self.skill_load_count.update(h, next_skills),
+        }
+    }
+
+    action configure_claude_local(self, b: LocalBackend) -> State {
+        require b == MagnitudeAnthropic || b == OllamaLocal;
+        Self {
+            ..self,
+            local_backend: self.local_backend.update(ClaudeCode, b),
+            requires_external_key: self.requires_external_key.update(ClaudeCode, BUG_REQUIRE_EXTERNAL_KEY),
+        }
+    }
+
+    action configure_opencode_local(self, b: LocalBackend) -> State {
+        require b == MagnitudeOpenAI || b == OllamaLocal;
+        Self {
+            ..self,
+            local_backend: self.local_backend.update(OpenCode, b),
+            requires_external_key: self.requires_external_key.update(OpenCode, BUG_REQUIRE_EXTERNAL_KEY),
+        }
+    }
+
+    action start_local_worker(self) -> State {
+        require BUG_STARVE_EMBEDDINGS || (self.active_local_workers + EMBEDDING_RESERVE < TOTAL_GPU_BUDGET);
+        require self.active_local_workers < 3;
+        Self {
+            ..self,
+            active_local_workers: self.active_local_workers + 1,
+        }
+    }
+
+    action stop_local_worker(self) -> State {
+        require self.active_local_workers > 0;
+        Self {
+            ..self,
+            active_local_workers: self.active_local_workers - 1,
+        }
+    }
+
+    action start_embedding_job(self) -> State {
+        require self.active_embeddings == 0;
+        require BUG_STARVE_EMBEDDINGS || (self.active_local_workers + 1 <= TOTAL_GPU_BUDGET);
+        Self {
+            ..self,
+            active_embeddings: 1,
+        }
+    }
+
+    action stop_embedding_job(self) -> State {
+        require self.active_embeddings == 1;
+        Self {
+            ..self,
+            active_embeddings: 0,
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            any h: Harness { self.register_harness(h) },
+            self.configure_claude_local(MagnitudeAnthropic),
+            self.configure_claude_local(OllamaLocal),
+            self.configure_opencode_local(MagnitudeOpenAI),
+            self.configure_opencode_local(OllamaLocal),
+            self.start_local_worker(),
+            self.stop_local_worker(),
+            self.start_embedding_job(),
+            self.stop_embedding_job(),
+            self.stutter(),
+        }
+    }
+
+    // Safety 1: registrars never write a global UKAR_WORKSPACE_ID pin.
+    fn no_global_workspace_pin(self) -> Bool {
+        all h: Harness { !self.global_ws_pin[h] }
+    }
+
+    // Safety 2: registration preserves unrelated MCP servers in every harness.
+    fn preserves_foreign_mcp(self) -> Bool {
+        all h: Harness { self.foreign_mcp[h] }
+    }
+
+    // Safety 3: thin routing skill stays at most 1 even across repeated installs.
+    fn no_duplicate_skill_load(self) -> Bool {
+        all h: Harness { self.skill_load_count[h] <= 1 }
+    }
+
+    // Safety 4: local Claude Code and OpenCode profiles never require external API keys.
+    fn zero_key_local_routing(self) -> Bool {
+        let claude_ok = (self.local_backend[ClaudeCode] != BackendNone) ==> (
+            !self.requires_external_key[ClaudeCode] &&
+            (self.local_backend[ClaudeCode] == MagnitudeAnthropic || self.local_backend[ClaudeCode] == OllamaLocal)
+        );
+        let opencode_ok = (self.local_backend[OpenCode] != BackendNone) ==> (
+            !self.requires_external_key[OpenCode] &&
+            (self.local_backend[OpenCode] == MagnitudeOpenAI || self.local_backend[OpenCode] == OllamaLocal)
+        );
+        claude_ok && opencode_ok
+    }
+
+    // Safety 5: active local workers plus active/reserved embeddings fit GPU budget.
+    fn embedding_capacity_preserved(self) -> Bool {
+        self.active_local_workers + EMBEDDING_RESERVE <= TOTAL_GPU_BUDGET &&
+        self.active_local_workers + self.active_embeddings <= TOTAL_GPU_BUDGET
+    }
+}
+
+model safe_model {
+    const TOTAL_GPU_BUDGET = 3;
+    const EMBEDDING_RESERVE = 1;
+    const BUG_GLOBAL_WS_PIN = false;
+    const BUG_CLOBBER_FOREIGN_MCP = false;
+    const BUG_DUPLICATE_SKILL_LOAD = false;
+    const BUG_NON_IDEMPOTENT_REREGISTER = false;
+    const BUG_REQUIRE_EXTERNAL_KEY = false;
+    const BUG_STARVE_EMBEDDINGS = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_global_workspace_pin,
+        State::preserves_foreign_mcp,
+        State::no_duplicate_skill_load,
+        State::zero_key_local_routing,
+        State::embedding_capacity_preserved,
+    ];
+    deadlock = false;
+}
+
+model trace_model {
+    ..safe_model;
+}
+
+// Six negative mutation models proving every config and idempotency invariant detects faults.
+model bug_global_ws_pin {
+    ..safe_model;
+    const BUG_GLOBAL_WS_PIN = true;
+    expect = invariant(State::no_global_workspace_pin);
+}
+
+model bug_clobber_foreign_mcp {
+    ..safe_model;
+    const BUG_CLOBBER_FOREIGN_MCP = true;
+    expect = invariant(State::preserves_foreign_mcp);
+}
+
+model bug_duplicate_skill_load {
+    ..safe_model;
+    const BUG_DUPLICATE_SKILL_LOAD = true;
+    expect = invariant(State::no_duplicate_skill_load);
+}
+
+model bug_non_idempotent_reregister {
+    ..safe_model;
+    const BUG_NON_IDEMPOTENT_REREGISTER = true;
+    expect = invariant(State::no_duplicate_skill_load);
+}
+
+model bug_require_external_api_key {
+    ..safe_model;
+    const BUG_REQUIRE_EXTERNAL_KEY = true;
+    expect = invariant(State::zero_key_local_routing);
+}
+
+model bug_starve_embeddings {
+    ..safe_model;
+    const BUG_STARVE_EMBEDDINGS = true;
+    expect = invariant(State::embedding_capacity_preserved);
+}

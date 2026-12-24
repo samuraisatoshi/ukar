@@ -1,0 +1,7 @@
+resource "google_vertex_ai_endpoint" "{{.Name}}" {
+  name         = "{{.Name}}"
+  display_name = "{{.Name}}"
+{{if .Meta.project}}  project      = "{{.Meta.project}}"
+{{end}}
+  location     = "{{if .Meta.region}}{{.Meta.region}}{{else}}{{if .Meta.location}}{{.Meta.location}}{{else}}us-central1{{end}}{{end}}"
+}

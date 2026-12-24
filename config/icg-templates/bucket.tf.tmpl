@@ -1,0 +1,6 @@
+resource "google_storage_bucket" "{{.Name}}" {
+  name     = "{{.Name}}"
+  location = "{{if .Meta.location}}{{.Meta.location}}{{else}}US{{end}}"
+{{if .Meta.project}}  project  = "{{.Meta.project}}"
+{{end}}
+}

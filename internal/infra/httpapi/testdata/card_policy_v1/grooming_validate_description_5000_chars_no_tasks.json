@@ -1,0 +1,7 @@
+{
+  "status": 200,
+  "body": "{\"card_id\":\"CD-GOLDEN-1\",\"groomed\":false,\"sdd_tla_eval\":{\"requires_sdd_tla\":false,\"reason\":\"\",\"risk_factors\":null,\"complexity_profile\":{\"concurrency\":\"\",\"state_machine\":\"\",\"distribution\":\"\",\"security\":\"\",\"data_integrity\":\"\",\"algorithmic\":\"\"}},\"complexity_profile\":{\"concurrency\":\"\",\"state_machine\":\"\",\"distribution\":\"\",\"security\":\"\",\"data_integrity\":\"\",\"algorithmic\":\"\"},\"ac_completeness\":{\"score\":1,\"issues\":null,\"min_required\":0,\"passed\":true},\"signals\":{\"sdd_complete\":false,\"tla_required\":false},\"suggested_tasks\":[{\"name\":\"decompose_card_tasks\",\"type\":\"class\",\"rationale\":\"Use cardtask_decompose to break this card into atomic tasks before grooming can complete.\"}],\"gate_created\":false,\"confidence\":0,\"blocked\":true}\n",
+  "gates": [],
+  "meta": [],
+  "model_calls": 0
+}

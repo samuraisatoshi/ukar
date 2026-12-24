@@ -1,0 +1,116 @@
+/* Ukar Amazonas — Design Tokens (Rio Negro, Solimões, Onça, Arara, Boto, Floresta & Bandeira do AM) */
+:root {
+  /* Base palette — Rio Negro */
+  --bg-base:    #080F1C;
+  --bg-surface: #0D182B;
+  --bg-raised:  #111E33;
+  --bg-hover:   #172742;
+
+  /* Borders */
+  --border:     #1E2E4A;
+  --border-dim: #142238;
+
+  /* Accent — Arara-Azul */
+  --accent:      #0EA5E9;
+  --accent-dim:  #0284C7;
+  --accent-glow: rgba(14, 165, 233, 0.16);
+
+  /* Live / urgent — Solimões & Onça-Pintada */
+  --live:      #F5B041;
+  --live-dim:  #E09132;
+  --live-glow: rgba(245, 176, 65, 0.16);
+
+  /* AI / Ontology / Swarm — Boto-Cor-de-Rosa */
+  --ai:        #F472B6;
+  --ai-glow:   rgba(244, 114, 182, 0.16);
+
+  /* Amazonas State Flag Blue */
+  --flag-blue: #1B3B6F;
+
+  /* Semantic status — Floresta, Onça, Arara-Vermelha */
+  --good: #10B981;
+  --warn: #F5B041;
+  --crit: #E11D48;
+
+  /* Priority */
+  --high:   #FB7185;
+  --medium: #F5B041;
+  --low:    #38BDF8;
+
+  /* Text */
+  --text-primary:   #F8FAFC;
+  --text-secondary: #94A3B8;
+  --text-muted:     #70829C;
+  --text-accent:    var(--accent);
+
+  /* Typography */
+  --font-display: 'Syne', 'Space Grotesk', system-ui, sans-serif;
+  --font-body:    'Outfit', system-ui, sans-serif;
+  --font-mono:    'Azeret Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+
+  /* Spacing scale */
+  --sp-1:  4px;
+  --sp-2:  8px;
+  --sp-3:  12px;
+  --sp-4:  16px;
+  --sp-5:  20px;
+  --sp-6:  24px;
+  --sp-8:  32px;
+  --sp-10: 40px;
+  --sp-12: 48px;
+  --sp-16: 64px;
+
+  /* Radii */
+  --radius-sm: 4px;
+  --radius-md: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+
+  /* Shadows */
+  --shadow-sm: 0 1px 3px rgba(0,0,0,0.4);
+  --shadow-md: 0 4px 12px rgba(0,0,0,0.5);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.6);
+  --shadow-accent: 0 0 20px var(--accent-glow);
+
+  /* Layout */
+  --sidebar-width: 216px;
+  --header-height: 60px;
+  --transition: 150ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Light theme — segue prefers-color-scheme, mas o toggle [data-theme] vence nos dois sentidos */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme="dark"]) {
+    --bg-base:    #F8FAFC;
+    --bg-surface: #FFFFFF;
+    --bg-raised:  #F1F5F9;
+    --bg-hover:   #E2E8F0;
+    --border:     #CBD5E1;
+    --border-dim: #E2E8F0;
+    --accent-glow: rgba(14, 165, 233, 0.12);
+    --ai-glow:    rgba(244, 114, 182, 0.12);
+    --text-primary:   #0A1424;
+    --text-secondary: #334155;
+    --text-muted:     #64748B;
+    --shadow-sm: 0 1px 3px rgba(10,20,36,0.08);
+    --shadow-md: 0 4px 12px rgba(10,20,36,0.1);
+    --shadow-lg: 0 8px 32px rgba(10,20,36,0.14);
+  }
+}
+
+:root[data-theme="light"] {
+  --bg-base:    #F8FAFC;
+  --bg-surface: #FFFFFF;
+  --bg-raised:  #F1F5F9;
+  --bg-hover:   #E2E8F0;
+  --border:     #CBD5E1;
+  --border-dim: #E2E8F0;
+  --accent-glow: rgba(14, 165, 233, 0.12);
+  --ai-glow:    rgba(244, 114, 182, 0.12);
+  --text-primary:   #0A1424;
+  --text-secondary: #334155;
+  --text-muted:     #64748B;
+  --shadow-sm: 0 1px 3px rgba(10,20,36,0.08);
+  --shadow-md: 0 4px 12px rgba(10,20,36,0.1);
+  --shadow-lg: 0 8px 32px rgba(10,20,36,0.14);
+}

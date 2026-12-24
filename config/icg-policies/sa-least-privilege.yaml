@@ -1,0 +1,13 @@
+id: sa-least-privilege
+domain: iam
+severity: warning
+description: "Service accounts must not be granted editor or owner roles — violates the principle of least privilege."
+active: true
+rule:
+  check: metadata_not_in
+  for_type: service_account
+  field: role
+  forbidden_values:
+    - roles/editor
+    - roles/owner
+  message: "Service account has an overly permissive role (roles/editor or roles/owner) — use a custom role with least privilege"

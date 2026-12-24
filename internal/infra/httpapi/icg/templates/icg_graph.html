@@ -1,0 +1,671 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<title>ICG — __ICG_ENV__</title>
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<style>
+  :root{
+    --bg: #f6f7f9; --panel: #ffffff; --panel-border: #dde1e8;
+    --fg: #14171c; --fg-dim: #5b6270; --fg-faint: #8b91a0;
+    --edge: #9aa3b2; --accent: #0e7c86;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    --cat-compute: #3b82f6; --cat-storage: #f59e0b; --cat-network: #8b5cf6;
+    --cat-iam: #ec4899; --cat-data: #10b981; --cat-messaging: #06b6d4;
+    --cat-security: #ef4444; --cat-other: #9ca3af;
+    --status-compliant: #10b981; --status-warning: #f59e0b;
+    --status-non_compliant: #ef4444; --status-unknown: #9ca3af;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg: #0d0f14; --panel: #161a22; --panel-border: #262c38; --fg: #e7e9ee; --fg-dim: #9aa1b0; --fg-faint: #616a7a; --edge: #454d5e; }
+  }
+  :root[data-theme="dark"]{ --bg: #0d0f14; --panel: #161a22; --panel-border: #262c38; --fg: #e7e9ee; --fg-dim: #9aa1b0; --fg-faint: #616a7a; --edge: #454d5e; }
+  :root[data-theme="light"]{ --bg: #f6f7f9; --panel: #ffffff; --panel-border: #dde1e8; --fg: #14171c; --fg-dim: #5b6270; --fg-faint: #8b91a0; --edge: #9aa3b2; }
+
+  *{ box-sizing: border-box; }
+  html,body{ height: 100%; margin: 0; }
+  body{ font-family: var(--sans); background: var(--bg); color: var(--fg); display: flex; flex-direction: column; }
+  header{ padding: 10px 16px; border-bottom: 1px solid var(--panel-border); display: flex; align-items: center; gap: 12px; }
+  header h1{ font-size: 14px; margin: 0; font-weight: 600; }
+  header .env{ font-family: var(--mono); color: var(--accent); }
+  button{ font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--panel-border); background: var(--panel); color: var(--fg); cursor: pointer; }
+  button.active{ border-color: var(--accent); color: var(--accent); }
+  .legend{ display: flex; gap: 10px; flex-wrap: wrap; font-size: 11px; color: var(--fg-dim); margin-left: auto; }
+  .legend span{ display: inline-flex; align-items: center; gap: 4px; }
+  .dot{ width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  main{ flex: 1; display: flex; overflow: hidden; }
+  #canvas-wrap{ flex: 1; overflow: auto; }
+  svg{ display: block; }
+  .node circle{ cursor: pointer; stroke-width: 3px; }
+  .node text{ font-size: 10px; fill: var(--fg); pointer-events: none; }
+  .node.selected circle{ stroke: var(--accent); stroke-width: 4px; }
+  .cat-label{ font-size: 11px; font-weight: 600; fill: var(--fg-dim); text-anchor: middle; }
+  .edge{ stroke: var(--edge); stroke-width: 1; fill: none; }
+  #panel{ width: 300px; flex-shrink: 0; border-left: 1px solid var(--panel-border); padding: 14px; overflow-y: auto; background: var(--panel); }
+  #panel-resizer{ width: 5px; flex-shrink: 0; cursor: col-resize; background: var(--panel-border); }
+  #panel-resizer:hover, #panel-resizer.dragging{ background: var(--accent); }
+  #panel h2{ font-size: 13px; margin: 0 0 8px; }
+  #panel dl{ display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; font-size: 12px; margin: 0 0 12px; }
+  #panel dt{ color: var(--fg-faint); }
+  #panel dd{ margin: 0; font-family: var(--mono); word-break: break-all; }
+  #panel .badge{ display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; color: white; }
+#panel a.console-btn{ display: inline-block; margin-top: 6px; padding: 6px 10px; border-radius: 6px; background: var(--accent); color: white; text-decoration: none; font-size: 12px; }
+  #panel .empty{ color: var(--fg-faint); font-size: 12px; }
+  #filterbar{ padding: 8px 16px; border-bottom: 1px solid var(--panel-border); display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  #search{ font: inherit; padding: 6px 10px; border-radius: 6px; border: 1px solid var(--panel-border); background: var(--bg); color: var(--fg); min-width: 180px; }
+  .chipgroup{ display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .chipgroup .glabel{ font-size: 11px; color: var(--fg-faint); margin-right: 2px; }
+  .chip{ font-size: 11px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--panel-border); background: var(--bg); color: var(--fg-dim); cursor: pointer; user-select: none; }
+  .chip .dot{ margin-right: 4px; }
+  .chip.active{ border-color: var(--accent); color: var(--fg); background: color-mix(in srgb, var(--accent) 15%, var(--bg)); }
+  #clear-filters{ font-size: 11px; padding: 4px 10px; }
+#match-count{ font-size: 11px; color: var(--fg-faint); margin-left: auto; }
+  #panel h3{ font-size: 12px; margin: 14px 0 6px; color: var(--fg-dim); }
+  .rel-list{ list-style: none; margin: 0; padding: 0; font-size: 12px; }
+  .rel-item{ padding: 5px 6px; border-radius: 4px; cursor: pointer; word-break: break-word; }
+  .rel-item:hover{ background: color-mix(in srgb, var(--accent) 12%, transparent); }
+  .rel-item b{ color: var(--accent); font-weight: 600; }
+  .type-tag{ color: var(--fg-faint); font-size: 10px; margin-left: 6px; }
+  #panel .observed-heading{ display: flex; align-items: center; gap: 6px; }
+  #panel .observed-badge{ display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 10px; font-weight: 700; color: white; background: var(--accent); white-space: nowrap; }
+  #panel dl.observed-dl{ border-left: 3px solid var(--accent); padding-left: 8px; }
+  #panel details{ margin-bottom: 4px; }
+  #panel details summary{ cursor: pointer; font-size: 12px; padding: 3px 0; color: var(--fg-dim); user-select: none; }
+  #panel details summary:hover{ color: var(--fg); }
+  #panel details ul.rel-list{ margin-left: 4px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>ICG — <span class="env">__ICG_ENV__</span></h1>
+  <button id="btn-overview" class="active">Visão geral</button>
+<button id="btn-grouped">Visão por categoria</button>
+  <button id="btn-domain">Por domínio</button>
+  <div class="legend" id="legend"></div>
+</header>
+<div id="filterbar">
+  <input id="search" type="text" placeholder="Buscar por nome ou tipo…" autocomplete="off" />
+  <div class="chipgroup" id="chips-category"></div>
+  <div class="chipgroup" id="chips-status"></div>
+  <button id="clear-filters">Limpar filtros</button>
+  <span id="match-count"></span>
+</div>
+<main>
+  <div id="canvas-wrap"><svg id="canvas"></svg></div>
+  <div id="panel-resizer"></div>
+  <div id="panel"><p class="empty">Clique num nó pra ver os detalhes.</p></div>
+</main>
+<script>
+const DATA = __ICG_GRAPH_DATA__;
+
+const CAT_COLOR = {
+  compute: "var(--cat-compute)", storage: "var(--cat-storage)", network: "var(--cat-network)",
+  iam: "var(--cat-iam)", data: "var(--cat-data)", messaging: "var(--cat-messaging)",
+  security: "var(--cat-security)", other: "var(--cat-other)",
+};
+const CAT_ORDER = ["compute", "network", "storage", "data", "messaging", "iam", "security", "other"];
+const STATUS_COLOR = {
+  compliant: "var(--status-compliant)", warning: "var(--status-warning)",
+  non_compliant: "var(--status-non_compliant)", unknown: "var(--status-unknown)",
+};
+
+const svg = document.getElementById("canvas");
+const panel = document.getElementById("panel");
+const legend = document.getElementById("legend");
+const searchInput = document.getElementById("search");
+const chipsCategory = document.getElementById("chips-category");
+const chipsStatus = document.getElementById("chips-status");
+const matchCount = document.getElementById("match-count");
+
+// ---- Filter state: empty Set on a facet means "no filter on that facet"
+// (show everything); text is a plain substring match. Mirrors Obsidian's
+// graph-view tag filter — chips toggle membership, search narrows further.
+const filterState = { text: "", categories: new Set(), statuses: new Set() };
+
+function nodeVisible(n) {
+  if (filterState.text && !`${n.name} ${n.type_id}`.toLowerCase().includes(filterState.text)) return false;
+  if (filterState.categories.size && !filterState.categories.has(n.category)) return false;
+  if (filterState.statuses.size && !filterState.statuses.has(n.compliance_status)) return false;
+  return true;
+}
+
+// computeCategoryAgg mirrors BuildIcgGraphData's Go-side aggregation
+// (viewer_graph.go) but over the currently-visible node subset, so the
+// Grouped view reflects the active filter instead of the whole graph.
+function computeCategoryAgg(visibleNodes, allEdges) {
+  const categoryOf = {};
+  const catCount = {};
+  for (const n of visibleNodes) { categoryOf[n.id] = n.category; catCount[n.category] = (catCount[n.category] || 0) + 1; }
+  const catWeight = new Map();
+  const catEdgeOrder = [];
+  for (const e of allEdges) {
+    const fromCat = categoryOf[e.source], toCat = categoryOf[e.target];
+    if (!fromCat || !toCat || fromCat === toCat) continue;
+    const key = fromCat + "|" + toCat;
+    if (!catWeight.has(key)) { catWeight.set(key, 0); catEdgeOrder.push([fromCat, toCat]); }
+    catWeight.set(key, catWeight.get(key) + 1);
+  }
+  const categories = Object.entries(catCount).map(([category, count]) => ({ category, count }));
+  const categoryEdges = catEdgeOrder.map(([source, target]) => ({ source, target, weight: catWeight.get(source + "|" + target) }));
+  return { categories, categoryEdges };
+}
+
+// computeDomainGroups implements the anchor-per-service design (CD-ICG-DOMAIN-
+// AFFINITY-GROUPING, scope doc has the empirical rejection of plain connected-
+// components: it collapses into one 38-node blob on real acme-api data because
+// shared config_param/api_service nodes bridge every service together).
+// Every "compute" category node is an anchor; a non-anchor touching exactly
+// one anchor belongs to it, touching 2+ anchors goes to "shared" (that IS the
+// wide-blast-radius signal), touching none goes to "ungrouped".
+function computeDomainGroups(visibleNodes, visibleEdges) {
+  const anchors = visibleNodes.filter(n => n.category === "compute");
+  const anchorIds = new Set(anchors.map(a => a.id));
+  const anchorSetOf = new Map();
+  function touch(nodeId, anchorId) {
+    if (!anchorSetOf.has(nodeId)) anchorSetOf.set(nodeId, new Set());
+    anchorSetOf.get(nodeId).add(anchorId);
+  }
+  for (const e of visibleEdges) {
+    if (anchorIds.has(e.source) && !anchorIds.has(e.target)) touch(e.target, e.source);
+    else if (anchorIds.has(e.target) && !anchorIds.has(e.source)) touch(e.source, e.target);
+  }
+  const domains = anchors.map(a => ({ anchor: a, members: [] }));
+  const domainByAnchor = new Map(domains.map(d => [d.anchor.id, d]));
+  const shared = [];
+  const ungrouped = [];
+  for (const n of visibleNodes) {
+    if (anchorIds.has(n.id)) continue;
+    const touching = anchorSetOf.get(n.id);
+    if (!touching || touching.size === 0) { ungrouped.push(n); continue; }
+    if (touching.size === 1) { domainByAnchor.get([...touching][0]).members.push(n); continue; }
+    shared.push(n);
+  }
+  return { domains, shared, ungrouped };
+}
+
+function renderChips(container, activeSet, values, colorMap, onToggle) {
+  container.innerHTML = "";
+  for (const v of values) {
+    const chip = document.createElement("span");
+    chip.className = "chip" + (activeSet.has(v) ? " active" : "");
+    const color = (colorMap && colorMap[v]) || "var(--cat-other)";
+    chip.innerHTML = `<i class="dot" style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${color}"></i>${v}`;
+    chip.addEventListener("click", () => {
+      if (activeSet.has(v)) activeSet.delete(v); else activeSet.add(v);
+      onToggle();
+    });
+    container.appendChild(chip);
+  }
+}
+
+function refreshFilterUI() {
+  renderChips(chipsCategory, filterState.categories, present(DATA.nodes, "category"), CAT_COLOR, applyFilter);
+  renderChips(chipsStatus, filterState.statuses, present(DATA.nodes, "compliance_status"), STATUS_COLOR, applyFilter);
+  const visible = DATA.nodes.filter(nodeVisible).length;
+  matchCount.textContent = (filterState.text || filterState.categories.size || filterState.statuses.size)
+    ? `${visible} / ${DATA.nodes.length} entidades` : "";
+}
+
+function applyFilter() {
+  refreshFilterUI();
+  if (currentView === "grouped") renderGrouped();
+  else if (currentView === "domain") renderDomainView();
+  else renderOverview();
+}
+
+searchInput.addEventListener("input", () => {
+  filterState.text = searchInput.value.trim().toLowerCase();
+  applyFilter();
+});
+document.getElementById("clear-filters").addEventListener("click", () => {
+  filterState.text = ""; filterState.categories.clear(); filterState.statuses.clear();
+  searchInput.value = "";
+  applyFilter();
+});
+
+let currentView = "overview";
+
+
+function present(list, key) {
+  const seen = new Set();
+  const out = [];
+  for (const c of CAT_ORDER) if (list.some(x => x[key] === c)) out.push(c);
+  for (const item of list) if (!seen.has(item[key]) && !out.includes(item[key])) out.push(item[key]);
+  return out;
+}
+
+function renderLegend(categories) {
+  legend.innerHTML = categories.map(c =>
+    `<span><i class="dot" style="background:${CAT_COLOR[c] || CAT_COLOR.other}"></i>${c}</span>`
+  ).join("");
+}
+
+function svgEl(tag, attrs) {
+  const el = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const k in attrs) el.setAttribute(k, attrs[k]);
+  return el;
+}
+
+function findNodeById(id) { return DATA.nodes.find(n => n.id === id); }
+function findNodeGroupById(id) { return Array.from(svg.querySelectorAll("g.node")).find(g => g.dataset.id === id); }
+
+// metadataRows renders the entity's Metadata key/value pairs, schema-aware
+// (CD-ICG-TYPED-SCHEMA): known keys from DATA.attribute_schema[type_id].specs
+// render first, in catalog order, with their friendly label. Unknown keys
+// only render after them when the schema allows it (allow_unknown !== false);
+// for allowlisted types (secret today) unknown keys are omitted outright —
+// defense in depth beyond the write-side credential-shape validation. When
+// no schema entry exists for the type_id, falls back to the original
+// behavior: every key (minus _observed), alphabetical, raw key as label.
+function metadataRows(node) {
+  let obj = {};
+  try { obj = node.metadata ? JSON.parse(node.metadata) : {}; } catch (e) { obj = {}; }
+  const schema = DATA.attribute_schema && DATA.attribute_schema[node.type_id];
+  function rowHTML(key, label) {
+    const v = obj[key];
+    const text = (v !== null && typeof v === "object") ? JSON.stringify(v) : String(v ?? "");
+    return `<dt>${escapeHTML(label)}</dt><dd>${escapeHTML(text)}</dd>`;
+  }
+  let rows = "";
+  if (!schema) {
+    rows = Object.keys(obj).filter(k => k !== "_observed").sort().map(k => rowHTML(k, k)).join('');
+  } else {
+    const known = new Set();
+    for (const spec of schema.specs || []) {
+      known.add(spec.key);
+      if (Object.prototype.hasOwnProperty.call(obj, spec.key)) rows += rowHTML(spec.key, spec.label);
+    }
+    if (schema.allow_unknown === true) {
+      const rest = Object.keys(obj).filter(k => k !== "_observed" && !known.has(k)).sort();
+      rows += rest.map(k => rowHTML(k, k)).join('');
+    }
+  }
+  if (!rows) return '<p class="empty">Sem atributos adicionais.</p>';
+  return '<dl>' + rows + '</dl>';
+}
+
+// observedRows renders the live-collected snapshot from cloud describe calls
+// (CD-ICG-LIVE-STATUS-COLLECT), kept visually separate from declared
+// Atributos since it's fetched on demand, not part of the entity's stored
+// baseline. Returns "" when the entity has never been refreshed (additive —
+// zero change for entities without metadata._observed).
+function observedRows(node) {
+  let obj = {};
+  try { obj = node.metadata ? JSON.parse(node.metadata) : {}; } catch (e) { obj = {}; }
+  const observed = obj._observed;
+  if (!observed || typeof observed !== "object") return "";
+  const observedAt = observed._observed_at;
+  const keys = Object.keys(observed).filter(k => k !== "_observed_at").sort();
+  const rows = keys.map(k => {
+    const v = observed[k];
+    const text = (v !== null && typeof v === "object") ? JSON.stringify(v) : String(v ?? "");
+    return `<dt>${escapeHTML(k)}</dt><dd>${escapeHTML(text)}</dd>`;
+  }).join('');
+  let subtitle = "Observado (ao vivo)";
+  if (observedAt) subtitle = subtitle + " — coletado em " + escapeHTML(observedAt);
+  return '<h3 class="observed-heading"><span class="observed-badge">ao vivo</span>' + subtitle + '</h3><dl class="observed-dl">' + rows + '</dl>';
+}
+
+// relationshipRows lists every edge touching this node — outgoing and
+// incoming — as the navigable topology view (network/security dependency
+// chains are just chains of these edges; no separate diagram needed).
+function relationshipRows(node) {
+  const outgoing = DATA.edges.filter(e => e.source === node.id);
+  const incoming = DATA.edges.filter(e => e.target === node.id);
+  function toItem(otherId, relType, dir) {
+    const other = findNodeById(otherId);
+    const name = other ? other.name : otherId;
+    const rel = escapeHTML(relType);
+    const arrow = dir === "out" ? `→ <b>${rel}</b> → ${escapeHTML(name)}` : `${escapeHTML(name)} → <b>${rel}</b> →`;
+    return {
+      sortKey: name,
+      html: `<li class="rel-item" data-target="${escapeAttr(otherId)}">${arrow}</li>`,
+    };
+  }
+  const items = [
+    ...outgoing.map(e => toItem(e.target, e.relation_type, "out")),
+    ...incoming.map(e => toItem(e.source, e.relation_type, "in")),
+  ];
+  if (!items.length) return '<p class="empty">Sem relacionamentos registrados.</p>';
+  return groupedListHTML(items, it => it.html, it => it.sortKey);
+}
+
+function wireRelationshipClicks() {
+  panel.querySelectorAll(".rel-item").forEach(li => {
+    li.addEventListener("click", () => {
+      const targetNode = findNodeById(li.dataset.target);
+      if (!targetNode) return;
+      selectNode(findNodeGroupById(targetNode.id) || null, targetNode);
+    });
+  });
+}
+
+// memberItemHTML renders one category-member entry with its type_id visible
+// inline — a bare name (CD-ICG-CATEGORY-MEMBER-CLICKTHROUGH, user feedback)
+// told the user nothing about what kind of resource it is. Reuses the
+// rel-item class (same clickable-row styling as relationshipRows) so the
+// list reads consistently with every other drill-down list in this viewer.
+function memberItemHTML(m) {
+  return `<li class="rel-item member-item" data-target="${escapeAttr(m.id)}">${escapeHTML(m.name)}<span class="type-tag">${escapeHTML(m.type_id)}</span></li>`;
+}
+
+// wireMemberClicks mirrors wireRelationshipClicks: clicking a category-member
+// row opens the same detail/topology panel (selectNode) every other node in
+// the graph already has, instead of a dead-end name with no drill-down.
+function wireMemberClicks() {
+  panel.querySelectorAll(".member-item").forEach(li => {
+    li.addEventListener("click", () => {
+      const targetNode = findNodeById(li.dataset.target);
+      if (!targetNode) return;
+      selectNode(findNodeGroupById(targetNode.id) || null, targetNode);
+    });
+  });
+}
+
+function selectNode(el, node) {
+  document.querySelectorAll(".node.selected").forEach(n => n.classList.remove("selected"));
+  if (el) el.classList.add("selected");
+  if (!node) { panel.innerHTML = '<p class="empty">Clique num nó pra ver os detalhes.</p>'; return; }
+  const statusColor = STATUS_COLOR[node.compliance_status] || STATUS_COLOR.unknown;
+  panel.innerHTML = `
+    <h2>${escapeHTML(node.name)}</h2>
+    <dl>
+      <dt>Tipo</dt><dd>${escapeHTML(node.type_id)}</dd>
+      <dt>Categoria</dt><dd>${escapeHTML(node.category)}</dd>
+      <dt>Env</dt><dd>${escapeHTML(node.env)}</dd>
+      <dt>Compliance</dt><dd><span class="badge" style="background:${statusColor}">${escapeHTML(node.compliance_status)}</span></dd>
+    </dl>
+    ${node.has_console_url ? `<a class="console-btn" href="${escapeAttr(node.console_url)}" target="_blank" rel="noopener">Abrir no GCP Console</a>` : '<p class="empty">Sem link de console disponível pra este recurso.</p>'}
+    <h3>Atributos</h3>
+    ${metadataRows(node)}
+    <h3>Relacionamentos</h3>
+    ${relationshipRows(node)}
+    ${observedRows(node)}
+  `;
+  wireRelationshipClicks();
+}
+
+function escapeHTML(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function escapeAttr(s) { return escapeHTML(s); }
+
+// computePrefixGroup extracts a human-meaningful group key from an entity
+// name (CD-ICG-VIEWER-SIDEBAR-UX, user feedback: real names already carry an
+// obvious prefix — "ai-*", "atlas-*", "firebase-*" — alphabetical-by-letter
+// throws that away). Domain-shaped names (api_service, e.g.
+// "aiplatform.googleapis.com") group by the suffix after the first dot, so
+// every *.googleapis.com entry collapses into one group; hyphenated names
+// group by the first segment before "-" (e.g. "ai-openai-api-key" -> "ai").
+// Falls back to the full name when neither delimiter is present.
+function computePrefixGroup(name) {
+  const dot = name.indexOf(".");
+  if (dot > 0) return name.slice(dot + 1);
+  const dash = name.indexOf("-");
+  if (dash > 0) return name.slice(0, dash);
+  return name;
+}
+
+// groupedListHTML renders a long list as collapsible <details> groups keyed
+// by computePrefixGroup — flat lists of 100+ items (category members,
+// relationship edges) are unreadable and un-scannable. Lists at or below the
+// threshold stay flat, unchanged from today's behaviour. itemHTML may already
+// contain markup (e.g. relationshipRows' <b>/arrows); getSortKey extracts the
+// plain entity name used for sort order and prefix grouping.
+function groupedListHTML(items, itemHTML, getSortKey, threshold) {
+  threshold = threshold || 15;
+  if (items.length <= threshold) {
+    return `<ul class="rel-list">${items.map(itemHTML).join("")}</ul>`;
+  }
+  const sorted = items.slice().sort((a, b) => getSortKey(a).localeCompare(getSortKey(b)));
+  const groups = new Map();
+  for (const it of sorted) {
+    const key = computePrefixGroup(getSortKey(it));
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(it);
+  }
+  const sortedKeys = Array.from(groups.keys()).sort((a, b) => a.localeCompare(b));
+  let html = "";
+  for (const key of sortedKeys) {
+    const groupItems = groups.get(key);
+    html += `<details><summary>${escapeHTML(key)} (${groupItems.length})</summary>` +
+      `<ul class="rel-list">${groupItems.map(itemHTML).join("")}</ul></details>`;
+  }
+  return html;
+}
+
+// ---- Overview: one column per category, nodes stacked within it. Fully
+// deterministic — position is a pure function of the sorted data, no
+// simulation, no randomness (CMDB-style schema diagram, not a physics graph).
+function renderOverview() {
+  currentView = "overview";
+  const visibleNodes = DATA.nodes.filter(nodeVisible);
+  const visibleIds = new Set(visibleNodes.map(n => n.id));
+  const cats = present(visibleNodes, "category");
+  renderLegend(cats);
+  const colWidth = 180, rowHeight = 46, padTop = 40, padLeft = 30, r = 14;
+  const byCat = {};
+  for (const c of cats) byCat[c] = [];
+  for (const n of visibleNodes) (byCat[n.category] || (byCat[n.category] = [])).push(n);
+  for (const c of cats) byCat[c].sort((a, b) => a.name.localeCompare(b.name));
+
+  const pos = {};
+  let maxRows = 1;
+  cats.forEach((c, ci) => {
+    byCat[c].forEach((n, ri) => {
+      pos[n.id] = { x: padLeft + ci * colWidth + colWidth / 2, y: padTop + 30 + ri * rowHeight };
+      maxRows = Math.max(maxRows, ri + 1);
+    });
+  });
+
+  const width = padLeft * 2 + Math.max(1, cats.length) * colWidth;
+  const height = padTop + 60 + maxRows * rowHeight;
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.innerHTML = "";
+
+  if (!visibleNodes.length) {
+    svg.appendChild(svgEl("text", { x: width / 2, y: height / 2, "text-anchor": "middle", fill: "var(--fg-faint)" }))
+      .textContent = "Nenhuma entidade bate com o filtro ativo.";
+    return;
+  }
+
+  cats.forEach((c, ci) => {
+    svg.appendChild(svgEl("text", { class: "cat-label", x: padLeft + ci * colWidth + colWidth / 2, y: padTop }))
+      .textContent = `${c} (${byCat[c].length})`;
+  });
+
+  for (const e of DATA.edges) {
+    if (!visibleIds.has(e.source) || !visibleIds.has(e.target)) continue;
+    const a = pos[e.source], b = pos[e.target];
+    if (!a || !b) continue;
+    svg.appendChild(svgEl("line", { class: "edge", x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+  }
+
+  for (const n of visibleNodes) {
+    const p = pos[n.id];
+    if (!p) continue;
+    const g = svgEl("g", { class: "node", "data-id": n.id, transform: `translate(${p.x},${p.y})` });
+    const circle = svgEl("circle", {
+      r, fill: CAT_COLOR[n.category] || CAT_COLOR.other,
+      stroke: STATUS_COLOR[n.compliance_status] || STATUS_COLOR.unknown,
+    });
+    const label = svgEl("text", { y: r + 12, "text-anchor": "middle" });
+    label.textContent = n.name.length > 16 ? n.name.slice(0, 15) + "…" : n.name;
+    g.appendChild(circle);
+    g.appendChild(label);
+    g.addEventListener("click", () => selectNode(g, n));
+    svg.appendChild(g);
+  }
+}
+
+// ---- Grouped: one node per category present, sized by member count, edges
+// weighted by cross-category relation count. Clicking a category node lists
+// its members in the side panel (no console link at this level — it's an
+// aggregate, not a single resource).
+function renderGrouped() {
+  currentView = "grouped";
+  const visibleNodes = DATA.nodes.filter(nodeVisible);
+  const visibleIds = new Set(visibleNodes.map(n => n.id));
+  const visibleEdges = DATA.edges.filter(e => visibleIds.has(e.source) && visibleIds.has(e.target));
+  const agg = computeCategoryAgg(visibleNodes, visibleEdges);
+  const cats = agg.categories.slice().sort((a, b) => CAT_ORDER.indexOf(a.category) - CAT_ORDER.indexOf(b.category));
+  renderLegend(cats.map(c => c.category));
+  const spacing = 160, padLeft = 90, padTop = 90;
+  const pos = {};
+  cats.forEach((c, i) => { pos[c.category] = { x: padLeft + i * spacing, y: padTop }; });
+
+  const width = padLeft * 2 + Math.max(0, cats.length - 1) * spacing;
+  const height = 220;
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+  svg.innerHTML = "";
+
+  if (!cats.length) {
+    svg.appendChild(svgEl("text", { x: width / 2, y: height / 2, "text-anchor": "middle", fill: "var(--fg-faint)" }))
+      .textContent = "Nenhuma entidade bate com o filtro ativo.";
+    return;
+  }
+
+  for (const e of agg.categoryEdges) {
+    const a = pos[e.source], b = pos[e.target];
+    if (!a || !b) continue;
+    svg.appendChild(svgEl("line", { class: "edge", x1: a.x, y1: a.y, x2: b.x, y2: b.y, "stroke-width": Math.min(1 + e.weight, 8) }));
+  }
+
+  for (const c of cats) {
+    const p = pos[c.category];
+    const r = 18 + Math.min(c.count, 20) * 1.5;
+    const g = svgEl("g", { class: "node", transform: `translate(${p.x},${p.y})` });
+    const circle = svgEl("circle", { r, fill: CAT_COLOR[c.category] || CAT_COLOR.other, stroke: "none" });
+    const label = svgEl("text", { y: 4, "text-anchor": "middle", fill: "white", "font-weight": "600" });
+    label.textContent = c.count;
+    const caption = svgEl("text", { y: r + 16, "text-anchor": "middle" });
+    caption.textContent = c.category;
+    g.appendChild(circle);
+    g.appendChild(label);
+    g.appendChild(caption);
+    g.addEventListener("click", () => {
+      document.querySelectorAll(".node.selected").forEach(n => n.classList.remove("selected"));
+      g.classList.add("selected");
+      const members = visibleNodes.filter(n => n.category === c.category).sort((a, b) => a.name.localeCompare(b.name));
+      panel.innerHTML = `<h2>${escapeHTML(c.category)} (${members.length})</h2>` +
+        (members.length ? groupedListHTML(members, memberItemHTML, m => m.name) : '<p class="empty">Sem membros.</p>');
+      wireMemberClicks();
+    });
+    svg.appendChild(g);
+  }
+}
+
+// ---- Domain view: one column per compute-category anchor (service), plus
+// Compartilhado/Sem domínio columns. Anchor-per-service grouping, see
+// computeDomainGroups above for why plain connected-components was rejected.
+function renderDomainView() {
+  currentView = "domain";
+  const visibleNodes = DATA.nodes.filter(nodeVisible);
+  const visibleIds = new Set(visibleNodes.map(n => n.id));
+  const visibleEdges = DATA.edges.filter(e => visibleIds.has(e.source) && visibleIds.has(e.target));
+  const { domains, shared, ungrouped } = computeDomainGroups(visibleNodes, visibleEdges);
+  renderLegend(present(visibleNodes, "category"));
+
+  const columns = domains.map(d => ({ label: d.anchor.name, anchorNode: d.anchor, members: d.members }));
+  if (shared.length) columns.push({ label: `Compartilhado (${shared.length})`, anchorNode: null, members: shared });
+  if (ungrouped.length) columns.push({ label: `Sem domínio (${ungrouped.length})`, anchorNode: null, members: ungrouped });
+  // CD-ICG-DOMAIN-VIEW-EMPTY-COLUMNS-FIX: em dados reais a maioria dos
+  // anchors não tem nenhum membro exclusivo (tudo é compartilhado entre
+  // serviços) — sem isso, as colunas com conteúdo real (Compartilhado/Sem
+  // domínio) ficam fora da viewport à direita, atrás de dezenas de colunas
+  // vazias, e a view inteira parece em branco.
+  columns.sort((a, b) => b.members.length - a.members.length);
+
+
+  const colWidth = 190, rowHeight = 22, padTop = 40, padLeft = 30;
+  svg.innerHTML = "";
+
+  if (!columns.length) {
+    svg.setAttribute("width", 400); svg.setAttribute("height", 100); svg.setAttribute("viewBox", "0 0 400 100");
+    svg.appendChild(svgEl("text", { x: 200, y: 50, "text-anchor": "middle", fill: "var(--fg-faint)" }))
+      .textContent = "Nenhuma entidade bate com o filtro ativo.";
+    return;
+  }
+
+  let maxRows = 1;
+  columns.forEach(c => { maxRows = Math.max(maxRows, c.members.length + (c.anchorNode ? 1 : 0)); });
+  const width = padLeft * 2 + columns.length * colWidth;
+  const height = padTop + 30 + maxRows * rowHeight;
+  svg.setAttribute("width", width);
+  svg.setAttribute("height", height);
+  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+
+  columns.forEach((c, ci) => {
+    const x = padLeft + ci * colWidth + colWidth / 2;
+    svg.appendChild(svgEl("text", { class: "cat-label", x, y: padTop })).textContent = c.label;
+    let row = 0;
+    const clickableRow = (n, bold) => {
+      const y = padTop + 24 + row * rowHeight;
+      const t = svgEl("text", { x, y, "text-anchor": "middle", style: "cursor:pointer" });
+      if (bold) t.setAttribute("font-weight", "600");
+      const label = n.name.length > 22 ? n.name.slice(0, 21) + "…" : n.name;
+      t.textContent = bold ? `● ${label}` : label;
+      t.addEventListener("click", () => selectNode(findNodeGroupById(n.id) || null, n));
+      svg.appendChild(t);
+      row++;
+    };
+    if (c.anchorNode) clickableRow(c.anchorNode, true);
+    c.members.slice().sort((a, b) => a.name.localeCompare(b.name)).forEach(n => clickableRow(n, false));
+  });
+}
+
+document.getElementById("btn-overview").addEventListener("click", () => {
+  document.getElementById("btn-overview").classList.add("active");
+  document.getElementById("btn-grouped").classList.remove("active");
+  document.getElementById("btn-domain").classList.remove("active");
+  selectNode(null, null);
+  renderOverview();
+});
+document.getElementById("btn-grouped").addEventListener("click", () => {
+  document.getElementById("btn-grouped").classList.add("active");
+  document.getElementById("btn-overview").classList.remove("active");
+  document.getElementById("btn-domain").classList.remove("active");
+  selectNode(null, null);
+  renderGrouped();
+});
+document.getElementById("btn-domain").addEventListener("click", () => {
+  document.getElementById("btn-domain").classList.add("active");
+  document.getElementById("btn-overview").classList.remove("active");
+  document.getElementById("btn-grouped").classList.remove("active");
+  selectNode(null, null);
+  renderDomainView();
+});
+
+// ---- Panel resizer: drag the handle to widen/narrow #panel (CD-ICG-VIEWER-
+// SIDEBAR-UX). min/max keep the panel usable and the canvas from disappearing.
+(function initPanelResizer() {
+  const resizer = document.getElementById("panel-resizer");
+  const MIN_WIDTH = 240, MAX_WIDTH = 800;
+  let dragging = false;
+  resizer.addEventListener("mousedown", (e) => {
+    dragging = true;
+    resizer.classList.add("dragging");
+    e.preventDefault();
+  });
+  document.addEventListener("mousemove", (e) => {
+    if (!dragging) return;
+    const newWidth = window.innerWidth - e.clientX;
+    panel.style.width = Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, newWidth)) + "px";
+  });
+  document.addEventListener("mouseup", () => {
+    if (!dragging) return;
+    dragging = false;
+    resizer.classList.remove("dragging");
+  });
+})();
+
+refreshFilterUI();
+renderOverview();
+</script>
+</body>
+</html>

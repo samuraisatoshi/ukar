@@ -1,0 +1,4 @@
+# Security surface PR gate switch. An unlisted repository has no gate. Restart ukar-core after a change.
+# Format, example and baseline steps: docs/oracle-guides/security-surface-gate.md (CD-SECSURF-FIREBASE-PR-GATE).
+version: 1
+repos: []

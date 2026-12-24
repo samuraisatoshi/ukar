@@ -1,0 +1,4 @@
+policies:
+  - name: slim-response
+    description: "MCP tool response payloads must be justified by LLM token consumption. Ack operations return bool, counts return int, entity fields must be LLM-consumable only."
+    rule: "Any card adding MCP tools must include AC: 'response payload justified by token consumption (ack=bool, count=int, entity=minimal fields)'."

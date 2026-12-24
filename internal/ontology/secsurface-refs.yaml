@@ -1,0 +1,46 @@
+# Pinned reference ids of the security ontology. secsurface-refs.sha256 holds the SHA-256 of this file.
+# Rules: obsidian-vault/12-Scope-Docs/CD-SECSURF-ONTOLOGY.md. Each id and label was read on the official source on 2026-12-11.
+# Only ids that a check uses go here. A change needs a new pin.
+version: 1
+
+families:
+  cwe:
+    version: "CWE 5.0"
+    source: https://cwe.mitre.org/data/definitions/
+    ids:
+      CWE-250: Execution with Unnecessary Privileges
+      CWE-284: Improper Access Control
+      CWE-306: Missing Authentication for Critical Functionality
+  capec:
+    version: "CAPEC 3.9"
+    source: https://capec.mitre.org/data/definitions/
+    ids:
+      CAPEC-115: Authentication Bypass
+  attack:
+    version: "ATT&CK Enterprise v20.1"
+    source: https://attack.mitre.org/techniques/
+    ids:
+      T1190: Exploit Public-Facing Application
+      T1530: Data from Cloud Storage
+  d3fend:
+    version: "D3FEND 1.6.0"
+    source: https://d3fend.mitre.org/technique/
+    ids:
+      D3-NI: Network Isolation
+      D3-UAP: User Account Permissions
+  asvs:
+    version: "ASVS 5.0"
+    source: https://github.com/OWASP/ASVS/blob/master/5.0/en/0x17-V8-Authorization.md
+    ids:
+      "8.2.1": Function-level access is restricted to consumers with explicit permissions
+      "8.3.1": Authorization rules are enforced at a trusted service layer
+  masvs:
+    version: "MASVS master (no version in the source)"
+    source: https://github.com/OWASP/masvs/blob/master/controls/MASVS-AUTH-1.md
+    ids:
+      MASVS-AUTH-1: The app uses secure authentication and authorization protocols and follows the relevant best practices.
+  nist80053:
+    version: "SP 800-53 Rev. 5, catalog 5.2.0"
+    source: https://github.com/usnistgov/oscal-content/tree/v1.4.0/src/nist.gov/SP800-53/rev5
+    ids:
+      AC-3: Access Enforcement

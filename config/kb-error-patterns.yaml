@@ -1,0 +1,23 @@
+# KB hint error patterns — CD-932 (EP-099)
+# Each pattern: id, regex matched against response body, query_template for kb_search.
+# Use {capture_group} placeholders for named regex groups.
+patterns:
+  - id: pg_unique
+    regex: 'pq\(\d+\).*unique.*constraint|duplicate key value violates unique constraint'
+    query_template: "duplicate key unique constraint postgres"
+
+  - id: pg_fk
+    regex: 'pq\(23503\)|violates foreign key constraint'
+    query_template: "foreign key violation postgres"
+
+  - id: go_build_vendor
+    regex: 'go.*inconsistent vendoring|modules\.txt.*stale|go: inconsistent'
+    query_template: "go build modules.txt stale vendor"
+
+  - id: go_nil_pointer
+    regex: 'nil pointer dereference|invalid memory address or nil pointer'
+    query_template: "nil pointer dereference go runtime"
+
+  - id: http_4xx
+    regex: 'HTTP 4[0-9]{2}|status.*40[0-9]'
+    query_template: "HTTP 4xx error handler"

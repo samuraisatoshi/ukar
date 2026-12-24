@@ -1,0 +1,7 @@
+{
+  // the root is closed
+  "rules": {
+    ".read": false,
+    ".write": "auth != null && auth.token.admin === true"
+  }
+}

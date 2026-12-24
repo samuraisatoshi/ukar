@@ -1,0 +1,7 @@
+resource "google_vpc_access_connector" "{{.Name}}" {
+  name    = "{{.Name}}"
+{{if .Meta.project}}  project = "{{.Meta.project}}"
+{{end}}
+  region  = "{{if .Meta.region}}{{.Meta.region}}{{else}}us-central1{{end}}"
+  network = "{{if .Meta.network}}{{.Meta.network}}{{else}}default{{end}}"
+}

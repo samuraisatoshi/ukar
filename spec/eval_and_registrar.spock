@@ -1,0 +1,111 @@
+// Eval gate soundness and idempotent multi-harness MCP registration without
+// global UKAR_WORKSPACE_ID pinning or clobbering unrelated servers.
+
+const BUG_GATE_IGNORES_RECALL: Bool;
+const BUG_GLOBAL_WS_PIN: Bool;
+const BUG_CLOBBER_FOREIGN_MCP: Bool;
+
+struct State {
+    recall_ok: Bool,
+    other_ok: Bool,
+    gate_passed: Bool,
+    foreign_present: Bool,
+    ukar_registered: Bool,
+    global_ws_pinned: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            recall_ok: false,
+            other_ok: true,
+            gate_passed: false,
+            foreign_present: true,
+            ukar_registered: false,
+            global_ws_pinned: false,
+        }
+    }
+
+    action set_recall(self, ok: Bool) -> State {
+        require !self.gate_passed;
+        Self {
+            ..self,
+            recall_ok: ok,
+        }
+    }
+
+    action evaluate_gate(self) -> State {
+        require self.other_ok;
+        require BUG_GATE_IGNORES_RECALL || self.recall_ok;
+        Self {
+            ..self,
+            gate_passed: true,
+        }
+    }
+
+    action register_harnesses(self) -> State {
+        Self {
+            ..self,
+            ukar_registered: true,
+            foreign_present: if BUG_CLOBBER_FOREIGN_MCP { false } else { self.foreign_present },
+            global_ws_pinned: self.global_ws_pinned || BUG_GLOBAL_WS_PIN,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.set_recall(true),
+            self.set_recall(false),
+            self.evaluate_gate(),
+            self.register_harnesses(),
+        }
+    }
+
+    fn gate_sound(self) -> Bool {
+        self.gate_passed ==> (self.recall_ok && self.other_ok)
+    }
+
+    fn no_global_pin(self) -> Bool {
+        !self.global_ws_pinned
+    }
+
+    fn preserves_foreign_mcp(self) -> Bool {
+        self.foreign_present
+    }
+}
+
+model safe_model {
+    const BUG_GATE_IGNORES_RECALL = false;
+    const BUG_GLOBAL_WS_PIN = false;
+    const BUG_CLOBBER_FOREIGN_MCP = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::gate_sound,
+        State::no_global_pin,
+        State::preserves_foreign_mcp,
+    ];
+    deadlock = false;
+}
+
+model trace_model {
+    ..safe_model;
+}
+
+model bug_gate_ignores_recall {
+    ..safe_model;
+    const BUG_GATE_IGNORES_RECALL = true;
+    expect = invariant(State::gate_sound);
+}
+
+model bug_global_ws_pin {
+    ..safe_model;
+    const BUG_GLOBAL_WS_PIN = true;
+    expect = invariant(State::no_global_pin);
+}
+
+model bug_clobber_foreign_mcp {
+    ..safe_model;
+    const BUG_CLOBBER_FOREIGN_MCP = true;
+    expect = invariant(State::preserves_foreign_mcp);
+}

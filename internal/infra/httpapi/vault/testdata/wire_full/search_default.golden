@@ -1,0 +1,2 @@
+status=200
+{"path":"<ROOT>/code.go","pattern":"return","match_count":6,"matches":[{"line_number":5,"line":"\treturn 1","context":["5: \treturn 1"]},{"line_number":10,"line":"\treturn 2","context":["10: \treturn 2"]},{"line_number":15,"line":"\treturn 3","context":["15: \treturn 3"]},{"line_number":20,"line":"\treturn 4","context":["20: \treturn 4"]},{"line_number":25,"line":"\treturn 5","context":["25: \treturn 5"]},{"line_number":30,"line":"\treturn 6","context":["30: \treturn 6"]}]}

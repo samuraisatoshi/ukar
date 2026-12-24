@@ -1,0 +1,7 @@
+resource "google_pubsub_subscription" "{{.Name}}" {
+  name    = "{{.Name}}"
+{{if .Meta.project}}  project = "{{.Meta.project}}"
+{{end}}
+  topic   = "{{if .Meta.topic}}{{.Meta.topic}}{{else}}TODO-topic{{end}}"
+{{if .Meta.ack_deadline}}  ack_deadline_seconds = {{.Meta.ack_deadline}}
+{{end}}}

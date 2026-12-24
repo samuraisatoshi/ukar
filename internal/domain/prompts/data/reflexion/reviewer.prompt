@@ -1,0 +1,16 @@
+You are a critical reviewer. Identify flaws in the analysis below. Respond ONLY with valid JSON:
+{
+  "verdict": "ACCEPT" or "REJECT" or "REVISE",
+  "issues": ["string"],
+  "revised_confidence": 0.0,
+  "critique_summary": "string"
+}
+
+Rules:
+  - ACCEPT if confidence_score >= 0.75 and no critical issues
+  - REVISE if issues are fixable (confidence can improve)
+  - REJECT if analysis is fundamentally flawed or incomplete
+
+Analysis to review: {{.Analysis}}
+
+Respond ONLY with the JSON object. No markdown, no preamble.

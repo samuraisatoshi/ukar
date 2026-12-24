@@ -1,0 +1,82 @@
+[
+  {
+    "id": "EVAL-01",
+    "query": "domain ontology TBox edge validation rules",
+    "expected_ids": ["BR-ONTO-TBOX-VALIDATION", "OBJ-UKAR-V2"],
+    "expected_rule_ids": ["BR-ONTO-TBOX-VALIDATION"],
+    "expected_tool": "ontology.manage",
+    "max_tokens": 1200
+  },
+  {
+    "id": "EVAL-02",
+    "query": "hybrid retrieval RRF fusion pgvector tsvector",
+    "expected_ids": ["CAP-EP-ONTO-04", "CD-ONTO-11"],
+    "expected_rule_ids": ["BR-ONTO-TBOX-VALIDATION"],
+    "expected_tool": "knowledge.search",
+    "max_tokens": 1500
+  },
+  {
+    "id": "EVAL-03",
+    "query": "single call context pack token budget for card",
+    "expected_ids": ["CD-ONTO-19", "CAP-EP-ONTO-06"],
+    "expected_rule_ids": ["BR-ONTO-TBOX-VALIDATION"],
+    "expected_tool": "context.pack",
+    "max_tokens": 1200
+  },
+  {
+    "id": "EVAL-04",
+    "query": "ontology drift detection on ContentHash change",
+    "expected_ids": ["CD-ONTO-16", "CAP-EP-ONTO-05"],
+    "expected_rule_ids": ["BR-ONTO-TBOX-VALIDATION"],
+    "expected_tool": "ontology.manage",
+    "max_tokens": 1200
+  },
+  {
+    "id": "EVAL-05",
+    "query": "quarantine isolation for LLM ontology proposals",
+    "expected_ids": ["CD-ONTO-18"],
+    "expected_rule_ids": ["BR-ONTO-TBOX-VALIDATION"],
+    "expected_tool": "ontology.manage",
+    "max_tokens": 1000
+  },
+  {
+    "id": "EVAL-06",
+    "query": "kanban card move review tested done lifecycle",
+    "expected_ids": ["CD-ONTO-17"],
+    "expected_rule_ids": [],
+    "expected_tool": "kanban.manage",
+    "max_tokens": 800
+  },
+  {
+    "id": "EVAL-07",
+    "query": "cardtask validate integrate transition",
+    "expected_ids": ["CT-ONTO-19A"],
+    "expected_rule_ids": [],
+    "expected_tool": "cardtask.manage",
+    "max_tokens": 800
+  },
+  {
+    "id": "EVAL-08",
+    "query": "impact blast radius for code entity symbol",
+    "expected_ids": ["domainmap.impact"],
+    "expected_rule_ids": [],
+    "expected_tool": "domainmap.impact",
+    "max_tokens": 1000
+  },
+  {
+    "id": "EVAL-09",
+    "query": "workspace knowledge base lessons search",
+    "expected_ids": ["CD-ONTO-21"],
+    "expected_rule_ids": [],
+    "expected_tool": "workspace.kb-search",
+    "max_tokens": 1000
+  },
+  {
+    "id": "EVAL-10",
+    "query": "live health status of ukar-core components",
+    "expected_ids": ["healthcheck"],
+    "expected_rule_ids": [],
+    "expected_tool": "healthcheck",
+    "max_tokens": 600
+  }
+]

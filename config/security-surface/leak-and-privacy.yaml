@@ -1,0 +1,33 @@
+# Leak and privacy pack: deterministic secret, Tailscale, and local path checks (CD-RELGOV-01).
+id: leak-and-privacy
+version: "1.0.0"
+layer: platform
+always: true
+checks:
+  no-hardcoded-secrets:
+    class: container
+    severity: critical
+    rationale: Source commits must not contain API keys, tokens, or private key blocks.
+    fix: Remove the secret from git history, rotate the credential, and load it from a secret store or environment variable.
+    detector:
+      kind: leak_guard
+      params:
+        category: secrets
+  no-tailscale-host-or-ip-leak:
+    class: container
+    severity: high
+    rationale: Source commits must not contain real Tailscale hostnames or non-documentation CGNAT addresses.
+    fix: Replace real tailnet hostnames and IPs with generic documentation placeholders such as example.ts.net or 100.64.0.10.
+    detector:
+      kind: leak_guard
+      params:
+        category: tailscale
+  no-local-user-path-leak:
+    class: container
+    severity: high
+    rationale: Source commits must not contain personal local user filesystem paths.
+    fix: Replace personal user paths with relative paths, environment variables, or placeholder users such as /Users/dev/project.
+    detector:
+      kind: leak_guard
+      params:
+        category: local_paths

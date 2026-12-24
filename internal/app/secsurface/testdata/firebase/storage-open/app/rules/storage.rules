@@ -1,0 +1,5 @@
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{all=**} { allow read: if (true); }
+  }
+}

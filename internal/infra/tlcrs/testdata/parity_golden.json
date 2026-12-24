@@ -1,0 +1,224 @@
+{
+  "cases": [
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-669/spec.cfg",
+      "distinct": 8,
+      "exit": 0,
+      "generated": 14,
+      "heavy": false,
+      "id": "CD-669",
+      "name": "",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-669/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/m1-tick-unguarded.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-m1",
+      "name": "ClockRule",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/m2-expiry-disabled.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-m2",
+      "name": "UrgentExpiry",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/m3-spawn-unguarded.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-m3",
+      "name": "HolderUnique",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/m4-late-unfenced.cfg",
+      "exit": 13,
+      "heavy": false,
+      "id": "A2A-m4",
+      "name": "StaleFenced",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/m5-kill-unsafe.cfg",
+      "exit": 13,
+      "heavy": false,
+      "id": "A2A-m5",
+      "name": "KillIdem",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/m6-process-before-record.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-m6",
+      "name": "OrphanFree",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/m7-cleanup-by-handle.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-m7",
+      "name": "NoLeak",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/w1-kill-twice.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-w1",
+      "name": "NotW1",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/w2-start-vs-expiry.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-w2",
+      "name": "NotW2",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/w3-crash-vs-kill.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-w3",
+      "name": "NotW3",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/w4-sweep-vs-start.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-w4",
+      "name": "NotW4",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/w5-spawn-twice.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-w5",
+      "name": "NotW5",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/w6-restart-between.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "A2A-w6",
+      "name": "NotW6",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/m2b-expiry-deadlock.cfg",
+      "exit": 11,
+      "heavy": true,
+      "id": "A2A-m2b",
+      "name": "deadlock",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.cfg",
+      "distinct": 45133022,
+      "exit": 0,
+      "generated": 274058853,
+      "heavy": true,
+      "id": "A2A-full",
+      "name": "",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-A2A-SPAWN-LIFECYCLE-SPEC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-SYNC/spec.cfg",
+      "distinct": 3099,
+      "exit": 0,
+      "generated": 10870,
+      "heavy": false,
+      "id": "DMSYNC-fixed",
+      "name": "",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-SYNC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-SYNC/m1-dev-entities.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "DMSYNC-m1",
+      "name": "FaithfulEntities",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-SYNC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-SYNC/m2-dev-relations.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "DMSYNC-m2",
+      "name": "FaithfulRelations",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-SYNC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-SYNC/m3-dev-callee.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "DMSYNC-m3",
+      "name": "NoDanglingCallee",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-SYNC/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-BLAST/spec.cfg",
+      "distinct": 11456,
+      "exit": 0,
+      "generated": 273600,
+      "heavy": false,
+      "id": "DMBLAST-fixed",
+      "name": "",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-BLAST/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-BLAST/m1-dev-seed.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "DMBLAST-m1",
+      "name": "SeedNotInOwnRadius",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-BLAST/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-BLAST/m2-dev-rows.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "DMBLAST-m2",
+      "name": "RowsBoundedByNodes",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-BLAST/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-BLAST/m3-dev-expansions.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "DMBLAST-m3",
+      "name": "OneExpansionPerNode",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-DOMAINMAP-INVARIANTS-BLAST/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-SECSURF-ONTOLOGY/spec.cfg",
+      "distinct": 25,
+      "exit": 0,
+      "generated": 43,
+      "heavy": false,
+      "id": "SECSURF-ONTOLOGY",
+      "name": "",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-SECSURF-ONTOLOGY/spec.tla"
+    },
+    {
+      "cfg": "obsidian-vault/13-Formal-Specs/CD-SECSURF-ONTOLOGY/m1-one-completion.cfg",
+      "exit": 12,
+      "heavy": false,
+      "id": "SECSURF-ONTOLOGY-m1",
+      "name": "MonotonicGate",
+      "spec": "obsidian-vault/13-Formal-Specs/CD-SECSURF-ONTOLOGY/spec.tla"
+    }
+  ],
+  "note": "Regenerate only with a new Java TLC run. exit is the TLC exit code. name is the broken invariant, action property or deadlock. generated and distinct are checked only for exit 0.",
+  "source": "Java TLC 2.19 (tla2tools.jar v1.7.4), parity run of 2026-12-07 and the report of 2026-11-27; the DMSYNC and DMBLAST cases come from the Java TLC 2.19 run of 2026-12-10"
+}

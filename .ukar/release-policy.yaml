@@ -1,0 +1,16 @@
+version: 1
+visibility: public
+protected_branches:
+  - main
+  - release/*
+allow_force_push: false
+require_clean_tree: true
+require_stack_verify: false
+require_secsurface: true
+secsurface_ignore_checks:
+  - code-attack-path # pre-existing DomainMap syntax call-edge measured=false gap; leak-and-privacy checks are always enforced
+release_branch_window: 2
+forbidden_paths:
+  - .env
+  - .mcp.json
+  - obsidian-vault

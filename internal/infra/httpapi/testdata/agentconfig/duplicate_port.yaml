@@ -1,0 +1,8 @@
+version: "1"
+agents:
+  - name: alpha-agent
+    domain: deploy
+    port: 8001
+  - name: beta-agent
+    domain: kanban
+    port: 8001

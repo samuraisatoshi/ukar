@@ -1,0 +1,16 @@
+{
+  "name": "@ukar/ukar-core-darwin-x64",
+  "version": "0.2.3",
+  "description": "ukar-core binary for darwin/x64",
+  "os": ["darwin"],
+  "cpu": ["x64"],
+  "bin": {
+    "ukar-core": "./bin/ukar-core"
+  },
+  "files": ["bin/"],
+  "license": "UNLICENSED",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/samuraisatoshi/ukar"
+  }
+}

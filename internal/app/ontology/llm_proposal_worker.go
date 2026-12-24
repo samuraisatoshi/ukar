@@ -1,0 +1,115 @@
+package ontology
+
+import (
+	"context"
+	"strings"
+
+	domain "github.com/samuraisatoshi/ukar/internal/domain/ontology"
+)
+
+// ProposedBinding is a single LLM-suggested ontology node/edge pair awaiting review.
+type ProposedBinding struct {
+	NodeID      string
+	Kind        domain.NodeKind
+	Title       string
+	Description string
+	SymbolFQN   string
+	EvidenceRef string // must contain file:line evidence
+}
+
+// ProposalInference abstracts optional local LLM mining for unmapped modules.
+type ProposalInference interface {
+	ProposeForModule(ctx context.Context, workspaceID, moduleName string, symbols []string) ([]ProposedBinding, error)
+}
+
+// LLMProposalWorker mines unmapped modules and persists accepted proposals
+// strictly inside quarantine (status=planned, metadata.quarantine=proposed).
+type LLMProposalWorker struct {
+	svc       *Service
+	inference ProposalInference
+}
+
+// NewLLMProposalWorker creates a quarantine-enforcing LLMProposalWorker.
+func NewLLMProposalWorker(svc *Service, inf ProposalInference) *LLMProposalWorker {
+	return &LLMProposalWorker{svc: svc, inference: inf}
+}
+
+// HasInference reports whether a live inference backend is configured.
+func (w *LLMProposalWorker) HasInference() bool {
+	return w != nil && w.inference != nil
+}
+
+// ProposeModule stores only proposals carrying non-empty file:line EvidenceRef.
+// Returns (accepted, rejected, error).
+func (w *LLMProposalWorker) ProposeModule(ctx context.Context, workspaceID, moduleName string, symbols []string) (int, int, error) {
+	if workspaceID == "" {
+		return 0, 0, domain.ErrEmptyWorkspace
+	}
+	if w.inference == nil || w.svc == nil || len(symbols) == 0 {
+		return 0, 0, nil
+	}
+	proposals, err := w.inference.ProposeForModule(ctx, workspaceID, moduleName, symbols)
+	if err != nil {
+		return 0, 0, err
+	}
+	accepted, rejected := 0, 0
+	for _, p := range proposals {
+		if !hasFileLineEvidence(p.EvidenceRef) || strings.TrimSpace(p.NodeID) == "" || strings.TrimSpace(p.Title) == "" {
+			rejected++
+			continue
+		}
+		_, uerr := w.svc.UpsertNode(ctx, UpsertNodeInput{
+			ID:          p.NodeID,
+			WorkspaceID: workspaceID,
+			Kind:        p.Kind,
+			Title:       p.Title,
+			Description: p.Description,
+			Status:      domain.StatusPlanned, // NEVER auto-verified
+			Metadata: map[string]string{
+				"quarantine":   "proposed",
+				"evidence_ref": p.EvidenceRef,
+				"module":       moduleName,
+			},
+		})
+		if uerr != nil {
+			rejected++
+			continue
+		}
+		if strings.TrimSpace(p.SymbolFQN) != "" {
+			relKind := domain.RelEnforcedBy
+			if p.Kind == domain.NodeCapability || p.Kind == domain.NodeObjective {
+				relKind = domain.RelRealizedBy
+			}
+			_, _ = w.svc.LinkEdge(ctx, LinkEdgeInput{
+				ID:          "prop:" + p.NodeID + "->" + p.SymbolFQN,
+				WorkspaceID: workspaceID,
+				FromKind:    domain.EndpointOntology,
+				FromID:      p.NodeID,
+				ToKind:      domain.EndpointCodeEntity,
+				ToID:        p.SymbolFQN,
+				Kind:        relKind,
+				Status:      domain.StatusPlanned,
+				Provenance:  domain.ProvenanceInferredLLM,
+				Confidence:  0.6,
+				EvidenceRef: p.EvidenceRef,
+				Metadata:    map[string]string{"quarantine": "proposed"},
+			})
+		}
+		accepted++
+	}
+	return accepted, rejected, nil
+}
+
+func hasFileLineEvidence(ref string) bool {
+	ref = strings.TrimSpace(ref)
+	idx := strings.LastIndex(ref, ":")
+	if idx <= 0 || idx >= len(ref)-1 {
+		return false
+	}
+	for _, r := range ref[idx+1:] {
+		if r < '0' || r > '9' {
+			return false
+		}
+	}
+	return true
+}

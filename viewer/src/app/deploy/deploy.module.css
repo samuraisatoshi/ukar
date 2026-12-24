@@ -1,0 +1,129 @@
+.page {
+  font-family: system-ui, -apple-system, sans-serif;
+  padding: 1.5rem;
+  color: #1a1a1a;
+}
+
+.form {
+  display: flex;
+  gap: 0.5rem;
+  margin: 0.75rem 0 1rem;
+}
+
+.input {
+  flex: 0 1 20rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid #ccc;
+  border-radius: 4px;
+  font-size: 0.9rem;
+}
+
+.button {
+  padding: 0.4rem 0.9rem;
+  border: 1px solid #1a1a2e;
+  background: #1a1a2e;
+  color: #fff;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.hint {
+  color: #777;
+  font-size: 0.9rem;
+}
+
+.status {
+  padding: 1rem;
+  border-radius: 6px;
+}
+
+.error {
+  background: #fde8e8;
+  border: 1px solid #f5c2c2;
+  color: #8a1c1c;
+}
+
+.headerRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.pid {
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  margin-right: 0.3rem;
+}
+
+.badge {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: #eaecef;
+  color: #444;
+}
+
+.statusBadge {
+  background: #dfe9ff;
+  color: #1a3a7a;
+}
+
+.sectionTitle {
+  font-size: 1rem;
+  margin: 1rem 0 0.4rem;
+}
+
+.gateList,
+.timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.gate {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  padding: 0.35rem 0;
+  border-bottom: 1px solid #eee;
+}
+
+.gateStatus {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  padding: 0.1rem 0.45rem;
+  border-radius: 4px;
+  min-width: 4rem;
+  text-align: center;
+}
+
+.gatePassed { background: #e3f5e8; color: #1e7a37; }
+.gateFailed { background: #fde8e8; color: #b00020; }
+.gateSkipped { background: #eee; color: #777; }
+.gatePending { background: #fff4d6; color: #946200; }
+
+.gateName { font-weight: 600; }
+.gateStage { color: #888; font-size: 0.8rem; }
+.evidence { color: #555; font-size: 0.8rem; margin-left: auto; }
+
+.event {
+  display: flex;
+  gap: 0.6rem;
+  align-items: baseline;
+  padding: 0.3rem 0;
+  border-left: 2px solid #dfe2e8;
+  padding-left: 0.75rem;
+  margin-left: 0.3rem;
+}
+
+.eventStatus { font-weight: 600; min-width: 5rem; }
+.eventStage { color: #888; font-size: 0.8rem; }
+.eventAt { color: #999; font-size: 0.75rem; font-family: ui-monospace, monospace; }
+.eventNote { color: #555; font-size: 0.8rem; }

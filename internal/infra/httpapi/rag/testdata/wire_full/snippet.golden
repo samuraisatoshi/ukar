@@ -1,0 +1,2 @@
+status=200
+{"path":"<DIR>/snip.go","lines":[{"line":2,"text":"line 2 of the snippet fixture"},{"line":3,"text":"line 3 of the snippet fixture"},{"line":4,"text":"line 4 of the snippet fixture"},{"line":5,"text":"line 5 of the snippet fixture"},{"line":6,"text":"line 6 of the snippet fixture"}],"context_lines":1}

@@ -1,0 +1,1 @@
+{"database":[{"target":"main","rules":"db/main.rules.json"},{"target":"other"}],"firestore":{"indexes":"firestore.indexes.json"},"storage":[{"bucket":"b1","rules":"storage.rules"}]}

@@ -1,0 +1,540 @@
+{
+  "server": "ukar-kanban",
+  "count": 89,
+  "tools": [
+    {
+      "tool": "cardtask.create",
+      "file": "cardtask_create.ts",
+      "stub_bytes": 1499,
+      "schema_bytes": 1397
+    },
+    {
+      "tool": "cardtask.decompose",
+      "file": "cardtask_decompose.ts",
+      "stub_bytes": 1175,
+      "schema_bytes": 844
+    },
+    {
+      "tool": "cardtask.dispatch",
+      "file": "cardtask_dispatch.ts",
+      "stub_bytes": 955,
+      "schema_bytes": 399
+    },
+    {
+      "tool": "cardtask.get",
+      "file": "cardtask_get.ts",
+      "stub_bytes": 525,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "cardtask.integrate",
+      "file": "cardtask_integrate.ts",
+      "stub_bytes": 644,
+      "schema_bytes": 200
+    },
+    {
+      "tool": "cardtask.list",
+      "file": "cardtask_list.ts",
+      "stub_bytes": 570,
+      "schema_bytes": 179
+    },
+    {
+      "tool": "cardtask.move",
+      "file": "cardtask_move.ts",
+      "stub_bytes": 834,
+      "schema_bytes": 330
+    },
+    {
+      "tool": "cardtask.update",
+      "file": "cardtask_update.ts",
+      "stub_bytes": 596,
+      "schema_bytes": 197
+    },
+    {
+      "tool": "cardtask.validate",
+      "file": "cardtask_validate.ts",
+      "stub_bytes": 967,
+      "schema_bytes": 480
+    },
+    {
+      "tool": "kanban.agent-context-resolve",
+      "file": "kanban_agent_context_resolve.ts",
+      "stub_bytes": 1060,
+      "schema_bytes": 387
+    },
+    {
+      "tool": "kanban.agent-profile-card-set",
+      "file": "kanban_agent_profile_card_set.ts",
+      "stub_bytes": 796,
+      "schema_bytes": 375
+    },
+    {
+      "tool": "kanban.agent-profile-epic-set",
+      "file": "kanban_agent_profile_epic_set.ts",
+      "stub_bytes": 824,
+      "schema_bytes": 375
+    },
+    {
+      "tool": "kanban.agent-profile-resolve",
+      "file": "kanban_agent_profile_resolve.ts",
+      "stub_bytes": 661,
+      "schema_bytes": 168
+    },
+    {
+      "tool": "kanban.auto-groom",
+      "file": "kanban_auto_groom.ts",
+      "stub_bytes": 904,
+      "schema_bytes": 439
+    },
+    {
+      "tool": "kanban.board-gc",
+      "file": "kanban_board_gc.ts",
+      "stub_bytes": 737,
+      "schema_bytes": 335
+    },
+    {
+      "tool": "kanban.board-stats",
+      "file": "kanban_board_stats.ts",
+      "stub_bytes": 535,
+      "schema_bytes": 85
+    },
+    {
+      "tool": "kanban.board-view",
+      "file": "kanban_board_view.ts",
+      "stub_bytes": 550,
+      "schema_bytes": 151
+    },
+    {
+      "tool": "kanban.board-wip",
+      "file": "kanban_board_wip.ts",
+      "stub_bytes": 529,
+      "schema_bytes": 117
+    },
+    {
+      "tool": "kanban.card-array-op",
+      "file": "kanban_card_array_op.ts",
+      "stub_bytes": 631,
+      "schema_bytes": 280
+    },
+    {
+      "tool": "kanban.card-artifact-list",
+      "file": "kanban_card_artifact_list.ts",
+      "stub_bytes": 577,
+      "schema_bytes": 168
+    },
+    {
+      "tool": "kanban.card-artifact-record",
+      "file": "kanban_card_artifact_record.ts",
+      "stub_bytes": 747,
+      "schema_bytes": 237
+    },
+    {
+      "tool": "kanban.card-assign",
+      "file": "kanban_card_assign.ts",
+      "stub_bytes": 543,
+      "schema_bytes": 192
+    },
+    {
+      "tool": "kanban.card-assign-epic",
+      "file": "kanban_card_assign_epic.ts",
+      "stub_bytes": 554,
+      "schema_bytes": 196
+    },
+    {
+      "tool": "kanban.card-assign-sprint",
+      "file": "kanban_card_assign_sprint.ts",
+      "stub_bytes": 561,
+      "schema_bytes": 200
+    },
+    {
+      "tool": "kanban.card-blocked-by",
+      "file": "kanban_card_blocked_by.ts",
+      "stub_bytes": 572,
+      "schema_bytes": 208
+    },
+    {
+      "tool": "kanban.card-brief",
+      "file": "kanban_card_brief.ts",
+      "stub_bytes": 534,
+      "schema_bytes": 158
+    },
+    {
+      "tool": "kanban.card-close",
+      "file": "kanban_card_close.ts",
+      "stub_bytes": 533,
+      "schema_bytes": 158
+    },
+    {
+      "tool": "kanban.card-create",
+      "file": "kanban_card_create.ts",
+      "stub_bytes": 609,
+      "schema_bytes": 322
+    },
+    {
+      "tool": "kanban.card-criteria-add",
+      "file": "kanban_card_criteria_add.ts",
+      "stub_bytes": 573,
+      "schema_bytes": 204
+    },
+    {
+      "tool": "kanban.card-criteria-meet",
+      "file": "kanban_card_criteria_meet.ts",
+      "stub_bytes": 576,
+      "schema_bytes": 192
+    },
+    {
+      "tool": "kanban.card-delete",
+      "file": "kanban_card_delete.ts",
+      "stub_bytes": 521,
+      "schema_bytes": 158
+    },
+    {
+      "tool": "kanban.card-depends-on",
+      "file": "kanban_card_depends_on.ts",
+      "stub_bytes": 585,
+      "schema_bytes": 202
+    },
+    {
+      "tool": "kanban.card-depends-on-remove",
+      "file": "kanban_card_depends_on_remove.ts",
+      "stub_bytes": 640,
+      "schema_bytes": 202
+    },
+    {
+      "tool": "kanban.card-field-get",
+      "file": "kanban_card_field_get.ts",
+      "stub_bytes": 559,
+      "schema_bytes": 188
+    },
+    {
+      "tool": "kanban.card-field-set",
+      "file": "kanban_card_field_set.ts",
+      "stub_bytes": 575,
+      "schema_bytes": 222
+    },
+    {
+      "tool": "kanban.card-get",
+      "file": "kanban_card_get.ts",
+      "stub_bytes": 617,
+      "schema_bytes": 185
+    },
+    {
+      "tool": "kanban.card-git-state",
+      "file": "kanban_card_git_state.ts",
+      "stub_bytes": 597,
+      "schema_bytes": 219
+    },
+    {
+      "tool": "kanban.card-list",
+      "file": "kanban_card_list.ts",
+      "stub_bytes": 664,
+      "schema_bytes": 262
+    },
+    {
+      "tool": "kanban.card-move",
+      "file": "kanban_card_move.ts",
+      "stub_bytes": 545,
+      "schema_bytes": 186
+    },
+    {
+      "tool": "kanban.card-scope-doc",
+      "file": "kanban_card_scope_doc.ts",
+      "stub_bytes": 561,
+      "schema_bytes": 190
+    },
+    {
+      "tool": "kanban.card-transpile",
+      "file": "kanban_card_transpile.ts",
+      "stub_bytes": 609,
+      "schema_bytes": 215
+    },
+    {
+      "tool": "kanban.card-unblock",
+      "file": "kanban_card_unblock.ts",
+      "stub_bytes": 572,
+      "schema_bytes": 208
+    },
+    {
+      "tool": "kanban.card-update",
+      "file": "kanban_card_update.ts",
+      "stub_bytes": 612,
+      "schema_bytes": 245
+    },
+    {
+      "tool": "kanban.epic-approve",
+      "file": "kanban_epic_approve.ts",
+      "stub_bytes": 551,
+      "schema_bytes": 155
+    },
+    {
+      "tool": "kanban.epic-artifact-list",
+      "file": "kanban_epic_artifact_list.ts",
+      "stub_bytes": 742,
+      "schema_bytes": 168
+    },
+    {
+      "tool": "kanban.epic-complete",
+      "file": "kanban_epic_complete.ts",
+      "stub_bytes": 504,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.epic-create",
+      "file": "kanban_epic_create.ts",
+      "stub_bytes": 580,
+      "schema_bytes": 253
+    },
+    {
+      "tool": "kanban.epic-delete",
+      "file": "kanban_epic_delete.ts",
+      "stub_bytes": 490,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.epic-get",
+      "file": "kanban_epic_get.ts",
+      "stub_bytes": 492,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.epic-list",
+      "file": "kanban_epic_list.ts",
+      "stub_bytes": 488,
+      "schema_bytes": 85
+    },
+    {
+      "tool": "kanban.epic-pause",
+      "file": "kanban_epic_pause.ts",
+      "stub_bytes": 674,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.epic-start",
+      "file": "kanban_epic_start.ts",
+      "stub_bytes": 520,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.epic-update",
+      "file": "kanban_epic_update.ts",
+      "stub_bytes": 588,
+      "schema_bytes": 212
+    },
+    {
+      "tool": "kanban.fast-track",
+      "file": "kanban_fast_track.ts",
+      "stub_bytes": 795,
+      "schema_bytes": 393
+    },
+    {
+      "tool": "kanban.gate-fail",
+      "file": "kanban_gate_fail.ts",
+      "stub_bytes": 578,
+      "schema_bytes": 241
+    },
+    {
+      "tool": "kanban.gate-list",
+      "file": "kanban_gate_list.ts",
+      "stub_bytes": 527,
+      "schema_bytes": 135
+    },
+    {
+      "tool": "kanban.gate-pass",
+      "file": "kanban_gate_pass.ts",
+      "stub_bytes": 578,
+      "schema_bytes": 241
+    },
+    {
+      "tool": "kanban.gate-run",
+      "file": "kanban_gate_run.ts",
+      "stub_bytes": 556,
+      "schema_bytes": 201
+    },
+    {
+      "tool": "kanban.gate-skip",
+      "file": "kanban_gate_skip.ts",
+      "stub_bytes": 587,
+      "schema_bytes": 241
+    },
+    {
+      "tool": "kanban.governance-policies",
+      "file": "kanban_governance_policies.ts",
+      "stub_bytes": 542,
+      "schema_bytes": 85
+    },
+    {
+      "tool": "kanban.governance-validate",
+      "file": "kanban_governance_validate.ts",
+      "stub_bytes": 555,
+      "schema_bytes": 135
+    },
+    {
+      "tool": "kanban.grooming-validate",
+      "file": "kanban_grooming_validate.ts",
+      "stub_bytes": 1789,
+      "schema_bytes": 186
+    },
+    {
+      "tool": "kanban.next-step",
+      "file": "kanban_next_step.ts",
+      "stub_bytes": 531,
+      "schema_bytes": 135
+    },
+    {
+      "tool": "kanban.next-work",
+      "file": "kanban_next_work.ts",
+      "stub_bytes": 952,
+      "schema_bytes": 246
+    },
+    {
+      "tool": "kanban.sprint-activate",
+      "file": "kanban_sprint_activate.ts",
+      "stub_bytes": 534,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.sprint-backlog",
+      "file": "kanban_sprint_backlog.ts",
+      "stub_bytes": 528,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.sprint-cancel",
+      "file": "kanban_sprint_cancel.ts",
+      "stub_bytes": 495,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.sprint-close",
+      "file": "kanban_sprint_close.ts",
+      "stub_bytes": 500,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.sprint-conflict-detect",
+      "file": "kanban_sprint_conflict_detect.ts",
+      "stub_bytes": 717,
+      "schema_bytes": 183
+    },
+    {
+      "tool": "kanban.sprint-create",
+      "file": "kanban_sprint_create.ts",
+      "stub_bytes": 586,
+      "schema_bytes": 308
+    },
+    {
+      "tool": "kanban.sprint-get",
+      "file": "kanban_sprint_get.ts",
+      "stub_bytes": 497,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.sprint-list",
+      "file": "kanban_sprint_list.ts",
+      "stub_bytes": 494,
+      "schema_bytes": 85
+    },
+    {
+      "tool": "kanban.sprint-metrics",
+      "file": "kanban_sprint_metrics.ts",
+      "stub_bytes": 744,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.sprint-orphan-scan",
+      "file": "kanban_sprint_orphan_scan.ts",
+      "stub_bytes": 837,
+      "schema_bytes": 85
+    },
+    {
+      "tool": "kanban.sprint-replan",
+      "file": "kanban_sprint_replan.ts",
+      "stub_bytes": 720,
+      "schema_bytes": 125
+    },
+    {
+      "tool": "kanban.sprint-swap",
+      "file": "kanban_sprint_swap.ts",
+      "stub_bytes": 745,
+      "schema_bytes": 264
+    },
+    {
+      "tool": "kanban.sprint-update",
+      "file": "kanban_sprint_update.ts",
+      "stub_bytes": 744,
+      "schema_bytes": 268
+    },
+    {
+      "tool": "kanban.workspace-reassign",
+      "file": "kanban_workspace_reassign.ts",
+      "stub_bytes": 810,
+      "schema_bytes": 363
+    },
+    {
+      "tool": "sidetask-close",
+      "file": "sidetask_close.ts",
+      "stub_bytes": 1070,
+      "schema_bytes": 513
+    },
+    {
+      "tool": "sidetask-create",
+      "file": "sidetask_create.ts",
+      "stub_bytes": 1643,
+      "schema_bytes": 1073
+    },
+    {
+      "tool": "sidetask-get",
+      "file": "sidetask_get.ts",
+      "stub_bytes": 546,
+      "schema_bytes": 169
+    },
+    {
+      "tool": "sidetask-list",
+      "file": "sidetask_list.ts",
+      "stub_bytes": 1060,
+      "schema_bytes": 570
+    },
+    {
+      "tool": "swarm.complete",
+      "file": "swarm_complete.ts",
+      "stub_bytes": 607,
+      "schema_bytes": 213
+    },
+    {
+      "tool": "swarm.fail",
+      "file": "swarm_fail.ts",
+      "stub_bytes": 595,
+      "schema_bytes": 212
+    },
+    {
+      "tool": "swarm.run-seal",
+      "file": "swarm_run_seal.ts",
+      "stub_bytes": 796,
+      "schema_bytes": 145
+    },
+    {
+      "tool": "swarm.run-status",
+      "file": "swarm_run_status.ts",
+      "stub_bytes": 747,
+      "schema_bytes": 85
+    },
+    {
+      "tool": "swarm.run-teardown",
+      "file": "swarm_run_teardown.ts",
+      "stub_bytes": 856,
+      "schema_bytes": 203
+    },
+    {
+      "tool": "swarm.start",
+      "file": "swarm_start.ts",
+      "stub_bytes": 723,
+      "schema_bytes": 221
+    },
+    {
+      "tool": "swarm.status",
+      "file": "swarm_status.ts",
+      "stub_bytes": 513,
+      "schema_bytes": 113
+    }
+  ]
+}

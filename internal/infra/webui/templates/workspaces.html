@@ -1,0 +1,130 @@
+{{define "content"}}
+<div class="flex items-center justify-between mb-6">
+  <h1 class="text-2xl font-bold text-gray-900">Workspaces</h1>
+  <button
+    hx-get="/ui/api/workspaces/new-form"
+    hx-target="#modal-root"
+    hx-swap="innerHTML"
+    class="px-4 py-2 bg-blue-600 text-white text-sm font-medium rounded hover:bg-blue-700">
+    + New Workspace
+  </button>
+</div>
+
+<!-- modal root -->
+<div id="modal-root"></div>
+
+<!-- view toggle -->
+<div class="flex gap-2 mb-4">
+  <button id="btn-tree" data-view="tree"
+    class="px-3 py-1.5 text-xs font-medium rounded border transition-colors">
+    Tree
+  </button>
+  <button id="btn-flat" data-view="flat"
+    class="px-3 py-1.5 text-xs font-medium rounded border transition-colors">
+    Flat
+  </button>
+</div>
+
+<!-- ── TREE VIEW ─────────────────────────────────────────────────────────── -->
+<div id="view-tree" class="hidden">
+{{if .Data.Tree}}
+  <div class="bg-white rounded-lg border border-gray-200 shadow-sm divide-y divide-gray-100">
+    {{range .Data.Tree}}
+      {{template "ws-tree-node" .}}
+    {{end}}
+  </div>
+{{else}}
+  <div class="text-center py-16 text-gray-400">No workspaces registered.</div>
+{{end}}
+</div>
+
+<!-- ── FLAT VIEW ─────────────────────────────────────────────────────────── -->
+<div id="view-flat" class="hidden">
+{{if .Data.Workspaces}}
+<div class="bg-white rounded-lg border border-gray-200 shadow-sm overflow-hidden">
+  <table class="min-w-full divide-y divide-gray-200">
+    <thead class="bg-gray-50">
+      <tr>
+        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">ID</th>
+        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Name</th>
+        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Status</th>
+        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Active Env</th>
+        <th class="px-4 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">Cloud Projects</th>
+        <th class="px-4 py-3"></th>
+      </tr>
+    </thead>
+    <tbody class="divide-y divide-gray-200">
+      {{range .Data.Workspaces}}
+      <tr class="hover:bg-gray-50">
+        <td class="px-4 py-3 text-sm font-mono text-gray-600">{{.ID}}</td>
+        <td class="px-4 py-3 text-sm font-medium text-gray-900">{{.Name}}</td>
+        <td class="px-4 py-3 text-sm">
+          <span class="px-2 py-0.5 rounded-full text-xs font-medium
+            {{if eq (print .Status) "active"}}bg-green-100 text-green-700
+            {{else if eq (print .Status) "archived"}}bg-gray-100 text-gray-600
+            {{else}}bg-yellow-100 text-yellow-700{{end}}">
+            {{.Status}}
+          </span>
+        </td>
+        <td class="px-4 py-3 text-sm text-gray-500">{{if .ActiveEnv}}{{.ActiveEnv}}{{else}}—{{end}}</td>
+        <td class="px-4 py-3 text-sm text-gray-500">{{len .CloudProjects}}</td>
+        <td class="px-4 py-3 text-right flex items-center justify-end gap-2">
+          <a href="/ui/workspaces/{{.ID}}" class="text-blue-600 text-sm hover:underline">Details →</a>
+          <button
+            hx-delete="/ui/api/workspaces/{{.ID}}"
+            hx-confirm="Delete workspace {{.ID}}? This cannot be undone."
+            class="text-red-400 text-sm hover:text-red-600">✕</button>
+        </td>
+      </tr>
+      {{end}}
+    </tbody>
+  </table>
+</div>
+
+<div class="flex justify-between mt-4 text-sm">
+  {{if gt .Data.Page 1}}
+  <a href="/ui/workspaces?page={{dec .Data.Page}}" class="text-blue-600 hover:underline">← Previous</a>
+  {{else}}<span></span>{{end}}
+  {{if .Data.HasNext}}
+  <a href="/ui/workspaces?page={{inc .Data.Page}}" class="text-blue-600 hover:underline">Next →</a>
+  {{end}}
+</div>
+{{else}}
+  <div class="text-center py-16 text-gray-400">No workspaces registered.</div>
+{{end}}
+</div>
+
+<script src="/ui/assets/workspace-ui.js"></script>
+{{end}}
+
+{{define "ws-tree-node"}}
+<div class="px-4 py-3 flex items-center gap-3 hover:bg-gray-50 group"
+     style="padding-left: calc(1rem)">
+  <span class="text-gray-300 select-none">{{if .Children}}▼{{else}}·{{end}}</span>
+  <span class="font-mono text-sm font-medium text-gray-800">{{.WS.ID}}</span>
+  <span class="text-sm text-gray-500">{{.WS.Name}}</span>
+  <span class="px-1.5 py-0.5 rounded text-xs font-medium
+    {{if eq (print .WS.Status) "active"}}bg-green-100 text-green-700
+    {{else}}bg-gray-100 text-gray-500{{end}}">
+    {{.WS.Status}}
+  </span>
+  <span class="text-xs text-gray-400 font-mono">{{.WS.Directory}}</span>
+  <div class="ml-auto flex items-center gap-2 opacity-0 group-hover:opacity-100 transition-opacity">
+    <a href="/ui/workspaces/{{.WS.ID}}" class="text-blue-500 text-xs hover:underline">Details</a>
+    <button
+      hx-get="/ui/api/workspaces/{{.WS.ID}}/edit-form"
+      hx-target="#modal-root"
+      hx-swap="innerHTML"
+      class="text-gray-400 text-xs hover:text-gray-700">Edit</button>
+    <button
+      hx-delete="/ui/api/workspaces/{{.WS.ID}}"
+      hx-confirm="Delete workspace {{.WS.ID}}?"
+      class="text-red-400 text-xs hover:text-red-600">✕</button>
+  </div>
+</div>
+{{range .Children}}
+<div class="border-l-2 border-gray-100 ml-6">
+  {{template "ws-tree-node" .}}
+</div>
+{{end}}
+{{end}}

@@ -1,0 +1,12 @@
+.git/
+dist/
+vendor/
+node_modules/
+ukar-mcp/node_modules/
+obsidian-vault/
+.claude/
+.ukar/
+packaging/out/
+packaging/npm/packages/
+*.log
+/tmp/

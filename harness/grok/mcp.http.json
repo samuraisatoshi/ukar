@@ -1,0 +1,32 @@
+{
+  "mcpServers": {
+    "ukar-code": {
+      "type": "http",
+      "url": "http://127.0.0.1:6583/mcp/code"
+    },
+    "ukar-data": {
+      "type": "http",
+      "url": "http://127.0.0.1:6583/mcp/data"
+    },
+    "ukar-infra": {
+      "type": "http",
+      "url": "http://127.0.0.1:6583/mcp/infra"
+    },
+    "ukar-kanban": {
+      "type": "http",
+      "url": "http://127.0.0.1:6583/mcp/kanban"
+    },
+    "ukar-workspace": {
+      "type": "http",
+      "url": "http://127.0.0.1:6583/mcp/workspace"
+    },
+    "ukar-system": {
+      "type": "http",
+      "url": "http://127.0.0.1:6583/mcp/system"
+    },
+    "ukar-security": {
+      "type": "http",
+      "url": "http://127.0.0.1:6583/mcp/security"
+    }
+  }
+}

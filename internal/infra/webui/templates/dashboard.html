@@ -1,0 +1,49 @@
+{{define "content"}}
+<div class="mb-6">
+  <h1 class="text-2xl font-bold text-gray-900">Dashboard</h1>
+  <p class="text-sm text-gray-500 mt-1">Service health — updates every 10 seconds</p>
+</div>
+
+<div id="health-cards"
+     hx-get="/ui/api/health-summary-partial"
+     hx-trigger="every 10s"
+     hx-swap="outerHTML">
+  {{template "health-cards" .Data}}
+</div>
+{{end}}
+
+{{define "health-cards"}}
+<div id="health-cards"
+     hx-get="/ui/api/health-summary-partial"
+     hx-trigger="every 10s"
+     hx-swap="outerHTML"
+     class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+
+  {{range .Services}}
+  <div class="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-sm font-semibold text-gray-700">{{.Name}}</span>
+      {{if eq .Status "ok"}}
+        <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-green-100 text-green-700">OK</span>
+      {{else if eq .Status "warn"}}
+        <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-yellow-100 text-yellow-700">WARN</span>
+      {{else}}
+        <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-red-100 text-red-700">DOWN</span>
+      {{end}}
+    </div>
+    {{if .Detail}}
+    <p class="text-xs text-gray-400 truncate">{{.Detail}}</p>
+    {{end}}
+  </div>
+  {{end}}
+
+  <div class="bg-white rounded-lg border border-gray-200 p-5 shadow-sm">
+    <div class="flex items-center justify-between mb-2">
+      <span class="text-sm font-semibold text-gray-700">Workspaces</span>
+      <span class="text-xs font-medium px-2 py-0.5 rounded-full bg-blue-100 text-blue-700">{{.WorkspaceCount}}</span>
+    </div>
+    <p class="text-xs text-gray-400">registered workspaces</p>
+  </div>
+
+</div>
+{{end}}

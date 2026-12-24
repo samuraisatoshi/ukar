@@ -1,0 +1,2 @@
+DROP TABLE IF EXISTS side_tasks;
+DROP SEQUENCE IF EXISTS side_task_seq;

@@ -1,0 +1,45 @@
+# Seed rules of the security ontology. A rule names TBox classes, facts of secsurface-facts.yaml and TBox relation classes.
+# The checks are in the packs of config/security-surface/ (CD-SECSURF-PACK-SCHEMA).
+version: 1
+
+rules:
+  - id: internet-reachable-direct
+    head: {pred: derived, name: internet_reachable}
+    body: [{pred: fact, name: exposure, value: internet}]
+  - id: internet-reachable-via-lb
+    head: {pred: derived, name: internet_reachable}
+    body: [{pred: fact, name: exposure, value: load_balancer}]
+  - id: auth-declared-iam
+    head: {pred: derived, name: auth_declared}
+    body: [{pred: fact, name: auth_mode, value: iam}]
+  - id: auth-declared-app
+    head: {pred: derived, name: auth_declared}
+    body: [{pred: fact, name: auth_mode, value: app}]
+  - id: datastore-access-control
+    head: {pred: check, name: datastore-access-control}
+    body: [{pred: class, name: datastore}]
+  - id: no-unauthenticated-public-invoke
+    head: {pred: check, name: no-unauthenticated-public-invoke}
+    body:
+      - {pred: class, name: compute_workload}
+      - {pred: derived, name: internet_reachable}
+      - {pred: fact, name: public_invoker, value: "true"}
+  - id: auth-mode-declared
+    head: {pred: check, name: auth-mode-declared}
+    body:
+      - {pred: class, name: compute_workload}
+      - {pred: derived, name: auth_declared, not: true}
+  - id: restrict-public-ingress
+    head: {pred: check, name: restrict-public-ingress}
+    body:
+      - {pred: class, name: compute_workload}
+      - {pred: derived, name: internet_reachable}
+      - {pred: derived, name: auth_declared, not: true}
+  - id: secret-reader-least-privilege
+    head: {pred: check, name: secret-reader-least-privilege}
+    body:
+      - {pred: class, name: compute_workload}
+      - {pred: rel, name: reads_secret}
+  - id: client-app-auth
+    head: {pred: check, name: client-app-auth}
+    body: [{pred: class, name: client_app}]

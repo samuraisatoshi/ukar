@@ -1,0 +1,37 @@
+resource "google_cloud_run_v2_job" "{{.Name}}" {
+  name     = "{{.Name}}"
+  location = "{{if .Meta.region}}{{.Meta.region}}{{else}}us-central1{{end}}"
+  project  = "{{if .Meta.project}}{{.Meta.project}}{{else}}{{.Env}}{{end}}"
+
+  template {
+    template {
+{{if .Meta.service_account}}      service_account = "{{.Meta.service_account}}"
+{{end}}      max_retries     = {{if .Meta.max_retries}}{{.Meta.max_retries}}{{else}}0{{end}}
+      timeout         = "{{if .Meta.timeout}}{{.Meta.timeout}}{{else}}600s{{end}}"
+
+      containers {
+        image = "{{if .Meta.image}}{{.Meta.image}}{{else}}gcr.io/cloudrun/hello{{end}}"
+{{range $k, $v := .Meta.env_vars}}
+        env {
+          name  = "{{$k}}"
+          value = "{{$v}}"
+        }
+{{end}}{{range $k, $v := .Meta.secret_env_vars}}
+        env {
+          name = "{{$k}}"
+          value_source {
+            secret_key_ref {
+              secret  = "{{$v}}"
+              version = "latest"
+            }
+          }
+        }
+{{end}}      }
+
+{{if .Meta.vpc_connector}}      vpc_access {
+        connector = "{{.Meta.vpc_connector}}"
+        egress    = "{{if .Meta.vpc_egress}}{{.Meta.vpc_egress}}{{else}}ALL_TRAFFIC{{end}}"
+      }
+{{end}}    }
+  }
+}

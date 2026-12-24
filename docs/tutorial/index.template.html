@@ -1,0 +1,532 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Guia do Ukar para humanos — método de trabalho, mapa de ferramentas e base de conhecimento.">
+<title>Ukar — Guia do Ukar</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128' fill='none'%3E%3Cpolygon points='64,6 114,35 114,93 64,122 14,93 14,35' fill='%230A1424' stroke='%230EA5E9' stroke-width='5' stroke-linejoin='round'/%3E%3Cpath d='M44 40 V68 C44 82 52 90 64 90 C76 90 84 82 84 68 V40' stroke='%23F8FAFC' stroke-width='10' stroke-linecap='round'/%3E%3Cpath d='M58 50 L68 58 L58 66' stroke='%230EA5E9' stroke-width='5' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='64' cy='22' r='6' fill='%23F472B6'/%3E%3Ccircle cx='30' cy='42' r='6' fill='%230EA5E9'/%3E%3Ccircle cx='98' cy='42' r='6' fill='%23F5B041'/%3E%3Ccircle cx='30' cy='86' r='6' fill='%2310B981'/%3E%3Ccircle cx='98' cy='86' r='6' fill='%23E11D48'/%3E%3C/svg%3E">
+<style>*{margin:0;padding:0}img{max-width:100%}</style>
+</head>
+<body>
+<style>
+  :root{
+    --bg:#f4f5f7; --surface:#ffffff; --surface2:#eef0f3; --border:#e0e3e9;
+    --ink:#191c22; --muted:#5b636f; --faint:#8a929e;
+    --accent:#9a6412; --accent-soft:#f3e9d6;
+    --do:#2f8a55; --do-soft:#e6f2ea; --avoid:#bf4631; --avoid-soft:#f7e7e3;
+    --code-bg:#1b1e24; --code-ink:#e7e9ee; --code-accent:#e0a94b;
+    --mono:ui-monospace,"SF Mono","JetBrains Mono","Fira Code",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --maxw:58rem; --nav:17rem;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --bg:#141619; --surface:#1b1e24; --surface2:#22262e; --border:#2c313a;
+      --ink:#e6e8ec; --muted:#9aa2ae; --faint:#6b7480;
+      --accent:#d29b46; --accent-soft:#2a2418;
+      --do:#5cb47f; --do-soft:#182420; --avoid:#d86a54; --avoid-soft:#2a1c19;
+      --code-bg:#0f1114; --code-ink:#e7e9ee; --code-accent:#e0a94b;
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#f4f5f7; --surface:#ffffff; --surface2:#eef0f3; --border:#e0e3e9;
+    --ink:#191c22; --muted:#5b636f; --faint:#8a929e;
+    --accent:#9a6412; --accent-soft:#f3e9d6;
+    --do:#2f8a55; --do-soft:#e6f2ea; --avoid:#bf4631; --avoid-soft:#f7e7e3;
+    --code-bg:#1b1e24; --code-ink:#e7e9ee; --code-accent:#e0a94b;
+  }
+  :root[data-theme="dark"]{
+    --bg:#141619; --surface:#1b1e24; --surface2:#22262e; --border:#2c313a;
+    --ink:#e6e8ec; --muted:#9aa2ae; --faint:#6b7480;
+    --accent:#d29b46; --accent-soft:#2a2418;
+    --do:#5cb47f; --do-soft:#182420; --avoid:#d86a54; --avoid-soft:#2a1c19;
+    --code-bg:#0f1114; --code-ink:#e7e9ee; --code-accent:#e0a94b;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  @media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--sans);
+    font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+  .wrap{display:grid;grid-template-columns:var(--nav) minmax(0,1fr);gap:0;max-width:86rem;margin:0 auto}
+
+  /* sidebar */
+  nav.side{position:sticky;top:0;align-self:start;height:100vh;overflow-y:auto;
+    border-right:1px solid var(--border);padding:1.6rem 1.1rem;background:var(--bg)}
+  .brand{display:flex;align-items:baseline;gap:.5rem;margin-bottom:.2rem}
+  .brand b{font-family:var(--mono);font-size:1.15rem;letter-spacing:.02em;color:var(--ink)}
+  .brand span{font-family:var(--mono);font-size:.62rem;letter-spacing:.18em;text-transform:uppercase;color:var(--accent)}
+  .side .tag{font-size:.72rem;color:var(--muted);margin:0 0 1.3rem;line-height:1.4}
+  .side h4{font-family:var(--mono);font-size:.62rem;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--faint);margin:1.3rem 0 .45rem}
+  .side a{display:block;text-decoration:none;color:var(--muted);font-size:.83rem;padding:.28rem .55rem;
+    border-radius:5px;border-left:2px solid transparent}
+  .side a:hover{color:var(--ink);background:var(--surface2)}
+  .side a.on{color:var(--accent);border-left-color:var(--accent);background:var(--accent-soft);font-weight:600}
+  .side a .ix{font-family:var(--mono);font-size:.7rem;color:var(--faint);margin-right:.4rem}
+  .side a.on .ix{color:var(--accent)}
+
+  /* main */
+  main{padding:0 clamp(1.1rem,4vw,3.5rem);min-width:0}
+  .inner{max-width:var(--maxw);margin:0 auto;padding-bottom:6rem}
+  section{padding-top:2.6rem;scroll-margin-top:1rem;border-top:1px solid var(--border);margin-top:2.6rem}
+  section:first-of-type,#top{border-top:none;margin-top:0}
+  .eyebrow{font-family:var(--mono);font-size:.68rem;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--accent);display:flex;align-items:center;gap:.55rem;margin-bottom:.5rem}
+  .eyebrow .n{color:var(--faint)}
+  h1{font-size:clamp(2rem,5vw,2.9rem);line-height:1.08;letter-spacing:-.02em;text-wrap:balance;margin:.1rem 0 .5rem}
+  h2{font-size:clamp(1.4rem,3vw,1.85rem);line-height:1.15;letter-spacing:-.015em;text-wrap:balance;margin:.1rem 0 .6rem}
+  h3{font-size:1.05rem;margin:1.5rem 0 .4rem;letter-spacing:-.01em}
+  p{margin:.55rem 0;max-width:65ch;color:var(--ink)}
+  .lede{font-size:1.12rem;color:var(--muted);max-width:60ch}
+  a.ln{color:var(--accent);text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--accent) 35%,transparent)}
+  a.ln:hover{border-bottom-color:var(--accent)}
+  strong{color:var(--ink)}
+  code{font-family:var(--mono);font-size:.86em;background:var(--surface2);padding:.08em .35em;border-radius:4px;
+    border:1px solid var(--border);color:var(--ink);word-break:break-word}
+  ul,ol{max-width:65ch;padding-left:1.2rem}
+  li{margin:.3rem 0}
+  li::marker{color:var(--faint)}
+
+  /* hero */
+  #top{padding:3.2rem 0 .5rem}
+  .hero-meta{display:flex;flex-wrap:wrap;gap:.5rem;margin-top:1.1rem}
+  .pill{font-family:var(--mono);font-size:.7rem;padding:.3rem .6rem;border:1px solid var(--border);
+    border-radius:999px;color:var(--muted);background:var(--surface)}
+  .pill b{color:var(--accent);font-weight:600}
+
+  /* code */
+  pre{background:var(--code-bg);color:var(--code-ink);border-radius:9px;padding:1rem 1.1rem;overflow-x:auto;
+    font-family:var(--mono);font-size:.8rem;line-height:1.6;margin:.9rem 0;border:1px solid rgba(255,255,255,.06)}
+  pre code{background:none;border:none;padding:0;color:inherit;font-size:1em}
+  pre .c{color:#7f8895}
+  pre .k{color:var(--code-accent)}
+  pre .s{color:#9ecb8a}
+
+  /* callouts */
+  .call{border:1px solid var(--border);border-left-width:3px;border-radius:8px;padding:.75rem .95rem;margin:.7rem 0;
+    background:var(--surface);font-size:.92rem}
+  .call p{margin:.2rem 0}
+  .call .lbl{font-family:var(--mono);font-size:.64rem;letter-spacing:.14em;text-transform:uppercase;font-weight:700;display:block;margin-bottom:.25rem}
+  .do{border-left-color:var(--do);background:var(--do-soft)} .do .lbl{color:var(--do)}
+  .no{border-left-color:var(--avoid);background:var(--avoid-soft)} .no .lbl{color:var(--avoid)}
+  .rail{border-left-color:var(--accent);background:var(--accent-soft)} .rail .lbl{color:var(--accent)}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:.7rem}
+  @media(max-width:640px){.grid2{grid-template-columns:1fr}}
+
+  /* tool chips */
+  .chips{display:flex;flex-wrap:wrap;gap:.35rem;margin:.6rem 0}
+  .chip{font-family:var(--mono);font-size:.72rem;padding:.22rem .5rem;border-radius:5px;background:var(--surface2);
+    border:1px solid var(--border);color:var(--muted)}
+  .chip b{color:var(--accent);font-weight:600}
+
+  /* tools map grid */
+  .map{display:grid;grid-template-columns:repeat(auto-fill,minmax(15rem,1fr));gap:.8rem;margin:1.1rem 0}
+  .srv{border:1px solid var(--border);border-radius:10px;padding:.9rem 1rem;background:var(--surface)}
+  .srv h4{font-family:var(--mono);font-size:.82rem;color:var(--accent);margin:0 0 .1rem;letter-spacing:0;text-transform:none}
+  .srv .dom{font-size:.78rem;color:var(--muted);margin-bottom:.5rem;line-height:1.4}
+  .srv .tls{font-size:.72rem;color:var(--faint);line-height:1.5}
+  .srv .tls code{font-size:.7rem}
+
+  /* steps */
+  .steps{counter-reset:s;list-style:none;padding:0;margin:1rem 0}
+  .steps>li{counter-increment:s;position:relative;padding:.15rem 0 .9rem 2.6rem;border-left:1px solid var(--border);margin-left:.9rem}
+  .steps>li:last-child{border-left-color:transparent}
+  .steps>li::before{content:counter(s,decimal-leading-zero);position:absolute;left:-.95rem;top:0;
+    font-family:var(--mono);font-size:.7rem;font-weight:700;color:var(--accent);background:var(--bg);
+    width:1.9rem;height:1.9rem;border:1px solid var(--border);border-radius:50%;display:flex;align-items:center;justify-content:center}
+  .steps>li b{display:block;margin-bottom:.1rem}
+  .steps>li span{font-size:.9rem;color:var(--muted)}
+
+  /* small table */
+  .tbl{width:100%;border-collapse:collapse;margin:.8rem 0;font-size:.85rem;display:block;overflow-x:auto}
+  .tbl th,.tbl td{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--border);vertical-align:top}
+  .tbl th{font-family:var(--mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--faint);font-weight:600}
+  .tbl td code{font-size:.78rem;white-space:nowrap}
+
+  .foot{margin-top:3rem;padding-top:1.3rem;border-top:1px solid var(--border);color:var(--faint);font-size:.8rem}
+
+  /* ── doctrine diagram ─────────────────────────────────────────────── */
+  .doctrine{margin:1.3rem 0}
+  .doc-orch{max-width:22rem;margin:0 auto 0;border:1px solid var(--accent);background:var(--accent-soft);
+    border-radius:10px;padding:.8rem 1rem;text-align:center}
+  .doc-orch b{font-family:var(--mono);font-size:.85rem;color:var(--accent)}
+  .doc-orch span{display:block;font-size:.76rem;color:var(--muted);margin-top:.2rem}
+  .doc-arrow{text-align:center;font-size:1.3rem;color:var(--faint);line-height:1;margin:.15rem 0}
+  .doc-domains{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5rem,1fr));gap:.6rem}
+  .doc-dom{border:1px solid var(--border);border-radius:9px;padding:.65rem .75rem;background:var(--surface);text-align:center}
+  .doc-dom b{font-family:var(--mono);font-size:.78rem;display:block}
+  .doc-dom span{font-size:.7rem;color:var(--faint)}
+  .doc-link{text-align:center;font-size:.68rem;color:var(--faint);font-family:var(--mono);margin-top:.35rem}
+
+  /* ── trails ───────────────────────────────────────────────────────── */
+  .trails{display:grid;grid-template-columns:1fr 1fr;gap:.9rem;margin:1.1rem 0}
+  @media(max-width:720px){.trails{grid-template-columns:1fr}}
+  .trail{border:1px solid var(--border);border-radius:10px;padding:1rem 1.1rem;background:var(--surface)}
+  .trail h3{margin-top:0;display:flex;align-items:center;gap:.4rem}
+  .trail .who{font-size:.78rem;color:var(--muted);margin-bottom:.6rem}
+
+  /* ── guide browser ────────────────────────────────────────────────── */
+  .browser{display:grid;grid-template-columns:15rem minmax(0,1fr);gap:1rem;margin:1.1rem 0;
+    border:1px solid var(--border);border-radius:10px;overflow:hidden;background:var(--surface)}
+  @media(max-width:780px){.browser{grid-template-columns:1fr}}
+  .browser-nav{border-right:1px solid var(--border);max-height:34rem;overflow-y:auto;padding:.8rem}
+  @media(max-width:780px){.browser-nav{border-right:none;border-bottom:1px solid var(--border);max-height:16rem}}
+  .browser-search{width:100%;font-family:var(--sans);font-size:.82rem;padding:.45rem .6rem;border-radius:6px;
+    border:1px solid var(--border);background:var(--surface2);color:var(--ink);margin-bottom:.6rem}
+  .browser-search:focus{outline:2px solid var(--accent);outline-offset:1px}
+  .bcat summary{cursor:pointer;font-family:var(--mono);font-size:.64rem;letter-spacing:.1em;text-transform:uppercase;
+    color:var(--faint);padding:.35rem .2rem;list-style:none}
+  .bcat summary::-webkit-details-marker{display:none}
+  .bcat summary::before{content:"▸ ";color:var(--faint)}
+  .bcat[open] summary::before{content:"▾ "}
+  .bcat .cnt{color:var(--faint);font-weight:400}
+  .glist{padding-left:.4rem;margin-bottom:.4rem}
+  .gitem{display:block;width:100%;text-align:left;background:none;border:none;color:var(--muted);
+    font-family:var(--sans);font-size:.79rem;padding:.28rem .4rem;border-radius:5px;cursor:pointer;border-left:2px solid transparent}
+  .gitem:hover{background:var(--surface2);color:var(--ink)}
+  .gitem.on{color:var(--accent);background:var(--accent-soft);border-left-color:var(--accent);font-weight:600}
+  .browser-content{padding:1.1rem 1.3rem;min-height:14rem;max-height:34rem;overflow-y:auto}
+  .gc-empty{color:var(--faint);font-size:.88rem;padding:2rem 0;text-align:center}
+  .gc-meta{display:flex;flex-wrap:wrap;gap:.3rem;margin-bottom:.8rem}
+  .gc-tag{font-family:var(--mono);font-size:.66rem;padding:.15rem .45rem;border-radius:4px;background:var(--surface2);
+    border:1px solid var(--border);color:var(--faint)}
+  .gc h1,.gc h2,.gc h3{scroll-margin-top:1rem}
+  .gc h1{font-size:1.3rem;margin:0 0 .5rem}
+  .gc h2{font-size:1.05rem;margin:1.3rem 0 .4rem;padding-top:.9rem;border-top:1px solid var(--border)}
+  .gc h2:first-child{border-top:none;padding-top:0;margin-top:0}
+  .gc h3{font-size:.92rem;margin:.9rem 0 .3rem}
+  .gc p{font-size:.88rem;max-width:none}
+  .gc ul,.gc ol{font-size:.88rem;max-width:none}
+  .gc pre{font-size:.76rem}
+
+  /* mobile */
+  .navtoggle{display:none}
+  @media(max-width:860px){
+    .wrap{grid-template-columns:1fr}
+    nav.side{position:static;height:auto;border-right:none;border-bottom:1px solid var(--border);padding:1rem}
+    nav.side .navbody{display:none}
+    nav.side.open .navbody{display:block}
+    .navtoggle{display:inline-block;font-family:var(--mono);font-size:.75rem;background:var(--surface2);
+      border:1px solid var(--border);color:var(--ink);padding:.35rem .7rem;border-radius:6px;cursor:pointer;margin-top:.6rem}
+  }
+</style>
+
+<div class="wrap">
+  <nav class="side" id="side">
+    <div class="brand" style="display:flex;align-items:center;gap:8px;">
+      <svg width="24" height="24" viewBox="0 0 128 128" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" style="flex:0 0 auto;">
+        <defs>
+          <linearGradient id="ukar-tt-edge" x1="16" y1="12" x2="112" y2="116" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#0EA5E9"/>
+            <stop offset="50%" stop-color="#10B981"/>
+            <stop offset="100%" stop-color="#F5B041"/>
+          </linearGradient>
+        </defs>
+        <polygon points="64,6 114,35 114,93 64,122 14,93 14,35" fill="#0A1424" stroke="url(#ukar-tt-edge)" stroke-width="4" stroke-linejoin="round"/>
+        <polygon points="64,22 98,42 98,86 64,106 30,86 30,42" fill="#0E1B31" stroke="#1E3354" stroke-width="1.5"/>
+        <path d="M64 22 L64 56 M30 42 L50 56 M98 42 L78 56 M30 86 L50 76 M98 86 L78 76" stroke="#1E3354" stroke-width="2" stroke-linecap="round"/>
+        <path d="M44 40 V68 C44 82 52 90 64 90 C76 90 84 82 84 68 V40" stroke="#F8FAFC" stroke-width="10" stroke-linecap="round"/>
+        <path d="M58 50 L68 58 L58 66" stroke="#0EA5E9" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M52 100 H76" stroke="#E11D48" stroke-width="3.5" stroke-linecap="round"/>
+        <circle cx="64" cy="22" r="5.5" fill="#F472B6" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="30" cy="42" r="5.5" fill="#0EA5E9" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="98" cy="42" r="5.5" fill="#F5B041" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="30" cy="86" r="5.5" fill="#10B981" stroke="#0A1424" stroke-width="2"/>
+        <circle cx="98" cy="86" r="5.5" fill="#E11D48" stroke="#0A1424" stroke-width="2"/>
+      </svg>
+      <span><b>Ukar</b> <span>Control Plane</span></span>
+    </div>
+    <p class="tag">Guia do framework — para quem constrói e para quem acompanha.</p>
+    <button class="navtoggle" id="navtoggle" aria-expanded="false">☰ índice</button>
+    <div class="navbody">
+      <h4>Comece aqui</h4>
+      <a href="#top"><span class="ix">·</span>O que é o Ukar</a>
+      <a href="#metodo"><span class="ix">·</span>Método de trabalho</a>
+      <a href="#mcp"><span class="ix">·</span>Mapa das ferramentas</a>
+      <a href="#trilhas"><span class="ix">·</span>Trilhas por perfil</a>
+      <h4>Base de conhecimento</h4>
+      <a href="#guias"><span class="ix">·</span>Oracle guides</a>
+      <h4>Tópicos avançados</h4>
+      <a href="#avancado"><span class="ix">·</span>/goal, branches, isolamento</a>
+    </div>
+  </nav>
+
+  <main>
+   <div class="inner">
+
+    <!-- HERO -->
+    <section id="top">
+      <div class="eyebrow"><span>Ukar</span></div>
+      <h1>Software construído por equipes de agentes, sob governança de kanban.</h1>
+      <p class="lede">O Ukar é uma plataforma que organiza <strong>como pessoas e agentes de IA constroem software juntos</strong>. Ele dá a cada sessão de Claude Code (ou OpenCode) acesso a um conjunto de ferramentas — board, mapa de código, base de conhecimento, deploy, comunicação entre sessões — e impõe as regras de um processo de engenharia sério: nada muda sem um card, nada é feito sem rastro, decisões relevantes ficam registradas.</p>
+      <div class="hero-meta">
+        <span class="pill"><b>7</b> servidores de ferramentas</span>
+        <span class="pill">Kanban com governança automática</span>
+        <span class="pill"><b>100+</b> guias operacionais</span>
+        <span class="pill">SOLID + DDD · <b>≤550</b> linhas/arquivo</span>
+      </div>
+      <div class="call rail"><span class="lbl">Como ler este guia</span><p>Se você vai <strong>escrever código com agentes</strong>, comece pelo <a class="ln" href="#metodo">Método de trabalho</a> — é a parte que mais separa um time produtivo de um time frustrado. Se você só quer <strong>acompanhar o progresso</strong>, vá direto para <a class="ln" href="#trilhas">Trilhas por perfil</a>.</p></div>
+    </section>
+
+    <!-- MÉTODO (doutrina) -->
+    <section id="metodo">
+      <div class="eyebrow"><span class="n">·</span>O que realmente muda o resultado</div>
+      <h2>Método: várias sessões especialistas, uma sessão orquestradora</h2>
+      <p>O erro mais comum ao adotar um agente de codificação é tratá-lo como <strong>um funcionário genérico</strong>: uma sessão só, um contexto gigante, cuidando de todo o sistema de uma vez — banco de dados, API, frontend, infraestrutura, tudo junto. Funciona por um tempo. Depois disso, três problemas aparecem sempre, nesta ordem:</p>
+      <div class="grid2">
+        <div class="call no"><span class="lbl">Drift semântico</span><p>O agente perde a noção fina de cada parte do código porque está sempre pulando de assunto. Padrões que ele mesmo criou num módulo são esquecidos ou contrariados no módulo seguinte.</p></div>
+        <div class="call no"><span class="lbl">Conflito de edição</span><p>Se dois fluxos de trabalho tentam avançar "ao mesmo tempo" dentro da mesma sessão, um espera o outro — ou peor, os dois se atropelam no mesmo arquivo sem nenhum mecanismo de coordenação.</p></div>
+        <div class="call no"><span class="lbl">Contexto poluído</span><p>Quanto mais assuntos não relacionados dividem a mesma janela de contexto, mais caro (em tokens, em tempo, em qualidade de raciocínio) fica cada decisão.</p></div>
+        <div class="call do"><span class="lbl">A alternativa que funciona</span><p>Várias <strong>sessões de terminal em paralelo</strong>, cada uma dona de <strong>um domínio</strong> do sistema, mais <strong>uma sessão orquestradora</strong> que distribui o trabalho e integra o resultado.</p></div>
+      </div>
+
+      <h3>Como isso fica na prática</h3>
+      <div class="doctrine">
+        <div class="doc-orch"><b>Sessão orquestradora (tech-lead)</b><span>quebra o trabalho em cards por domínio · resolve conflito entre domínios · faz a integração final</span></div>
+        <div class="doc-arrow">↓ distribui cards · ↑ recebe status/conflitos</div>
+        <div class="doc-domains">
+          <div class="doc-dom"><b>sessão · domínio A</b><span>ex: API/backend</span></div>
+          <div class="doc-dom"><b>sessão · domínio B</b><span>ex: extractors</span></div>
+          <div class="doc-dom"><b>sessão · domínio C</b><span>ex: frontend/web</span></div>
+          <div class="doc-dom"><b>sessão · domínio D</b><span>ex: infra/deploy</span></div>
+        </div>
+        <div class="doc-link">sessões de domínio se avisam direto quando um contrato compartilhado muda (A2A) — não descobrem isso só no merge</div>
+      </div>
+
+      <p>Cada sessão de domínio abre seu próprio terminal, entra no board, pega um card <strong>que pertence ao seu domínio</strong> e trabalha com o contexto limpo daquele assunto só. A sessão orquestradora não escreve código de domínio — ela decompõe o épico em cards, distribui, acompanha o board e faz a integração (merge, resolução de conflito entre domínios, fechamento do épico). O ganho é direto: menos conflito (cada sessão fica em arquivos que só ela toca), menos drift (contexto sempre focado), mais throughput agregado (o trabalho acontece de verdade em paralelo, não em fila dentro da mesma sessão).</p>
+
+      <h3>O mecanismo, passo a passo</h3>
+      <ol class="steps">
+        <li><b>Abra um terminal por domínio + um terminal orquestrador</b><span>Cada terminal é uma sessão Claude Code independente, todas no mesmo workspace/repositório.</span></li>
+        <li><b>Orquestrador decompõe o trabalho</b><span>Um épico grande vira vários cards, cada um com fronteira clara de domínio (ex: "extractor Go", "API de deploy", "UI do board").</span></li>
+        <li><b>Cada sessão de domínio assume seu card</b><span>Move o card para <code>doing</code>, trabalha isolada, sem se preocupar com o que as outras sessões estão fazendo.</span></li>
+        <li><b>Mudança de contrato entre domínios vira aviso, não surpresa</b><span>Quando uma sessão muda algo que outro domínio consome, ela avisa diretamente a sessão responsável (comunicação entre agentes) em vez de deixar a descoberta acontecer só no merge.</span></li>
+        <li><b>Orquestrador integra</b><span>Revisa, resolve conflito remanescente entre domínios, fecha o épico quando todos os cards estão prontos.</span></li>
+      </ol>
+
+      <p>O Ukar já tem esse padrão encapsulado: a sessão orquestradora normalmente assume o papel de <em>tech-lead</em> (facilita grooming, audita qualidade, aprova integração); sessões de domínio recebem cardtasks já decompostas por unidade de trabalho; e quando o volume justifica, um comando único dispara vários workers em paralelo, cada um num diretório de trabalho isolado (git worktree, ou um container isolado quando os processos colidiriam entre si — portas, caches, efeitos de rede). Os detalhes operacionais desse mecanismo — como decompor, como despachar, como esse isolamento funciona — estão na <a class="ln" href="#guias">base de conhecimento</a>, nas categorias <strong>Método &amp; Governança</strong> e <strong>Sistema &amp; Operações</strong>.</p>
+
+      <div class="call rail"><span class="lbl">Regra de ouro</span><p>Se você está prestes a pedir para uma única sessão "implementar tudo" de uma vez — pare. Pergunte primeiro: isso são domínios diferentes? Se a resposta é sim, abra mais de um terminal.</p></div>
+    </section>
+
+    <!-- MCP MAP -->
+    <section id="mcp">
+      <div class="eyebrow"><span class="n">·</span>Mapa das ferramentas</div>
+      <h2>Sete servidores, cada um dono de um assunto</h2>
+      <p>Toda capacidade do Ukar chega às sessões via <strong>servidores de ferramentas</strong> (protocolo MCP). Não é uma API gigante e plana — é sete conjuntos coerentes, cada um responsável por um pedaço do problema. Isso é curadoria, não bula: para o inventário completo de uma tool específica, use a <a class="ln" href="#guias">base de conhecimento</a> ou peça à sessão para perguntar sozinha (<code>rag_oracle-search</code>).</p>
+      <div class="map">
+        <div class="srv"><h4>ukar-kanban</h4><div class="dom">O board e a governança do processo — cards, sprints, épicos, gates de qualidade, despacho de tarefas em paralelo.</div><div class="tls"><code>kanban_*</code> · <code>cardtask_*</code> · <code>sidetask_*</code> · <code>swarm_*</code></div></div>
+        <div class="srv"><h4>ukar-workspace</h4><div class="dom">Ciclo de vida da sessão, memória de longo prazo (o que o time já aprendeu), roadmap, custo em tokens.</div><div class="tls"><code>workspace_*</code> · <code>context_*</code> · <code>workspace_kb-*</code> / <code>tip-*</code> · <code>roadmap_*</code> · <code>token_*</code></div></div>
+        <div class="srv"><h4>ukar-code</h4><div class="dom">O código em si — mapa de dependências, edição cirúrgica de arquivos, navegação de símbolos, especificações.</div><div class="tls"><code>domainmap_*</code> · <code>file_*</code> · <code>vault_*</code> · <code>lsp_*</code> · <code>sdd_*</code> · <code>handoff_*</code> · <code>agent_*</code></div></div>
+        <div class="srv"><h4>ukar-data</h4><div class="dom">Busca semântica e dados estruturados — a base de conhecimento operacional, arquivos de config tipados.</div><div class="tls"><code>rag_*</code> · <code>rag_oracle-*</code> · acessores <code>json/yaml/toml/xml</code></div></div>
+        <div class="srv"><h4>ukar-infra</h4><div class="dom">Infraestrutura e deploy — provisionamento, manifests, pipelines, Azure DevOps, nuvem.</div><div class="tls"><code>iac_*</code> · <code>deploy_*</code> · <code>terraform_*</code> · <code>icg_*</code> · <code>azure-*</code> · <code>gcp-*</code></div></div>
+        <div class="srv"><h4>ukar-system</h4><div class="dom">Execução de comandos, automação de sequências repetitivas, diagnóstico do ambiente local.</div><div class="tls"><code>system_bash*</code> · <code>pty_*</code> · <code>runbook_*</code> · <code>healthcheck</code></div></div>
+        <div class="srv"><h4>ukar-security</h4><div class="dom">Controle de acesso — políticas de quem pode fazer o quê.</div><div class="tls"><code>rbac_policy-*</code></div></div>
+      </div>
+      <div class="call rail"><span class="lbl">Como uma sessão decide qual usar</span><p>A regra é rotear pela <em>intenção</em>, não pelo nome. Card e board → <code>ukar-kanban</code>. Lembrar de algo já resolvido antes → <code>ukar-workspace</code>. Achar onde algo está no código → <code>ukar-code</code>. Perguntar "qual ferramenta eu uso para X" → busca semântica em <code>ukar-data</code>. Infra/nuvem → <code>ukar-infra</code>. Rodar um comando → <code>ukar-system</code>.</p></div>
+    </section>
+
+    <!-- TRILHAS -->
+    <section id="trilhas">
+      <div class="eyebrow"><span class="n">·</span>Por onde seguir</div>
+      <h2>Trilhas por perfil</h2>
+      <div class="trails">
+        <div class="trail">
+          <h3>Eu escrevo código</h3>
+          <p class="who">Developer, abrindo sessões de Claude Code todos os dias</p>
+          <ol class="steps">
+            <li><b>Leia o Método</b><span>Entenda a lógica de sessões por domínio antes de abrir o primeiro terminal.</span></li>
+            <li><b>Encontre seu card</b><span>Todo trabalho nasce de um card no board — nunca edite código sem um em <code>doing</code>.</span></li>
+            <li><b>Use o mapa de ferramentas</b><span>Rotina diária: kanban para o processo, domainmap/RAG para achar código, file tools para editar cirurgicamente.</span></li>
+            <li><b>Consulte a base de conhecimento</b><span>Problema repetido ou desconhecido → procure na <a class="ln" href="#guias">Oracle guides</a> antes de tentar às cegas.</span></li>
+          </ol>
+        </div>
+        <div class="trail">
+          <h3>Eu acompanho o resultado</h3>
+          <p class="who">Product owner, stakeholder, alguém que não vai tocar em código</p>
+          <ol class="steps">
+            <li><b>O board é a fonte da verdade</b><span>Cada card tem status, critérios de aceite e histórico — não precisa perguntar "como está" no chat.</span></li>
+            <li><b>Roadmap e custo são visíveis</b><span>Progresso por épico/release e o custo em tokens/US$ de cada entrega são consultáveis, não é caixa preta.</span></li>
+            <li><b>Governança é automática, não confiança</b><span>O sistema impõe as regras (sem card, sem edição; sem critério de aceite cumprido, sem "pronto") — você não depende de disciplina manual do time.</span></li>
+          </ol>
+        </div>
+      </div>
+    </section>
+
+    <!-- ORACLE GUIDES READER -->
+    <section id="guias">
+      <div class="eyebrow"><span class="n">·</span>Base de conhecimento</div>
+      <h2>Oracle guides — a documentação operacional do Ukar</h2>
+      <p>Cada guia abaixo documenta um assunto específico com precisão — parâmetros, exemplos, erros comuns, o que não fazer. É a mesma base que as sessões de agente consultam quando ficam em dúvida (<code>rag_oracle-search</code>); aqui ela fica navegável e legível por qualquer pessoa. Use a busca ou explore por categoria.</p>
+      <div class="browser">
+        <div class="browser-nav">
+          <input class="browser-search" id="gsearch" type="search" placeholder="Buscar guia ou tag…" autocomplete="off">
+          <div id="gcats"></div>
+        </div>
+        <div class="browser-content" id="gcontent">
+          <div class="gc-empty">Escolha um guia na lista à esquerda.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- AVANÇADO -->
+    <section id="avancado">
+      <div class="eyebrow"><span class="n">·</span>Tópicos avançados</div>
+      <h2>Recursos que não têm guia dedicado (ainda)</h2>
+
+      <h3>/goal — persiga um objetivo sem aprovar cada passo</h3>
+      <p><code>/goal</code> é um recurso nativo do Claude Code: você declara uma condição de conclusão e a sessão roda turnos automaticamente até um verificador confirmar que ela foi atingida. Útil para tarefas longas e bem definidas dentro de <strong>um domínio</strong> — não substitui a decomposição em cards quando o trabalho cruza domínios.</p>
+      <pre><span class="k">/goal</span> &lt;condição mensurável e verificável&gt;
+<span class="k">/goal</span>              <span class="c"># mostra o objetivo atual</span>
+<span class="k">/goal</span> clear        <span class="c"># cancela</span></pre>
+
+      <h3>Modelo de branches</h3>
+      <p>Fluxo por card, direto na branch de integração (<code>dev</code>) — sem PR por card. Pull request só existe na promoção entre estágios (<code>dev → staging → main</code>). <code>main</code> nunca recebe push direto e nunca sem aprovação humana explícita.</p>
+
+      <h3>Isolamento de sessões paralelas: worktree × ambiente isolado</h3>
+      <p>Quando várias sessões editam <strong>arquivos</strong> em caminhos diferentes, um <em>git worktree</em> por sessão mantém cada checkout isolado de forma leve e barata.</p>
+    </section>
+
+    <p class="foot" style="max-width:none">Ukar — Ukar · guia para humanos · projeto Ukar. Base de conhecimento gerada a partir de <code>docs/oracle-guides/</code> — para regenerar após atualizar os guias: <code>node scripts/build-tutorial.js</code>.</p>
+
+   </div>
+  </main>
+</div>
+
+<script>
+window.UKAR_ORACLE_GUIDES = /*__UKAR_ORACLE_GUIDES__*/[]/*__END_UKAR_ORACLE_GUIDES__*/;
+</script>
+<script>
+(function(){
+  // ── nav toggle + scrollspy (unchanged behavior from previous tutorial) ──
+  var t=document.getElementById('navtoggle'),s=document.getElementById('side');
+  if(t){t.addEventListener('click',function(){var o=s.classList.toggle('open');t.setAttribute('aria-expanded',o);});}
+  var links=[].slice.call(document.querySelectorAll('.side a'));
+  var map={};links.forEach(function(a){var id=a.getAttribute('href').slice(1);map[id]=a;});
+  var secs=[].slice.call(document.querySelectorAll('section[id]'));
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(es){
+      es.forEach(function(e){
+        if(e.isIntersecting){links.forEach(function(a){a.classList.remove('on');});
+          var a=map[e.target.id];if(a)a.classList.add('on');}
+      });
+    },{rootMargin:'-10% 0px -80% 0px',threshold:0});
+    secs.forEach(function(x){io.observe(x);});
+  }
+  links.forEach(function(a){a.addEventListener('click',function(){if(s.classList.contains('open')){s.classList.remove('open');t.setAttribute('aria-expanded',false);}});});
+})();
+</script>
+<script>
+(function(){
+  // ── minimal markdown renderer (headings, bold/italic, inline code, fences, lists) ──
+  function esc(x){return x.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+  function inline(s){
+    s=esc(s);
+    s=s.replace(/`([^`]+)`/g,'<code>$1</code>');
+    s=s.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>');
+    s=s.replace(/(^|[^*])\*([^*]+)\*($|[^*])/g,'$1<em>$2</em>$3');
+    s=s.replace(/\[([^\]]+)\]\(([^)]+)\)/g,'<a class="ln" href="$2" target="_blank" rel="noopener">$1</a>');
+    return s;
+  }
+  function renderMarkdown(md){
+    var lines=md.replace(/\r\n/g,'\n').split('\n');
+    var html=[],i=0,inList=false;
+    function closeList(){if(inList){html.push('</ul>');inList=false;}}
+    while(i<lines.length){
+      var line=lines[i];
+      if(/^```/.test(line)){
+        var lang=line.replace(/^```/,'').trim();
+        var body=[];i++;
+        while(i<lines.length && !/^```/.test(lines[i])){body.push(lines[i]);i++;}
+        i++;
+        closeList();
+        html.push('<pre><code>'+esc(body.join('\n'))+'</code></pre>');
+        continue;
+      }
+      var h=line.match(/^(#{1,4})\s+(.*)$/);
+      if(h){
+        closeList();
+        var lvl=Math.min(h[1].length,3);
+        html.push('<h'+lvl+'>'+inline(h[2])+'</h'+lvl+'>');
+        i++;continue;
+      }
+      if(/^\s*[-*]\s+/.test(line)){
+        if(!inList){html.push('<ul>');inList=true;}
+        html.push('<li>'+inline(line.replace(/^\s*[-*]\s+/,''))+'</li>');
+        i++;continue;
+      }
+      if(/^\s*$/.test(line)){closeList();i++;continue;}
+      closeList();
+      html.push('<p>'+inline(line)+'</p>');
+      i++;
+    }
+    closeList();
+    return html.join('\n');
+  }
+
+  // ── guide browser ──
+  var GUIDES=window.UKAR_ORACLE_GUIDES||[];
+  var byCat={};
+  GUIDES.forEach(function(g){(byCat[g.category]=byCat[g.category]||[]).push(g);});
+  var catsEl=document.getElementById('gcats');
+  var contentEl=document.getElementById('gcontent');
+  var searchEl=document.getElementById('gsearch');
+  var order=Object.keys(byCat).sort(function(a,b){return byCat[b].length-byCat[a].length;});
+
+  function guideMatches(g,q){
+    if(!q)return true;
+    q=q.toLowerCase();
+    return (g.title.toLowerCase().indexOf(q)>=0) ||
+           (g.slug.toLowerCase().indexOf(q)>=0) ||
+           (g.tags||[]).join(' ').toLowerCase().indexOf(q)>=0;
+  }
+
+  function renderList(q){
+    catsEl.innerHTML='';
+    order.forEach(function(cat){
+      var items=byCat[cat].filter(function(g){return guideMatches(g,q);});
+      if(!items.length)return;
+      var det=document.createElement('details');
+      det.className='bcat';
+      if(q)det.open=true;
+      var sum=document.createElement('summary');
+      sum.innerHTML=cat+' <span class="cnt">('+items.length+')</span>';
+      det.appendChild(sum);
+      var wrap=document.createElement('div');
+      wrap.className='glist';
+      items.sort(function(a,b){return a.title.localeCompare(b.title);}).forEach(function(g){
+        var btn=document.createElement('button');
+        btn.className='gitem';
+        btn.textContent=g.title;
+        btn.dataset.slug=g.slug;
+        btn.addEventListener('click',function(){selectGuide(g.slug);});
+        wrap.appendChild(btn);
+      });
+      det.appendChild(wrap);
+      catsEl.appendChild(det);
+    });
+  }
+
+  function selectGuide(slug){
+    var g=GUIDES.filter(function(x){return x.slug===slug;})[0];
+    if(!g)return;
+    [].slice.call(document.querySelectorAll('.gitem')).forEach(function(b){
+      b.classList.toggle('on',b.dataset.slug===slug);
+    });
+    var tags=(g.tags||[]).slice(0,8).map(function(t){return '<span class="gc-tag">'+t+'</span>';}).join('');
+    contentEl.innerHTML='<div class="gc"><h1>'+g.title+'</h1><div class="gc-meta">'+tags+'</div>'+renderMarkdown(g.body)+'</div>';
+    contentEl.scrollTop=0;
+    if(history.replaceState)history.replaceState(null,'','#guias/'+slug);
+  }
+
+  searchEl.addEventListener('input',function(){renderList(searchEl.value.trim());});
+  renderList('');
+
+  var initial=(location.hash||'').match(/^#guias\/(.+)$/);
+  if(initial)selectGuide(decodeURIComponent(initial[1]));
+})();
+</script>
+
+</body>
+</html>

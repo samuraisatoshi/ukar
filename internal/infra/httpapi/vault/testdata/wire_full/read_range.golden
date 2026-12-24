@@ -1,0 +1,2 @@
+status=200
+{"path":"<ROOT>/code.go","total_lines":32,"returned_lines":5,"offset":2,"limit":5,"has_more":true,"content":"2: \n3: // F1 does work 1.\n4: func F1() int {\n5: \treturn 1\n6: }"}

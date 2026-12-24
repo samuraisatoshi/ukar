@@ -1,0 +1,16 @@
+# winget default-locale manifest TEMPLATE — placeholders filled by render.sh.
+PackageIdentifier: Ukar.UkarCore
+PackageVersion: "@VERSION@"
+PackageLocale: en-US
+Publisher: Ukar
+PublisherUrl: https://github.com/samuraisatoshi/ukar
+PackageName: ukar-core
+PackageUrl: https://github.com/samuraisatoshi/ukar
+License: LicenseRef-Ukar-MITNC-1.0
+ShortDescription: Ukar core — LLM-agnostic agentic software engine.
+Tags:
+  - agentic
+  - llm
+  - developer-tools
+ManifestType: defaultLocale
+ManifestVersion: 1.6.0

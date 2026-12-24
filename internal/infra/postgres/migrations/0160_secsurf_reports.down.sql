@@ -1,0 +1,2 @@
+-- 0160 down (CD-SECSURF-EVALUATOR).
+DROP TABLE IF EXISTS secsurf_reports;

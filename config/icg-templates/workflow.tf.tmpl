@@ -1,0 +1,7 @@
+resource "google_workflows_workflow" "{{.Name}}" {
+  name     = "{{.Name}}"
+  region   = "{{if .Meta.region}}{{.Meta.region}}{{else}}us-central1{{end}}"
+{{if .Meta.project}}  project  = "{{.Meta.project}}"
+{{end}}
+{{if .Meta.service_account}}  service_account = "{{.Meta.service_account}}"
+{{end}}}

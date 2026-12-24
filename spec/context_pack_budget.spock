@@ -1,0 +1,183 @@
+// ContextPack strict budget, tenant isolation, idempotent ontology projection,
+// and consolidated core-profile action validation.
+
+type Workspace;
+
+const BUDGET: 1..=6;
+const BUG_SKIP_BUDGET_CHECK: Bool;
+const BUG_CROSS_WS_BLEND: Bool;
+const BUG_ACCEPT_UNKNOWN_ACTION: Bool;
+
+struct State {
+    used_tokens: Map<Workspace, 0..=10>,
+    leaked: Bool,
+    projected_count: Map<Workspace, 0..=2>,
+    source_seen: Map<Workspace, Bool>,
+    bad_action_accepted: Bool,
+    pack_pending: Map<Workspace, Bool>,
+    pack_ready: Map<Workspace, Bool>,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            used_tokens: { w -> 0 for w: Workspace },
+            leaked: false,
+            projected_count: { w -> 0 for w: Workspace },
+            source_seen: { w -> false for w: Workspace },
+            bad_action_accepted: false,
+            pack_pending: { w -> false for w: Workspace },
+            pack_ready: { w -> false for w: Workspace },
+        }
+    }
+
+    action request_pack(self, w: Workspace) -> State {
+        require !self.pack_pending[w];
+        Self {
+            ..self,
+            pack_pending: self.pack_pending.update(w, true),
+            pack_ready: self.pack_ready.update(w, false),
+        }
+    }
+
+    action add_pack_item(self, w: Workspace, cost: 1..=3) -> State {
+        require self.pack_pending[w];
+        let next_used = self.used_tokens[w] + cost;
+        require BUG_SKIP_BUDGET_CHECK || next_used <= BUDGET;
+        require next_used <= 10;
+        let other_leak = BUG_CROSS_WS_BLEND;
+        Self {
+            ..self,
+            used_tokens: self.used_tokens.update(w, next_used),
+            leaked: self.leaked || other_leak,
+        }
+    }
+
+    action finalize_pack(self, w: Workspace) -> State {
+        require self.pack_pending[w];
+        Self {
+            ..self,
+            pack_pending: self.pack_pending.update(w, false),
+            pack_ready: self.pack_ready.update(w, true),
+        }
+    }
+
+    action project_memory(self, w: Workspace) -> State {
+        let already = self.source_seen[w];
+        let next_cnt = if already { self.projected_count[w] } else { 1 };
+        Self {
+            ..self,
+            source_seen: self.source_seen.update(w, true),
+            projected_count: self.projected_count.update(w, next_cnt),
+        }
+    }
+
+    action call_unknown_action(self) -> State {
+        require BUG_ACCEPT_UNKNOWN_ACTION;
+        Self {
+            ..self,
+            bad_action_accepted: true,
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            any w: Workspace { self.request_pack(w) },
+            any w: Workspace { any c: 1..=3 { self.add_pack_item(w, c) } },
+            any w: Workspace { self.finalize_pack(w) },
+            any w: Workspace { self.project_memory(w) },
+            self.call_unknown_action(),
+        }
+    }
+
+    action next_fair(self) -> State {
+        any {
+            any w: Workspace { self.request_pack(w) },
+            any w: Workspace { self.finalize_pack(w) },
+            self.stutter(),
+        }
+    }
+
+    fn budget_never_exceeded(self) -> Bool {
+        all w: Workspace { self.used_tokens[w] <= BUDGET }
+    }
+
+    fn no_cross_ws_leak(self) -> Bool {
+        !self.leaked
+    }
+
+    fn projection_idempotent(self) -> Bool {
+        all w: Workspace { self.projected_count[w] <= 1 }
+    }
+
+    fn unknown_action_rejected(self) -> Bool {
+        !self.bad_action_accepted
+    }
+
+    fn eventually_pack_ready() -> Temporal {
+        all w: Workspace {
+            leads_to(
+                fn(s: State) { s.pack_pending[w] },
+                fn(s: State) { s.pack_ready[w] },
+            )
+        }
+    }
+}
+
+model safe_model {
+    type Workspace = {w1, w2};
+    const BUDGET = 4;
+    const BUG_SKIP_BUDGET_CHECK = false;
+    const BUG_CROSS_WS_BLEND = false;
+    const BUG_ACCEPT_UNKNOWN_ACTION = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::budget_never_exceeded,
+        State::no_cross_ws_leak,
+        State::projection_idempotent,
+        State::unknown_action_rejected,
+    ];
+    deadlock = false;
+}
+
+model trace_model {
+    ..safe_model;
+}
+
+model liveness_model {
+    type Workspace = {w1};
+    const BUDGET = 4;
+    const BUG_SKIP_BUDGET_CHECK = false;
+    const BUG_CROSS_WS_BLEND = false;
+    const BUG_ACCEPT_UNKNOWN_ACTION = false;
+    init = State::init;
+    next = State::next_fair;
+    fairness = [
+        all w: Workspace { weakly_fair(fn(s: State) { s.finalize_pack(w) }) },
+    ];
+    properties = [State::eventually_pack_ready];
+    deadlock = false;
+}
+
+model bug_skip_budget {
+    ..safe_model;
+    const BUG_SKIP_BUDGET_CHECK = true;
+    expect = invariant(State::budget_never_exceeded);
+}
+
+model bug_cross_ws_blend {
+    ..safe_model;
+    const BUG_CROSS_WS_BLEND = true;
+    expect = invariant(State::no_cross_ws_leak);
+}
+
+model bug_accept_unknown_action {
+    ..safe_model;
+    const BUG_ACCEPT_UNKNOWN_ACTION = true;
+    expect = invariant(State::unknown_action_rejected);
+}

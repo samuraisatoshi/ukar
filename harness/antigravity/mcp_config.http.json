@@ -1,0 +1,25 @@
+{
+  "mcpServers": {
+    "ukar-code": {
+      "serverUrl": "http://127.0.0.1:6583/mcp/code?tool_style=underscore"
+    },
+    "ukar-data": {
+      "serverUrl": "http://127.0.0.1:6583/mcp/data?tool_style=underscore"
+    },
+    "ukar-infra": {
+      "serverUrl": "http://127.0.0.1:6583/mcp/infra?tool_style=underscore"
+    },
+    "ukar-kanban": {
+      "serverUrl": "http://127.0.0.1:6583/mcp/kanban?tool_style=underscore"
+    },
+    "ukar-workspace": {
+      "serverUrl": "http://127.0.0.1:6583/mcp/workspace?tool_style=underscore"
+    },
+    "ukar-system": {
+      "serverUrl": "http://127.0.0.1:6583/mcp/system?tool_style=underscore"
+    },
+    "ukar-security": {
+      "serverUrl": "http://127.0.0.1:6583/mcp/security?tool_style=underscore"
+    }
+  }
+}

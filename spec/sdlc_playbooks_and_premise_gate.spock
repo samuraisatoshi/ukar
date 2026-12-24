@@ -1,0 +1,508 @@
+// Hardened task-typed SDLC playbooks, measured epistemic evidence, premise
+// non-recycling, antagonist TOCTOU hash binding, cross-vendor judging,
+// fail-closed indeterminate verdicts, and formal sync-SHA drift gating.
+
+type WorkType =
+    | Feature
+    | BugFix
+    | Refactoring
+    | Perf
+
+type StepStatus =
+    | Pending
+    | Done
+    | SkippedNoReason
+    | SkippedWithReason
+
+type EvidenceKind =
+    | EvidenceNone
+    | Guess
+    | Inferred
+    | Measured
+
+type Vendor =
+    | VendorGrok
+    | VendorAnthropic
+    | VendorLocalMagnitude
+
+type Verdict =
+    | VerdictNone
+    | NotRefuted
+    | Refuted
+    | Indeterminate
+
+type CardPhase =
+    | Doing
+    | PremiseCheckRequired
+    | Review
+    | Tested
+    | Done
+
+type Hash = 0..=1;
+
+const BUG_ALLOW_SILENT_SKIP: Bool;
+const BUG_ALLOW_BLIND_THIRD_RETRY: Bool;
+const BUG_SAME_VENDOR_JUDGE: Bool;
+const BUG_INDETERMINATE_CLEARS_REVIEW: Bool;
+const BUG_TOCTOU_STALE_VERDICT: Bool;
+const BUG_GUESS_SATISFIES_PROOF: Bool;
+const BUG_RECYCLE_BROKEN_PREMISE: Bool;
+const BUG_IGNORE_FORMAL_DRIFT: Bool;
+
+struct State {
+    work_type: WorkType,
+    type_step: StepStatus,
+    proof_evidence: EvidenceKind,
+    decision_cited: Bool,
+    author_vendor: Vendor,
+    has_judge: Bool,
+    judge_vendor: Vendor,
+    verdict: Verdict,
+    artifact_hash: Hash,
+    judged_hash: Hash,
+    sync_sha: Hash,
+    premise_id: Hash,
+    failed_premise_id: Hash,
+    consecutive_failures: 0..=2,
+    phase: CardPhase,
+    premise_verified: Bool,
+    blind_third_retry: Bool,
+    recycled_broken_premise: Bool,
+    seen_premise_recovery: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            work_type: BugFix,
+            type_step: Pending,
+            proof_evidence: EvidenceNone,
+            decision_cited: false,
+            author_vendor: VendorGrok,
+            has_judge: false,
+            judge_vendor: VendorLocalMagnitude,
+            verdict: VerdictNone,
+            artifact_hash: 0,
+            judged_hash: 0,
+            sync_sha: 0,
+            premise_id: 0,
+            failed_premise_id: 0,
+            consecutive_failures: 0,
+            phase: Doing,
+            premise_verified: false,
+            blind_third_retry: false,
+            recycled_broken_premise: false,
+            seen_premise_recovery: false,
+        }
+    }
+
+    action select_work_type(self, wt: WorkType, author: Vendor) -> State {
+        require self.phase == Doing && self.type_step == Pending;
+        require self.proof_evidence == EvidenceNone && !self.has_judge && self.consecutive_failures == 0;
+        Self {
+            ..self,
+            work_type: wt,
+            author_vendor: author,
+        }
+    }
+
+    action complete_type_step(self) -> State {
+        require self.phase == Doing && self.type_step == Pending;
+        Self {
+            ..self,
+            type_step: Done,
+        }
+    }
+
+    action skip_type_step(self, has_reason: Bool) -> State {
+        require self.phase == Doing && self.type_step == Pending;
+        Self {
+            ..self,
+            type_step: if has_reason { SkippedWithReason } else { SkippedNoReason },
+        }
+    }
+
+    action record_proof_evidence(self, ev: EvidenceKind) -> State {
+        require self.phase == Doing && ev != EvidenceNone;
+        Self {
+            ..self,
+            proof_evidence: ev,
+        }
+    }
+
+    action cite_principle_with_decision(self) -> State {
+        require self.phase == Doing && !self.decision_cited;
+        Self {
+            ..self,
+            decision_cited: true,
+        }
+    }
+
+    action modify_artifact(self) -> State {
+        require self.phase == Doing || self.phase == Review;
+        let next_h = if self.artifact_hash == 0 { 1 } else { 0 };
+        Self {
+            ..self,
+            artifact_hash: next_h,
+        }
+    }
+
+    action sync_formal_spec(self) -> State {
+        require self.sync_sha != self.artifact_hash;
+        Self {
+            ..self,
+            sync_sha: self.artifact_hash,
+        }
+    }
+
+    action validation_fail(self) -> State {
+        require self.phase == Doing && self.consecutive_failures < 2;
+        let next_fails = self.consecutive_failures + 1;
+        let next_phase = if next_fails == 2 { PremiseCheckRequired } else { Doing };
+        let next_failed_p = if next_fails == 2 { self.premise_id } else { self.failed_premise_id };
+        Self {
+            ..self,
+            consecutive_failures: next_fails,
+            phase: next_phase,
+            failed_premise_id: next_failed_p,
+        }
+    }
+
+    action retry_attempt(self) -> State {
+        let locked = self.consecutive_failures == 2;
+        require (self.phase == Doing && !locked) || (BUG_ALLOW_BLIND_THIRD_RETRY && locked);
+        Self {
+            ..self,
+            blind_third_retry: self.blind_third_retry || locked,
+        }
+    }
+
+    action verify_root_premise(self, next_premise: Hash) -> State {
+        require self.phase == PremiseCheckRequired;
+        let recycled = next_premise == self.failed_premise_id;
+        require BUG_RECYCLE_BROKEN_PREMISE || !recycled;
+        Self {
+            ..self,
+            premise_id: next_premise,
+            consecutive_failures: 0,
+            premise_verified: true,
+            recycled_broken_premise: self.recycled_broken_premise || recycled,
+            phase: Doing,
+            seen_premise_recovery: true,
+        }
+    }
+
+    action enter_review(self) -> State {
+        require self.phase == Doing;
+        let step_ok = self.type_step == Done || self.type_step == SkippedWithReason;
+        let proof_ok = self.proof_evidence == Measured ||
+            (BUG_GUESS_SATISFIES_PROOF && self.proof_evidence == Guess);
+        require BUG_ALLOW_SILENT_SKIP || (step_ok && proof_ok && self.decision_cited);
+        Self {
+            ..self,
+            phase: Review,
+            has_judge: false,
+            verdict: VerdictNone,
+        }
+    }
+
+    action run_antagonist(self, judge: Vendor, v: Verdict) -> State {
+        require self.phase == Review && v != VerdictNone;
+        require BUG_SAME_VENDOR_JUDGE || judge != self.author_vendor;
+        if v == Refuted && self.consecutive_failures < 2 {
+            let next_fails = self.consecutive_failures + 1;
+            let next_phase = if next_fails == 2 { PremiseCheckRequired } else { Doing };
+            let next_failed_p = if next_fails == 2 { self.premise_id } else { self.failed_premise_id };
+            Self {
+                ..self,
+                has_judge: true,
+                judge_vendor: judge,
+                verdict: v,
+                judged_hash: self.artifact_hash,
+                consecutive_failures: next_fails,
+                phase: next_phase,
+                failed_premise_id: next_failed_p,
+            }
+        } else {
+            Self {
+                ..self,
+                has_judge: true,
+                judge_vendor: judge,
+                verdict: v,
+                judged_hash: self.artifact_hash,
+            }
+        }
+    }
+
+    action enter_tested(self) -> State {
+        require self.phase == Review;
+        let verdict_ok = self.verdict == NotRefuted ||
+            (BUG_INDETERMINATE_CLEARS_REVIEW && self.verdict == Indeterminate);
+        let hash_ok = BUG_TOCTOU_STALE_VERDICT || self.judged_hash == self.artifact_hash;
+        let drift_ok = BUG_IGNORE_FORMAL_DRIFT || self.sync_sha == self.artifact_hash;
+        require verdict_ok && hash_ok && drift_ok;
+        Self {
+            ..self,
+            phase: Tested,
+        }
+    }
+
+    action enter_done(self) -> State {
+        require self.phase == Tested;
+        let verdict_ok = BUG_INDETERMINATE_CLEARS_REVIEW || self.verdict == NotRefuted;
+        let hash_ok = BUG_TOCTOU_STALE_VERDICT || self.judged_hash == self.artifact_hash;
+        let drift_ok = BUG_IGNORE_FORMAL_DRIFT || self.sync_sha == self.artifact_hash;
+        require verdict_ok && hash_ok && drift_ok;
+        Self {
+            ..self,
+            phase: Done,
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            any wt: WorkType {
+                any a: Vendor { self.select_work_type(wt, a) }
+            },
+            self.complete_type_step(),
+            self.skip_type_step(true),
+            self.skip_type_step(false),
+            self.record_proof_evidence(Guess),
+            self.record_proof_evidence(Inferred),
+            self.record_proof_evidence(Measured),
+            self.cite_principle_with_decision(),
+            self.modify_artifact(),
+            self.sync_formal_spec(),
+            self.validation_fail(),
+            self.retry_attempt(),
+            self.verify_root_premise(0),
+            self.verify_root_premise(1),
+            self.enter_review(),
+            any j: Vendor {
+                any v: Verdict { self.run_antagonist(j, v) }
+            },
+            self.enter_tested(),
+            self.enter_done(),
+            self.stutter(),
+        }
+    }
+
+    action validation_fail_once(self) -> State {
+        require !self.premise_verified;
+        self.validation_fail()
+    }
+
+    action next_fair(self) -> State {
+        any {
+            self.complete_type_step(),
+            self.record_proof_evidence(Measured),
+            self.cite_principle_with_decision(),
+            self.validation_fail_once(),
+            self.verify_root_premise(1),
+            self.enter_review(),
+            self.run_antagonist(VendorLocalMagnitude, NotRefuted),
+            self.enter_tested(),
+            self.enter_done(),
+            self.stutter(),
+        }
+    }
+
+    // Safety 1: no silent skip, unmeasured proof, or missing decision citation past Doing.
+    fn no_silent_skip(self) -> Bool {
+        let past_doing = self.phase == Review || self.phase == Tested || self.phase == Done;
+        let step_ok = self.type_step == Done || self.type_step == SkippedWithReason;
+        past_doing ==> (step_ok && self.proof_evidence == Measured && self.decision_cited)
+    }
+
+    // Safety 2: no third blind retry occurs once consecutive_failures reaches 2.
+    fn premise_gate_enforced(self) -> Bool {
+        !self.blind_third_retry
+    }
+
+    // Safety 3: premise verification after lockout must change the hypothesis ID.
+    fn premise_must_change_after_lock(self) -> Bool {
+        !self.recycled_broken_premise
+    }
+
+    // Safety 4: antagonist judge always belongs to a distinct vendor from author.
+    fn cross_vendor_judge(self) -> Bool {
+        self.has_judge ==> (self.judge_vendor != self.author_vendor)
+    }
+
+    // Safety 5: indeterminate verdicts never clear Review into Tested or Done.
+    fn indeterminate_never_clears(self) -> Bool {
+        (self.phase == Tested || self.phase == Done) ==> (self.verdict == NotRefuted)
+    }
+
+    // Safety 6: Tested/Done approval matches the exact artifact hash judged by Antagonist.
+    fn no_antagonist_toctou(self) -> Bool {
+        (self.phase == Tested || self.phase == Done) ==>
+            (self.verdict == NotRefuted && self.judged_hash == self.artifact_hash)
+    }
+
+    // Safety 7: formal spec sync SHA matches artifact hash when entering Tested/Done.
+    fn no_formal_drift_in_tested(self) -> Bool {
+        (self.phase == Tested || self.phase == Done) ==> (self.sync_sha == self.artifact_hash)
+    }
+
+    // Safety 8: two consecutive failures always lock phase at PremiseCheckRequired.
+    fn premise_lock_sound(self) -> Bool {
+        (self.consecutive_failures == 2) ==> (self.phase == PremiseCheckRequired)
+    }
+
+    // Liveness: from PremiseCheckRequired, fair recovery reaches Done.
+    fn premise_recovers_to_done() -> Temporal {
+        leads_to(
+            fn(s: State) { s.phase == PremiseCheckRequired },
+            fn(s: State) { s.phase == Done },
+        )
+    }
+
+    // Negated witness predicates (expected to fail to prove reachability).
+    fn no_clean_bugfix_done(self) -> Bool {
+        !(self.work_type == BugFix && self.type_step == Done && self.phase == Done)
+    }
+
+    fn no_explicit_na_skip_done(self) -> Bool {
+        !(self.type_step == SkippedWithReason && self.phase == Done)
+    }
+
+    fn no_premise_recovery_done(self) -> Bool {
+        !(self.seen_premise_recovery && self.premise_verified && self.phase == Done)
+    }
+}
+
+model safe_model {
+    const BUG_ALLOW_SILENT_SKIP = false;
+    const BUG_ALLOW_BLIND_THIRD_RETRY = false;
+    const BUG_SAME_VENDOR_JUDGE = false;
+    const BUG_INDETERMINATE_CLEARS_REVIEW = false;
+    const BUG_TOCTOU_STALE_VERDICT = false;
+    const BUG_GUESS_SATISFIES_PROOF = false;
+    const BUG_RECYCLE_BROKEN_PREMISE = false;
+    const BUG_IGNORE_FORMAL_DRIFT = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_silent_skip,
+        State::premise_gate_enforced,
+        State::premise_must_change_after_lock,
+        State::cross_vendor_judge,
+        State::indeterminate_never_clears,
+        State::no_antagonist_toctou,
+        State::no_formal_drift_in_tested,
+        State::premise_lock_sound,
+    ];
+    deadlock = false;
+}
+
+model liveness_model {
+    const BUG_ALLOW_SILENT_SKIP = false;
+    const BUG_ALLOW_BLIND_THIRD_RETRY = false;
+    const BUG_SAME_VENDOR_JUDGE = false;
+    const BUG_INDETERMINATE_CLEARS_REVIEW = false;
+    const BUG_TOCTOU_STALE_VERDICT = false;
+    const BUG_GUESS_SATISFIES_PROOF = false;
+    const BUG_RECYCLE_BROKEN_PREMISE = false;
+    const BUG_IGNORE_FORMAL_DRIFT = false;
+    init = State::init;
+    next = State::next_fair;
+    fairness = [
+        weakly_fair(fn(s: State) { s.verify_root_premise(1) }),
+        weakly_fair(fn(s: State) { s.complete_type_step() }),
+        weakly_fair(fn(s: State) { s.record_proof_evidence(Measured) }),
+        weakly_fair(fn(s: State) { s.cite_principle_with_decision() }),
+        weakly_fair(fn(s: State) { s.enter_review() }),
+        weakly_fair(fn(s: State) { s.run_antagonist(VendorLocalMagnitude, NotRefuted) }),
+        weakly_fair(fn(s: State) { s.enter_tested() }),
+        weakly_fair(fn(s: State) { s.enter_done() }),
+    ];
+    properties = [State::premise_recovers_to_done];
+    invariants = [
+        State::no_silent_skip,
+        State::premise_gate_enforced,
+        State::premise_must_change_after_lock,
+        State::cross_vendor_judge,
+        State::indeterminate_never_clears,
+        State::no_antagonist_toctou,
+        State::no_formal_drift_in_tested,
+        State::premise_lock_sound,
+    ];
+    deadlock = false;
+}
+
+model trace_model {
+    ..safe_model;
+}
+
+// Eight negative mutation models proving every governance and TOCTOU invariant catches faults.
+model bug_allow_silent_skip {
+    ..safe_model;
+    const BUG_ALLOW_SILENT_SKIP = true;
+    expect = invariant(State::no_silent_skip);
+}
+
+model bug_allow_blind_third_retry {
+    ..safe_model;
+    const BUG_ALLOW_BLIND_THIRD_RETRY = true;
+    expect = invariant(State::premise_gate_enforced);
+}
+
+model bug_same_vendor_judge {
+    ..safe_model;
+    const BUG_SAME_VENDOR_JUDGE = true;
+    expect = invariant(State::cross_vendor_judge);
+}
+
+model bug_indeterminate_clears_review {
+    ..safe_model;
+    const BUG_INDETERMINATE_CLEARS_REVIEW = true;
+    expect = invariant(State::indeterminate_never_clears);
+}
+
+model bug_toctou_stale_verdict {
+    ..safe_model;
+    const BUG_TOCTOU_STALE_VERDICT = true;
+    expect = invariant(State::no_antagonist_toctou);
+}
+
+model bug_guess_satisfies_proof {
+    ..safe_model;
+    const BUG_GUESS_SATISFIES_PROOF = true;
+    expect = invariant(State::no_silent_skip);
+}
+
+model bug_recycle_broken_premise {
+    ..safe_model;
+    const BUG_RECYCLE_BROKEN_PREMISE = true;
+    expect = invariant(State::premise_must_change_after_lock);
+}
+
+model bug_ignore_formal_drift {
+    ..safe_model;
+    const BUG_IGNORE_FORMAL_DRIFT = true;
+    expect = invariant(State::no_formal_drift_in_tested);
+}
+
+// Three witness models confirming clean passage and recovery after premise change.
+model witness_clean_bugfix_to_done {
+    ..safe_model;
+    invariants = [State::no_clean_bugfix_done];
+    expect = invariant(State::no_clean_bugfix_done);
+}
+
+model witness_explicit_na_skip_to_done {
+    ..safe_model;
+    invariants = [State::no_explicit_na_skip_done];
+    expect = invariant(State::no_explicit_na_skip_done);
+}
+
+model witness_two_failures_premise_recovery {
+    ..safe_model;
+    invariants = [State::no_premise_recovery_done];
+    expect = invariant(State::no_premise_recovery_done);
+}

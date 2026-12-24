@@ -1,0 +1,578 @@
+// Hardened multi-runtime swarm worker lifecycle, bounded local pool semaphore,
+// worker-contract injection, in-flight scope confinement, and fresh fan-in
+// integration. Verified with 3 workers ({w1, w2, w3}) and MAX_LOCAL = 2.
+
+type Worker;
+
+type WtSlot = 0..=3;
+
+type Hash = 0..=1;
+
+type Pool =
+    | PoolNone
+    | CloudPool
+    | LocalPool
+
+type Phase =
+    | Idle
+    | Provisioned
+    | Running
+    | Reconciling
+    | Terminal
+
+const MAX_LOCAL: Int;
+const BUG_SHARE_WORKTREE: Bool;
+const BUG_IGNORE_LOCAL_SEMAPHORE: Bool;
+const BUG_LEAK_SLOT_ON_START_FAIL: Bool;
+const BUG_DOUBLE_TERMINAL_EVENT: Bool;
+const BUG_STOP_SERVER_WHILE_RUNNING: Bool;
+const BUG_SKIP_CONTRACT_INJECTION: Bool;
+const BUG_CROSS_WORKTREE_WRITE: Bool;
+const BUG_CROSS_TASK_MUTATION: Bool;
+const BUG_UNAUTHORIZED_SUBAGENT: Bool;
+const BUG_INTEGRATE_STALE_OR_FAILED: Bool;
+
+struct State {
+    phase: Map<Worker, Phase>,
+    pool: Map<Worker, Pool>,
+    wt: Map<Worker, WtSlot>,
+    contract_injected: Map<Worker, Bool>,
+    commit_hash: Map<Worker, Hash>,
+    validated_hash: Map<Worker, Hash>,
+    task_validated: Map<Worker, Bool>,
+    active_local: 0..=3,
+    terminal_events: Map<Worker, 0..=2>,
+    server_running: Bool,
+    run_sealed: Bool,
+    card_integrated: Bool,
+    subagents_blocked: Bool,
+    scope_violation: Bool,
+    subagent_violation: Bool,
+    seen_reconcile: Bool,
+    seen_start_fail: Bool,
+    seen_reuse_after_fail: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            phase: { w -> Idle for w: Worker },
+            pool: { w -> PoolNone for w: Worker },
+            wt: { w -> 0 for w: Worker },
+            contract_injected: { w -> false for w: Worker },
+            commit_hash: { w -> 0 for w: Worker },
+            validated_hash: { w -> 0 for w: Worker },
+            task_validated: { w -> false for w: Worker },
+            active_local: 0,
+            terminal_events: { w -> 0 for w: Worker },
+            server_running: false,
+            run_sealed: false,
+            card_integrated: false,
+            subagents_blocked: true,
+            scope_violation: false,
+            subagent_violation: false,
+            seen_reconcile: false,
+            seen_start_fail: false,
+            seen_reuse_after_fail: false,
+        }
+    }
+
+    action provision(self, w: Worker, slot: WtSlot, p: Pool) -> State {
+        require !self.run_sealed && self.phase[w] == Idle && slot != 0 && p != PoolNone;
+        let slot_free = all other: Worker { other == w || self.wt[other] != slot };
+        require BUG_SHARE_WORKTREE || slot_free;
+        require p != LocalPool || BUG_IGNORE_LOCAL_SEMAPHORE || self.active_local < MAX_LOCAL;
+        require self.active_local < 3 || p != LocalPool;
+        let next_local = if p == LocalPool { self.active_local + 1 } else { self.active_local };
+        Self {
+            ..self,
+            phase: self.phase.update(w, Provisioned),
+            pool: self.pool.update(w, p),
+            wt: self.wt.update(w, slot),
+            contract_injected: self.contract_injected.update(w, false),
+            active_local: next_local,
+            server_running: true,
+        }
+    }
+
+    action inject_contract(self, w: Worker) -> State {
+        require self.phase[w] == Provisioned && !self.contract_injected[w];
+        Self {
+            ..self,
+            contract_injected: self.contract_injected.update(w, true),
+        }
+    }
+
+    action start_session_ok(self, w: Worker) -> State {
+        require self.phase[w] == Provisioned;
+        require BUG_SKIP_CONTRACT_INJECTION || self.contract_injected[w];
+        Self {
+            ..self,
+            phase: self.phase.update(w, Running),
+            seen_reuse_after_fail: self.seen_reuse_after_fail || self.seen_start_fail,
+        }
+    }
+
+    action start_session_fail(self, w: Worker) -> State {
+        require self.phase[w] == Provisioned;
+        let was_local = self.pool[w] == LocalPool;
+        let next_local = if was_local && !BUG_LEAK_SLOT_ON_START_FAIL && self.active_local > 0 {
+            self.active_local - 1
+        } else {
+            self.active_local
+        };
+        Self {
+            ..self,
+            phase: self.phase.update(w, Idle),
+            pool: self.pool.update(w, PoolNone),
+            wt: self.wt.update(w, 0),
+            contract_injected: self.contract_injected.update(w, false),
+            active_local: next_local,
+            seen_start_fail: true,
+        }
+    }
+
+    action edit_worktree(self, w: Worker, target_wt: WtSlot) -> State {
+        require self.phase[w] == Running && target_wt != 0;
+        let cross = target_wt != self.wt[w];
+        require BUG_CROSS_WORKTREE_WRITE || !cross;
+        let next_hash = if self.commit_hash[w] == 0 { 1 } else { 0 };
+        Self {
+            ..self,
+            commit_hash: self.commit_hash.update(w, next_hash),
+            task_validated: self.task_validated.update(w, false),
+            scope_violation: self.scope_violation || cross,
+        }
+    }
+
+    action mutate_cardtask(self, w: Worker, target_w: Worker) -> State {
+        require self.phase[w] == Running;
+        let cross = target_w != w;
+        require BUG_CROSS_TASK_MUTATION || !cross;
+        Self {
+            ..self,
+            scope_violation: self.scope_violation || cross,
+        }
+    }
+
+    action spawn_subagent(self, w: Worker, read_only_allowed: Bool) -> State {
+        require self.phase[w] == Running;
+        let unauthorized = self.subagents_blocked && !read_only_allowed;
+        require BUG_UNAUTHORIZED_SUBAGENT || !unauthorized;
+        Self {
+            ..self,
+            subagent_violation: self.subagent_violation || unauthorized,
+        }
+    }
+
+    action validate_task(self, w: Worker) -> State {
+        require self.phase[w] == Running;
+        Self {
+            ..self,
+            validated_hash: self.validated_hash.update(w, self.commit_hash[w]),
+            task_validated: self.task_validated.update(w, true),
+        }
+    }
+
+    action session_answer_lost(self, w: Worker) -> State {
+        require self.phase[w] == Provisioned;
+        Self {
+            ..self,
+            phase: self.phase.update(w, Reconciling),
+            seen_reconcile: true,
+        }
+    }
+
+    action reconcile_by_tag(self, w: Worker) -> State {
+        require self.phase[w] == Reconciling && self.terminal_events[w] < 2;
+        let next_local = if self.pool[w] == LocalPool && self.active_local > 0 {
+            self.active_local - 1
+        } else {
+            self.active_local
+        };
+        Self {
+            ..self,
+            phase: self.phase.update(w, Terminal),
+            pool: self.pool.update(w, PoolNone),
+            wt: self.wt.update(w, 0),
+            active_local: next_local,
+            terminal_events: self.terminal_events.update(w, self.terminal_events[w] + 1),
+        }
+    }
+
+    action finish_or_abort(self, w: Worker) -> State {
+        let can_finish = self.phase[w] == Running || (BUG_DOUBLE_TERMINAL_EVENT && self.phase[w] == Terminal);
+        require can_finish && self.terminal_events[w] < 2;
+        let next_local = if self.pool[w] == LocalPool && self.active_local > 0 {
+            self.active_local - 1
+        } else {
+            self.active_local
+        };
+        Self {
+            ..self,
+            phase: self.phase.update(w, Terminal),
+            pool: self.pool.update(w, PoolNone),
+            wt: self.wt.update(w, 0),
+            active_local: next_local,
+            terminal_events: self.terminal_events.update(w, self.terminal_events[w] + 1),
+        }
+    }
+
+    action seal_run(self) -> State {
+        require !self.run_sealed;
+        Self {
+            ..self,
+            run_sealed: true,
+        }
+    }
+
+    action integrate_card(self) -> State {
+        require self.run_sealed && !self.card_integrated;
+        let all_fresh = all w: Worker {
+            self.phase[w] == Terminal &&
+            self.task_validated[w] &&
+            self.validated_hash[w] == self.commit_hash[w]
+        };
+        require BUG_INTEGRATE_STALE_OR_FAILED || all_fresh;
+        Self {
+            ..self,
+            card_integrated: true,
+        }
+    }
+
+    action stop_backend_server(self) -> State {
+        require self.server_running;
+        let all_inactive = all w: Worker { self.phase[w] == Idle || self.phase[w] == Terminal };
+        require BUG_STOP_SERVER_WHILE_RUNNING || (self.run_sealed && all_inactive);
+        Self {
+            ..self,
+            server_running: false,
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            any w: Worker {
+                any p: Pool {
+                    any s: WtSlot { self.provision(w, s, p) }
+                }
+            },
+            any w: Worker { self.inject_contract(w) },
+            any w: Worker { self.start_session_ok(w) },
+            any w: Worker { self.start_session_fail(w) },
+            any w: Worker { self.edit_worktree(w, self.wt[w]) },
+            any w: Worker { self.mutate_cardtask(w, w) },
+            any w: Worker { self.validate_task(w) },
+            any w: Worker { self.session_answer_lost(w) },
+            any w: Worker { self.reconcile_by_tag(w) },
+            any w: Worker { self.finish_or_abort(w) },
+            self.seal_run(),
+            self.integrate_card(),
+            self.stop_backend_server(),
+            self.stutter(),
+        }
+    }
+
+    // Bug-enabled transition exposes cross-slot, cross-task, and unauthorized subagent paths.
+    action next_with_attacks(self) -> State {
+        any {
+            self.next(),
+            any w: Worker {
+                any s: WtSlot { self.edit_worktree(w, s) }
+            },
+            any w: Worker {
+                any t: Worker { self.mutate_cardtask(w, t) }
+            },
+            any w: Worker { self.spawn_subagent(w, true) },
+            any w: Worker { self.spawn_subagent(w, false) },
+        }
+    }
+
+    // Fair transition omits repeated start_session_fail so active workers terminate.
+    action next_fair(self) -> State {
+        any {
+            any w: Worker {
+                any p: Pool {
+                    any s: WtSlot { self.provision(w, s, p) }
+                }
+            },
+            any w: Worker { self.inject_contract(w) },
+            any w: Worker { self.start_session_ok(w) },
+            any w: Worker { self.session_answer_lost(w) },
+            any w: Worker { self.reconcile_by_tag(w) },
+            any w: Worker { self.finish_or_abort(w) },
+            self.seal_run(),
+            self.stop_backend_server(),
+            self.stutter(),
+        }
+    }
+
+    // Safety 1: no two active workers share the same worktree slot.
+    fn worktree_exclusive(self) -> Bool {
+        all a: Worker {
+            all b: Worker {
+                (a != b && self.wt[a] != 0) ==> (self.wt[a] != self.wt[b])
+            }
+        }
+    }
+
+    // Safety 2: local inference workers never exceed MAX_LOCAL.
+    fn local_pool_bounded(self) -> Bool {
+        self.active_local <= MAX_LOCAL
+    }
+
+    // Safety 3: active_local equals the exact count of LocalPool workers holding a slot.
+    fn semaphore_accounting_exact(self) -> Bool {
+        let local_holding = {
+            w for w: Worker if self.pool[w] == LocalPool &&
+                (self.phase[w] == Provisioned || self.phase[w] == Running || self.phase[w] == Reconciling)
+        }.len();
+        self.active_local == local_holding
+    }
+
+    // Safety 4: every worker emits at most one terminal event.
+    fn single_terminal_event(self) -> Bool {
+        all w: Worker { self.terminal_events[w] <= 1 }
+    }
+
+    // Inductive helper: non-terminal workers have emitted zero terminal events.
+    fn non_terminal_has_zero_events(self) -> Bool {
+        all w: Worker { self.phase[w] != Terminal ==> self.terminal_events[w] == 0 }
+    }
+
+    // Safety 5: backend server stays running while any worker is active.
+    fn no_premature_server_stop(self) -> Bool {
+        let any_active = exists w: Worker {
+            self.phase[w] == Provisioned || self.phase[w] == Running || self.phase[w] == Reconciling
+        };
+        any_active ==> self.server_running
+    }
+
+    // Safety 6: terminal workers hold no worktree or pool slot.
+    fn terminal_releases_resources(self) -> Bool {
+        all w: Worker {
+            self.phase[w] == Terminal ==> (self.wt[w] == 0 && self.pool[w] == PoolNone)
+        }
+    }
+
+    // Safety 7: worker-contract is injected before any worker runs.
+    fn contract_before_running(self) -> Bool {
+        all w: Worker { self.phase[w] == Running ==> self.contract_injected[w] }
+    }
+
+    // Safety 8: running workers stay inside their assigned worktree/task and respect subagent ban.
+    fn worker_scope_confined(self) -> Bool {
+        !self.scope_violation && !self.subagent_violation
+    }
+
+    // Safety 9: integration requires every worker terminal and validated at its current commit hash.
+    fn integration_fresh_and_complete(self) -> Bool {
+        self.card_integrated ==> all w: Worker {
+            self.phase[w] == Terminal &&
+            self.task_validated[w] &&
+            self.validated_hash[w] == self.commit_hash[w]
+        }
+    }
+
+    // Liveness: under fair scheduling, every active worker eventually reaches Terminal.
+    fn active_workers_terminate() -> Temporal {
+        all w: Worker {
+            leads_to(
+                fn(s: State) { s.phase[w] == Running || s.phase[w] == Reconciling },
+                fn(s: State) { s.phase[w] == Terminal },
+            )
+        }
+    }
+
+    // Negated witness predicates (expected to fail to prove reachability).
+    fn no_two_local_one_cloud_parallel(self) -> Bool {
+        let local_running = {
+            w for w: Worker if self.pool[w] == LocalPool && self.phase[w] == Running
+        }.len();
+        let cloud_running = {
+            w for w: Worker if self.pool[w] == CloudPool && self.phase[w] == Running
+        }.len();
+        !(local_running == MAX_LOCAL && cloud_running >= 1)
+    }
+
+    fn no_clean_card_integration(self) -> Bool {
+        !self.card_integrated
+    }
+
+    fn no_reconcile_recovery(self) -> Bool {
+        let any_term = exists w: Worker { self.phase[w] == Terminal };
+        !(self.seen_reconcile && any_term && self.active_local == 0)
+    }
+
+    fn no_reuse_after_start_fail(self) -> Bool {
+        !self.seen_reuse_after_fail
+    }
+}
+
+model safe_model {
+    type Worker = {w1, w2, w3};
+    const MAX_LOCAL = 2;
+    const BUG_SHARE_WORKTREE = false;
+    const BUG_IGNORE_LOCAL_SEMAPHORE = false;
+    const BUG_LEAK_SLOT_ON_START_FAIL = false;
+    const BUG_DOUBLE_TERMINAL_EVENT = false;
+    const BUG_STOP_SERVER_WHILE_RUNNING = false;
+    const BUG_SKIP_CONTRACT_INJECTION = false;
+    const BUG_CROSS_WORKTREE_WRITE = false;
+    const BUG_CROSS_TASK_MUTATION = false;
+    const BUG_UNAUTHORIZED_SUBAGENT = false;
+    const BUG_INTEGRATE_STALE_OR_FAILED = false;
+    init = State::init;
+    next = State::next_with_attacks;
+    invariants = [
+        State::worktree_exclusive,
+        State::local_pool_bounded,
+        State::semaphore_accounting_exact,
+        State::single_terminal_event,
+        State::non_terminal_has_zero_events,
+        State::no_premature_server_stop,
+        State::terminal_releases_resources,
+        State::contract_before_running,
+        State::worker_scope_confined,
+        State::integration_fresh_and_complete,
+    ];
+    deadlock = false;
+}
+
+model safe_model_sym {
+    ..safe_model;
+    symmetry = [Worker];
+}
+
+model liveness_model {
+    type Worker = {w1, w2};
+    const MAX_LOCAL = 1;
+    const BUG_SHARE_WORKTREE = false;
+    const BUG_IGNORE_LOCAL_SEMAPHORE = false;
+    const BUG_LEAK_SLOT_ON_START_FAIL = false;
+    const BUG_DOUBLE_TERMINAL_EVENT = false;
+    const BUG_STOP_SERVER_WHILE_RUNNING = false;
+    const BUG_SKIP_CONTRACT_INJECTION = false;
+    const BUG_CROSS_WORKTREE_WRITE = false;
+    const BUG_CROSS_TASK_MUTATION = false;
+    const BUG_UNAUTHORIZED_SUBAGENT = false;
+    const BUG_INTEGRATE_STALE_OR_FAILED = false;
+    init = State::init;
+    next = State::next_fair;
+    fairness = [
+        all w: Worker { weakly_fair(fn(s: State) { s.inject_contract(w) }) },
+        all w: Worker { weakly_fair(fn(s: State) { s.start_session_ok(w) }) },
+        all w: Worker { weakly_fair(fn(s: State) { s.reconcile_by_tag(w) }) },
+        all w: Worker { weakly_fair(fn(s: State) { s.finish_or_abort(w) }) },
+    ];
+    properties = [State::active_workers_terminate];
+    invariants = [
+        State::worktree_exclusive,
+        State::local_pool_bounded,
+        State::semaphore_accounting_exact,
+        State::single_terminal_event,
+        State::non_terminal_has_zero_events,
+        State::no_premature_server_stop,
+        State::terminal_releases_resources,
+        State::contract_before_running,
+        State::worker_scope_confined,
+        State::integration_fresh_and_complete,
+    ];
+    deadlock = false;
+}
+
+model trace_model {
+    ..safe_model;
+    type Worker = {w1, w2};
+    const MAX_LOCAL = 1;
+}
+
+// Ten negative mutation models proving every lifecycle and confinement invariant detects faults.
+model bug_share_worktree {
+    ..trace_model;
+    const BUG_SHARE_WORKTREE = true;
+    expect = invariant(State::worktree_exclusive);
+}
+
+model bug_ignore_local_semaphore {
+    ..trace_model;
+    const BUG_IGNORE_LOCAL_SEMAPHORE = true;
+    expect = invariant(State::local_pool_bounded);
+}
+
+model bug_leak_slot_on_start_fail {
+    ..trace_model;
+    const BUG_LEAK_SLOT_ON_START_FAIL = true;
+    expect = invariant(State::semaphore_accounting_exact);
+}
+
+model bug_double_terminal_event {
+    ..trace_model;
+    const BUG_DOUBLE_TERMINAL_EVENT = true;
+    expect = invariant(State::single_terminal_event);
+}
+
+model bug_stop_server_while_running {
+    ..trace_model;
+    const BUG_STOP_SERVER_WHILE_RUNNING = true;
+    expect = invariant(State::no_premature_server_stop);
+}
+
+model bug_skip_contract_injection {
+    ..trace_model;
+    const BUG_SKIP_CONTRACT_INJECTION = true;
+    expect = invariant(State::contract_before_running);
+}
+
+model bug_cross_worktree_write {
+    ..trace_model;
+    const BUG_CROSS_WORKTREE_WRITE = true;
+    expect = invariant(State::worker_scope_confined);
+}
+
+model bug_cross_task_mutation {
+    ..trace_model;
+    const BUG_CROSS_TASK_MUTATION = true;
+    expect = invariant(State::worker_scope_confined);
+}
+
+model bug_unauthorized_subagent {
+    ..trace_model;
+    const BUG_UNAUTHORIZED_SUBAGENT = true;
+    expect = invariant(State::worker_scope_confined);
+}
+
+model bug_integrate_stale_or_failed {
+    ..trace_model;
+    const BUG_INTEGRATE_STALE_OR_FAILED = true;
+    expect = invariant(State::integration_fresh_and_complete);
+}
+
+// Four concurrency and integration witness models.
+model witness_two_local_one_cloud_parallel {
+    ..safe_model;
+    invariants = [State::no_two_local_one_cloud_parallel];
+    expect = invariant(State::no_two_local_one_cloud_parallel);
+}
+
+model witness_clean_card_integration {
+    ..trace_model;
+    invariants = [State::no_clean_card_integration];
+    expect = invariant(State::no_clean_card_integration);
+}
+
+model witness_lost_answer_reconcile_recovery {
+    ..trace_model;
+    invariants = [State::no_reconcile_recovery];
+    expect = invariant(State::no_reconcile_recovery);
+}
+
+model witness_start_fail_rollback_reuse {
+    ..trace_model;
+    invariants = [State::no_reuse_after_start_fail];
+    expect = invariant(State::no_reuse_after_start_fail);
+}

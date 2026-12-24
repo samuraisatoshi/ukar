@@ -1,0 +1,23 @@
+# BEGIN UKAR-MCP MANAGED
+[mcp_servers."ukar-code"]
+url = "http://127.0.0.1:6583/mcp/code"
+
+[mcp_servers."ukar-data"]
+url = "http://127.0.0.1:6583/mcp/data"
+
+[mcp_servers."ukar-infra"]
+url = "http://127.0.0.1:6583/mcp/infra"
+
+[mcp_servers."ukar-kanban"]
+url = "http://127.0.0.1:6583/mcp/kanban"
+
+[mcp_servers."ukar-workspace"]
+url = "http://127.0.0.1:6583/mcp/workspace"
+
+[mcp_servers."ukar-system"]
+url = "http://127.0.0.1:6583/mcp/system"
+
+[mcp_servers."ukar-security"]
+url = "http://127.0.0.1:6583/mcp/security"
+
+# END UKAR-MCP MANAGED

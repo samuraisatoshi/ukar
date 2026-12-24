@@ -1,0 +1,24 @@
+# Firebase Realtime Database pack (CD-SECSURF-FIREBASE-PR-GATE). Format: obsidian-vault/12-Scope-Docs/CD-SECSURF-PACK-SCHEMA.md.
+id: firebase-rtdb
+version: "1.0.0"
+layer: stack
+techs: [firebase]
+checks:
+  rtdb-rules-present:
+    class: datastore
+    severity: critical
+    rationale: Each database target in firebase.json names a rules file that is in the commit, so a deploy never ships default rules.
+    fix: Add the rules file that firebase.json names to the commit, with rules that deny by default.
+    detector:
+      kind: firebase_rules
+      params: {service: database, rule: missing_rules}
+    refs: [cwe/CWE-284, attack/T1530]
+  rtdb-root-not-open:
+    class: datastore
+    severity: critical
+    rationale: The root .read and .write of the Realtime Database rules are not true, so no caller reads or writes all data.
+    fix: Set the root .read and .write to false, and open each path only with an auth condition.
+    detector:
+      kind: firebase_rules
+      params: {service: database, rule: open_root}
+    refs: [cwe/CWE-284, attack/T1530]

@@ -1,0 +1,56 @@
+# RAG Indexing Ignore File
+# Patterns follow .gitignore-like syntax
+
+# Universal patterns
+.git/
+.DS_Store
+*.lock
+*.log
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.ico
+*.svg
+*.woff
+*.woff2
+*.ttf
+*.eot
+*.zip
+*.tar
+*.gz
+*.rar
+*.exe
+*.bin
+*.so
+*.dylib
+*.dll
+*.mp4
+*.avi
+*.mov
+*.mp3
+
+# Go-specific patterns
+vendor/
+
+# Build artefacts
+dist/
+build/
+*.test
+*.out
+
+# Node / TypeScript
+node_modules/
+.next/
+.turbo/
+coverage/
+*.d.ts
+*.js.map
+*.tsbuildinfo
+
+# Generated / runtime state
+*.vectra/
+.ukar/
+.opencode/
+.claude/
+packaging/

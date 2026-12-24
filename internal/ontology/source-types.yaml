@@ -1,0 +1,54 @@
+# Map from the resource kinds of each UKAR model to an ICG type (CD-ICG-ENTITY-IDENTITY). A kind not listed gives no key.
+# Rules: obsidian-vault/12-Scope-Docs/CD-ICG-ENTITY-IDENTITY.md. Each type must be in tbox.yaml.
+version: 1
+sources:
+  ibom:
+    secret: secret
+    parameter: config_param
+    bucket: bucket
+    pubsub: pubsub_topic
+    queue: cloud_tasks_queue
+  eventworkflow:
+    topic: pubsub_topic
+    subscription: pubsub_subscription
+    oidc_service_account: service_account
+  manifest:
+    service: service
+    static_site: firebase_hosting_site
+    service_account: service_account
+    subscription: pubsub_subscription
+  terraform:
+    google_service_account: service_account
+    google_cloud_run_service: service
+    google_cloud_run_v2_service: service
+    google_cloud_run_v2_job: cloud_run_job
+    google_cloudfunctions2_function: cloud_function
+    google_cloudfunctions_function: cloud_function
+    google_secret_manager_secret: secret
+    google_storage_bucket: bucket
+    google_pubsub_topic: pubsub_topic
+    google_pubsub_subscription: pubsub_subscription
+    google_sql_database_instance: cloud_sql_instance
+    google_firestore_database: firestore_database
+    google_redis_instance: redis
+    google_vpc_access_connector: vpc_connector
+    google_compute_network: vpc
+    google_compute_subnetwork: subnet
+    google_bigquery_dataset: bigquery_dataset
+    google_kms_crypto_key: kms_key
+    google_kms_key_ring: kms_keyring
+    google_cloud_scheduler_job: cloud_scheduler_job
+    google_cloud_tasks_queue: cloud_tasks_queue
+    google_artifact_registry_repository: artifact_registry
+    google_dns_managed_zone: dns_zone
+    google_compute_firewall: firewall_rule
+    google_compute_security_policy: waf_policy
+    google_workflows_workflow: workflow
+    google_project: project
+# The Terraform attribute that holds the resource name. A tf_type that is not listed uses name.
+terraform_name_attrs:
+  google_service_account: account_id
+  google_secret_manager_secret: secret_id
+  google_artifact_registry_repository: repository_id
+  google_bigquery_dataset: dataset_id
+  google_project: project_id

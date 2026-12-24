@@ -1,0 +1,207 @@
+// Incremental DeltaIndexQueue & DeltaRAGWorker formal specification.
+// Models coalescing per-workspace events, single-worker claiming, concurrent
+// enqueues during in-flight work, transient failure re-merge, and liveness.
+
+type Workspace;
+
+type Epoch = 0..=3;
+
+const BUG_ACK_CLEARS_PENDING: Bool;
+const BUG_DROP_ON_ERROR: Bool;
+const BUG_DOUBLE_CLAIM: Bool;
+
+struct State {
+    pending: Map<Workspace, Bool>,
+    latest_epoch: Map<Workspace, Epoch>,
+    in_flight: Map<Workspace, Bool>,
+    in_flight_epoch: Map<Workspace, Epoch>,
+    indexed_epoch: Map<Workspace, Epoch>,
+    double_claimed: Map<Workspace, Bool>,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            pending: { w -> false for w: Workspace },
+            latest_epoch: { w -> 0 for w: Workspace },
+            in_flight: { w -> false for w: Workspace },
+            in_flight_epoch: { w -> 0 for w: Workspace },
+            indexed_epoch: { w -> 0 for w: Workspace },
+            double_claimed: { w -> false for w: Workspace },
+        }
+    }
+
+    action enqueue(self, w: Workspace) -> State {
+        require self.latest_epoch[w] < 3;
+        Self {
+            ..self,
+            pending: self.pending.update(w, true),
+            latest_epoch: self.latest_epoch.update(w, self.latest_epoch[w] + 1),
+        }
+    }
+
+    action claim_next(self, w: Workspace) -> State {
+        require self.pending[w];
+        require BUG_DOUBLE_CLAIM || !self.in_flight[w];
+        let is_double = self.in_flight[w];
+        Self {
+            ..self,
+            pending: self.pending.update(w, false),
+            in_flight: self.in_flight.update(w, true),
+            in_flight_epoch: self.in_flight_epoch.update(w, self.latest_epoch[w]),
+            double_claimed: self.double_claimed.update(w, self.double_claimed[w] || is_double),
+        }
+    }
+
+    action ack_success(self, w: Workspace) -> State {
+        require self.in_flight[w];
+        let new_indexed = if self.in_flight_epoch[w] > self.indexed_epoch[w] {
+            self.in_flight_epoch[w]
+        } else {
+            self.indexed_epoch[w]
+        };
+        let new_pending = if BUG_ACK_CLEARS_PENDING { false } else { self.pending[w] };
+        Self {
+            ..self,
+            pending: self.pending.update(w, new_pending),
+            in_flight: self.in_flight.update(w, false),
+            in_flight_epoch: self.in_flight_epoch.update(w, 0),
+            indexed_epoch: self.indexed_epoch.update(w, new_indexed),
+        }
+    }
+
+    action ack_error(self, w: Workspace) -> State {
+        require self.in_flight[w];
+        let new_pending = if BUG_DROP_ON_ERROR { self.pending[w] } else { true };
+        Self {
+            ..self,
+            pending: self.pending.update(w, new_pending),
+            in_flight: self.in_flight.update(w, false),
+            in_flight_epoch: self.in_flight_epoch.update(w, 0),
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            any w: Workspace { self.enqueue(w) },
+            any w: Workspace { self.claim_next(w) },
+            any w: Workspace { self.ack_success(w) },
+            any w: Workspace { self.ack_error(w) },
+            self.stutter(),
+        }
+    }
+
+    // For liveness checking, omit permanent ack_error loops so transient faults recover.
+    action next_fair(self) -> State {
+        any {
+            any w: Workspace { self.enqueue(w) },
+            any w: Workspace { self.claim_next(w) },
+            any w: Workspace { self.ack_success(w) },
+            self.stutter(),
+        }
+    }
+
+    // Safety invariant 1: no update is ever lost.
+    fn no_lost_updates(self) -> Bool {
+        all w: Workspace {
+            self.latest_epoch[w] == self.indexed_epoch[w] || self.pending[w] || self.in_flight[w]
+        }
+    }
+
+    // Safety invariant 2: at most one worker claims a workspace at a time.
+    fn single_worker_per_ws(self) -> Bool {
+        all w: Workspace {
+            !self.double_claimed[w]
+        }
+    }
+
+    // Safety invariant 3: indexed_epoch never exceeds latest_epoch.
+    fn indexed_le_latest(self) -> Bool {
+        all w: Workspace {
+            self.indexed_epoch[w] <= self.latest_epoch[w]
+        }
+    }
+
+    // Liveness property: under fair scheduling and bounded enqueues, every
+    // pending workspace eventually catches up to latest_epoch.
+    fn eventually_indexed() -> Temporal {
+        all w: Workspace {
+            leads_to(
+                fn(s: State) { s.pending[w] },
+                fn(s: State) { s.indexed_epoch[w] == s.latest_epoch[w] },
+            )
+        }
+    }
+}
+
+model safe_model {
+    type Workspace = {w1, w2};
+    const BUG_ACK_CLEARS_PENDING = false;
+    const BUG_DROP_ON_ERROR = false;
+    const BUG_DOUBLE_CLAIM = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_lost_updates,
+        State::single_worker_per_ws,
+        State::indexed_le_latest,
+    ];
+    deadlock = false;
+}
+
+model liveness_model {
+    type Workspace = {w1};
+    const BUG_ACK_CLEARS_PENDING = false;
+    const BUG_DROP_ON_ERROR = false;
+    const BUG_DOUBLE_CLAIM = false;
+    init = State::init;
+    next = State::next_fair;
+    fairness = [
+        all w: Workspace { weakly_fair(fn(s: State) { s.claim_next(w) }) },
+        all w: Workspace { weakly_fair(fn(s: State) { s.ack_success(w) }) },
+    ];
+    properties = [State::eventually_indexed];
+    invariants = [
+        State::no_lost_updates,
+        State::single_worker_per_ws,
+        State::indexed_le_latest,
+    ];
+    deadlock = false;
+}
+
+model trace_model {
+    type Workspace = {w1};
+    const BUG_ACK_CLEARS_PENDING = false;
+    const BUG_DROP_ON_ERROR = false;
+    const BUG_DOUBLE_CLAIM = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::no_lost_updates,
+        State::single_worker_per_ws,
+        State::indexed_le_latest,
+    ];
+    deadlock = false;
+}
+
+model bug_ack_clears_pending {
+    ..safe_model;
+    const BUG_ACK_CLEARS_PENDING = true;
+    expect = invariant(State::no_lost_updates);
+}
+
+model bug_drop_on_error {
+    ..safe_model;
+    const BUG_DROP_ON_ERROR = true;
+    expect = invariant(State::no_lost_updates);
+}
+
+model bug_double_claim {
+    ..safe_model;
+    const BUG_DOUBLE_CLAIM = true;
+    expect = invariant(State::single_worker_per_ws);
+}

@@ -1,0 +1,7 @@
+resource "google_firestore_database" "{{.Name}}" {
+  name        = "{{.Name}}"
+{{if .Meta.project}}  project     = "{{.Meta.project}}"
+{{end}}
+  location_id = "{{if .Meta.location}}{{.Meta.location}}{{else}}{{if .Meta.region}}{{.Meta.region}}{{else}}nam5{{end}}{{end}}"
+  type        = "{{if .Meta.type}}{{.Meta.type}}{{else}}FIRESTORE_NATIVE{{end}}"
+}

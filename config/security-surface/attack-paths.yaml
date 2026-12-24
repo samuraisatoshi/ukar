@@ -1,0 +1,25 @@
+# Attack path pack (CD-SECSURF-ATTACK-PATHS). Format: obsidian-vault/12-Scope-Docs/CD-SECSURF-PACK-SCHEMA.md.
+# Guide: docs/oracle-guides/security-surface-attack-paths.md. A missing edge or role is needs_evidence, never pass.
+id: attack-paths
+version: "1.0.0"
+layer: platform
+always: true
+checks:
+  infra-attack-path:
+    class: datastore
+    severity: critical
+    rationale: No public workload with auth_mode public reaches a datastore in the ICG graph, so no caller reaches data without authentication.
+    fix: Set auth_mode iam or app in the manifest of the workload, or make its ingress internal, then reconcile the ICG.
+    detector:
+      kind: attack_path
+      params: {graph: infra, max_depth: "8"}
+    refs: [cwe/CWE-306, attack/T1190, attack/T1530]
+  code-attack-path:
+    class: datastore
+    severity: critical
+    rationale: No http_handler reaches a db_access call in the call graph without an auth_middleware on the path.
+    fix: Put an auth middleware call between the handler and the data access, then run domainmap analyze again.
+    detector:
+      kind: attack_path
+      params: {graph: code, max_depth: "12"}
+    refs: [cwe/CWE-306, attack/T1190]

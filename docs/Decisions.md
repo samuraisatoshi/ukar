@@ -1,0 +1,48 @@
+# Decisions (ADR Log)
+
+This document records binding architectural and process decisions.
+
+## ADR-001 — Project name: Ukar
+All artifacts, binaries, MCP servers, and documentation use the **Ukar** name (`ukar-core`, `ukar-mcp`, `ukar-web`).
+
+## ADR-002 — Two layers: Go core and thin MCP
+`ukar-core` (Go) contains all business logic. A thin MCP layer (TypeScript, future EP-F) exposes tools to Claude Code and OpenCode through the MCP standard.
+
+## ADR-003 — Pure Go, single binary, no cgo
+`ukar-core` builds with `CGO_ENABLED=0`. This setting compiles a single binary for each OS (`darwin/amd64`, `darwin/arm64`, macOS universal, `windows/amd64`, `linux/amd64`, `linux/arm64`). Components that need native code run out-of-process.
+
+## ADR-004 — Local inference through Ollama; no external embeddings
+Embeddings and high-token low-complexity tasks run on local Ollama (`embeddinggemma` 768d, `llama3.2`, `gpt-oss`). Domain ports (`Embedder`, `LocalInference`) abstract these models. Ollama manages GPU use per OS and falls back to CPU automatically. No data leaves the host. Ukar does not call external embedding APIs.
+
+## ADR-005 — Postgres + pgvector; local equals production
+Postgres with pgvector (`vector(768)`) stores state and vectors. It replaces SQLite and Vectra. Ukar ships as a local MCP server. A local Podman Postgres instance with a persistent volume acts as production for now. Managed cloud Postgres (GCP or AWS) is a future cost-aware option. `ukar-core` stays DSN-agnostic.
+
+## ADR-006 — Container runtime: Podman (not Docker)
+The local container runtime is Podman because of licensing. Parallel agent isolation uses git worktrees. Integration tests use `testcontainers-go`, which connects directly to the Podman socket.
+
+## ADR-007 — Repository and git flow: Azure DevOps only (superseded by ADR-014)
+ADR-014 supersedes this decision. Previously, the project used an Azure DevOps remote and a `feature → dev → staging → main` branch flow.
+
+## ADR-008 — Governance: gate-based kanban and worktree teammates
+Do not write code without a card. The card lifecycle is `backlog → grooming → ready → doing → review → tested → done`. Each card needs a scope document and at least two acceptance criteria. Each phase requires quality gates adapted to Go (`build`, `vet`, `test`). Named Sonnet teammates work in parallel inside git worktrees. The orchestrator grooms, reviews, and integrates changes. Record quality gates and decisions with evidence.
+
+## ADR-009 — TLA+ through vendored `tla2tools.jar` + JRE (superseded by ADR-012)
+ADR-012 supersedes this decision. Previously, formal model-checking (TLC) ran the vendored `vendor/tla2tools.jar` (Java TLC2) through `scripts/tlc.sh`. This setup required only a JRE (Temurin or OpenJDK 21). `tlc.sh` checked `PATH`, then `JAVA_HOME`, then Homebrew OpenJDK. The earlier Rust `tla-checker`/`tla-mcp` stayed opt-in (`--with-rust-tla`) because of instability. The vendored jar avoided external downloads and produced deterministic results.
+
+## ADR-010 — Session workspace binding by cwd (multi-tenant)
+`ukar-core` runs as one shared instance. Launch `cwd` sets the active workspace for a session. The MCP proxy calls `workspace.resolve-path` (longest directory prefix) and sends the `X-Ukar-Workspace` header. `ukar-core` scopes kanban, epic, sprint, board, and card operations per request through factories. This header sets the home workspace of the request, not a cross-workspace override (no CD-616 auth). If the header is absent, `ukar-core` uses the default `UKAR_WORKSPACE_ID`. EP-066 (CD-689/690) completes this model. Open a session inside a project folder to use that workspace. Run `kanban_workspace-reassign` to update items with the wrong workspace.
+
+## ADR-011 — Worktree base directory: `.ukar/worktrees`
+Previously, `worktree.manage` defaulted to `.ukar/worktrees` when `WORKTREE_BASE_PATH` had no value (CD-1237). `cardtask.dispatch` defaulted to `.ukar/worktrees`. Swarm also kept a separate in-memory tracker instead of using `WorktreeProvisioningService`. Those three sources of truth disagreed on active worktrees. Now `.ukar/worktrees` is the single default (`worktree.DefaultBaseDir`), matching the ukar-to-ukar rename (CD-1013). Swarm's `WorktreeProvisioner` uses the shared `WorktreeProvisioningService` through `ProvisionOnBranch`. This keeps branch-name selection inside swarm. Both `swarm.status` and `worktree.manage listActive` now read the same worktree set.
+
+## ADR-012 — TLA+ through the `tlc-rs` binary (supersedes ADR-009)
+Ukar runs all TLA+ checks with `tlc-rs`, a Rust port of TLC 2.19 (MIT, no Java, no external crates). `formal-spec.tlc-run` runs the model checker. `validate` and `analyze` run the parse check (`--tlcrs-sany`). The adapter `internal/infra/tlcrs` implements the domain port `formalspec.ModelChecker`. Ukar resolves the binary from `UKAR_TLC_RS_BIN` first, then `PATH`. Code must pin the binary version. If the engine is missing, Ukar returns HTTP 424 and never skips silently. This change removes the vendored jar, `scripts/tlc.sh`, and the Rust `tla-checker`. Evidence (CD-TLC-RS-NATIVE): on repository specs, `tlc-rs` matches Java TLC 2.19 exit codes, broken invariants, and state counts. On large models, `tlc-rs` runs slower (model `m2b`: 5 min 17 s versus 3 min 3 s). `internal/infra/tlcrs/testdata/parity_golden.json` stores the golden results.
+
+## ADR-013 — Native Go Streamable HTTP MCP and Go/TS ToolPolicy parity
+`ukar-core` serves Streamable HTTP MCP endpoints natively at `/mcp/<profile>` across nine profiles (`all`, `code`, `core`, `data`, `infra`, `kanban`, `security`, `system`, `workspace`). At build time, `ukar-mcp` exports `internal/infra/mcphttp/catalog/tool-catalog.json` via `npm run export-catalog`. `ukar-core` embeds that catalog with `//go:embed`. Go (`internal/domain/mcppolicy`) and TypeScript (`ukar-mcp/src/policy`) keep identical classification rules and output budgets. Clients that reject dots in tool names can pass `?tool_style=underscore`. Postgres API keys authenticate remote callers (such as agents over Tailscale). `ukar-mcp` remains available as a stdio fallback and catalog generator.
+
+## ADR-014 — Multi-Harness OS, Linux-kernel `N`/`N-1` release governance, and GitHub Releases (supersedes ADR-007)
+Ukar compiles reference configurations for six harnesses (`antigravity`, `claude-code`, `codex`, `cursor`, `grok`, `opencode`) from canonical templates in `scripts/lib/harness-templates.js` and `tool-catalog.json`. Generated files never inject a global `UKAR_WORKSPACE_ID` or personal home directory paths. Release governance follows a Linux-kernel branch model with an `N`/`N-1` sliding support window (`release/vX.Y`). Tags are immutable: fix CI or release defects with a new patch tag rather than moving an existing tag. Before any push to `main` or `release/*`, `release.preflight` and `release.push` enforce clean-tree state, `leak_guard` privacy checks, `.ukar/release-policy.yaml`, and optional `Author != Judge` `git patch-id --stable` stack verification. GitHub Actions runs `.github/workflows/ci.yml` on pushes/PRs and `.github/workflows/release.yml` on `v*` tags to build multi-OS archives, `ukar-harnesses-<version>.tar.gz`, and `SHA256SUMS`.
+
+## ADR-015 — Anti-hallucination failed-attempt ledger and bounded post-compaction resume
+Repeated failures and context compaction cause agents to repeat dead-end approaches. Ukar persists failed execution attempts in PostgreSQL (`context_failed_attempts`, migration `0167`) with normalized SHA-256 fingerprints (`approach` and `error_summary`). `context.failed-attempt-record` counts repeats scoped by `card_id` when set, or by `session_id` when `card_id` is empty. At `repeat_count >= 2`, it sets `loop_detected: true` and returns a warning. `context.compact-resume` builds a deterministic post-compaction summary capped at `<= 400` tokens (`<= 1600` bytes, UTF-8 safe) that preserves the active goal, next step, decisions, and `DO_NOT_REPEAT` dead ends. All six compiled harness trees direct agents to call these tools after compaction.

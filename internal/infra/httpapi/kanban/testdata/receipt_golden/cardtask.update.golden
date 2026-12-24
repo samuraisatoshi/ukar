@@ -1,0 +1,1 @@
+{"id":"CT-RC-2","card_id":"CD-RC-1","contract":{"task_id":"CT-RC-2","card_id":"CD-RC-1","card_summary":"SECRET-CARD-SUMMARY","unit":{"type":"class","name":"ReceiptUnit"},"acceptance_criteria":["SECRET-TASK-AC"]},"status":"doing","worktree_path":"/tmp/ECHO-PATH","validation_report":"ECHO-REPORT","created_at":"<TS>","started_at":"<TS>","validated_at":"<TS>","discarded_at":"<TS>"}

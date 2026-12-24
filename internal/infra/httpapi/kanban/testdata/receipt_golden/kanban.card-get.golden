@@ -1,0 +1,1 @@
+{"id":"CD-RC-1","workspace_id":"WS-RC","title":"Receipt fixture CD-RC-1","status":"doing","priority":"high","epic_id":"EP-RC","sprint_id":"SP-RC","description":"SECRET-CARD-DESCRIPTION","criteria":[{"Description":"SECRET-CRITERION-ALPHA","Met":true},{"Description":"SECRET-CRITERION-BETA","Met":false}],"created_at":"<TS>"}
