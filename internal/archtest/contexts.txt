@@ -67,6 +67,7 @@ context memoryindex
 technical ollama Ollama client
 context ontology
 technical opencodeserve OpenCode server host
+technical parabok Parabok official external plugin runner
 context oracle
 context oracleaudit
 context oracleconsult

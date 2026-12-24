@@ -8,12 +8,14 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"os/exec"
 	"strings"
 	"sync"
 	"time"
 
 	"github.com/samuraisatoshi/ukar/internal/domain/lsp"
 	"github.com/samuraisatoshi/ukar/internal/infra/magnitude"
+	"github.com/samuraisatoshi/ukar/internal/infra/parabok"
 )
 
 const healthcheckTimeout = 5 * time.Second
@@ -35,10 +37,11 @@ type LSPServerStatus struct {
 
 // HealthcheckResponse is the full system health payload.
 type HealthcheckResponse struct {
-	Status     string                  `json:"status"` // "healthy" | "degraded" | "unhealthy"
-	Components map[string]HealthStatus `json:"components"`
-	LSPServers []LSPServerStatus       `json:"lsp_servers"`
-	CheckedAt  string                  `json:"checked_at"`
+	Status     string                          `json:"status"` // "healthy" | "degraded" | "unhealthy"
+	Components map[string]HealthStatus         `json:"components"`
+	Plugins    map[string]parabok.PluginStatus `json:"plugins,omitempty"`
+	LSPServers []LSPServerStatus               `json:"lsp_servers"`
+	CheckedAt  string                          `json:"checked_at"`
 }
 
 // HealthcheckHandlers exposes GET /tools/healthcheck.
@@ -120,10 +123,14 @@ func (h *HealthcheckHandlers) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	lspStatuses := h.buildLSPStatuses()
+	plugins := map[string]parabok.PluginStatus{
+		"parabok": parabok.ProbeStatus(ctx, os.Getenv(parabok.EnvBin), exec.LookPath),
+	}
 
 	httputil.WriteJSON(w, http.StatusOK, HealthcheckResponse{
 		Status:     overall,
 		Components: components,
+		Plugins:    plugins,
 		LSPServers: lspStatuses,
 		CheckedAt:  time.Now().UTC().Format(time.RFC3339),
 	})
