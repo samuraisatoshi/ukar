@@ -103,10 +103,85 @@ export function buildHttpServerEntries(profile = "split", baseUrl = "http://127.
   return entries;
 }
 
+function stripYamlQuotes(v) {
+  const t = v.trim();
+  if ((t.startsWith('"') && t.endsWith('"')) || (t.startsWith("'") && t.endsWith("'"))) {
+    return t.slice(1, -1);
+  }
+  return t;
+}
+
+/**
+ * Lightweight zero-dependency reader for config/external-plugins.yaml entries.
+ */
+export function loadExternalPluginRegistry(root = DEFAULT_ROOT) {
+  const regPath = join(root, "config", "external-plugins.yaml");
+  if (!existsSync(regPath)) return [];
+  const lines = readFileSync(regPath, "utf8").split(/\r?\n/);
+  const plugins = [];
+  let cur = null;
+  let inListField = null;
+  for (const raw of lines) {
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed.startsWith("#") || trimmed === "plugins:") continue;
+    if (trimmed.startsWith("- name:")) {
+      if (cur) plugins.push(cur);
+      cur = { name: stripYamlQuotes(trimmed.slice("- name:".length)), binary: "", mcp_args: ["mcp"], default_http_url: "" };
+      inListField = null;
+      continue;
+    }
+    if (!cur) continue;
+    if (trimmed.startsWith("- ") && inListField) {
+      cur[inListField].push(stripYamlQuotes(trimmed.slice(2)));
+      continue;
+    }
+    inListField = null;
+    const colon = trimmed.indexOf(":");
+    if (colon < 0) continue;
+    const key = trimmed.slice(0, colon).trim();
+    const val = stripYamlQuotes(trimmed.slice(colon + 1));
+    if (key === "binary") cur.binary = val;
+    else if (key === "default_http_url") cur.default_http_url = val;
+    else if (key === "mcp_args") {
+      cur.mcp_args = [];
+      inListField = "mcp_args";
+    }
+  }
+  if (cur) plugins.push(cur);
+  return plugins;
+}
+
+/**
+ * Builds a declarative MCP server entry for an external plugin spec (`<name>` or `<name>:<stdio|http>`).
+ */
+export function buildExternalPluginEntry(spec, { root = DEFAULT_ROOT, command = "", url = "" } = {}) {
+  const raw = String(spec || "").trim();
+  if (!raw || raw === "none" || raw === "false") return null;
+  const colonIdx = raw.indexOf(":");
+  const name = (colonIdx >= 0 ? raw.slice(0, colonIdx) : raw).trim().toLowerCase();
+  const mode = (colonIdx >= 0 ? raw.slice(colonIdx + 1) : "stdio").trim().toLowerCase();
+  if (!["stdio", "http"].includes(mode)) {
+    throw new Error(`Unsupported plugin transport mode in "${spec}" (expected stdio or http)`);
+  }
+  const reg = loadExternalPluginRegistry(root);
+  const found = reg.find((p) => p.name.toLowerCase() === name);
+  const bin = command || found?.binary || name;
+  const args = found?.mcp_args?.length ? [...found.mcp_args] : ["mcp"];
+  const httpUrl = url || found?.default_http_url || "";
+  if (mode === "http") {
+    if (!httpUrl) {
+      throw new Error(`Plugin "${name}" requires --plugin-url or default_http_url in config/external-plugins.yaml`);
+    }
+    return { name, entry: { type: "http", url: httpUrl } };
+  }
+  return { name, entry: { command: bin, args } };
+}
+
 export function toOpenCodeEntries(entries, transport = "stdio") {
   const out = {};
   for (const [name, spec] of Object.entries(entries)) {
-    if (transport === "http") {
+    const isHttp = spec.type === "http" || (transport === "http" && typeof spec.url === "string");
+    if (isHttp) {
       out[name] = {
         type: "remote",
         url: spec.url,
@@ -116,8 +191,8 @@ export function toOpenCodeEntries(entries, transport = "stdio") {
     } else {
       out[name] = {
         type: "local",
-        command: [spec.command, ...spec.args],
-        environment: { ...spec.env },
+        command: [spec.command, ...(spec.args ?? [])],
+        ...(spec.env && Object.keys(spec.env).length > 0 ? { environment: { ...spec.env } } : {}),
         enabled: true,
       };
     }
@@ -126,12 +201,16 @@ export function toOpenCodeEntries(entries, transport = "stdio") {
 }
 
 export function toAntigravityEntries(entries, transport = "stdio") {
-  if (transport !== "http") return entries;
   const out = {};
   for (const [name, spec] of Object.entries(entries)) {
+    const isHttp = spec.type === "http" || (transport === "http" && typeof spec.url === "string");
+    if (!isHttp) {
+      out[name] = spec;
+      continue;
+    }
     const sep = spec.url.includes("?") ? "&" : "?";
     out[name] = {
-      serverUrl: `${spec.url}${sep}tool_style=underscore`,
+      serverUrl: name.startsWith("ukar-") ? `${spec.url}${sep}tool_style=underscore` : spec.url,
       ...(spec.headers ? { headers: { ...spec.headers } } : {}),
     };
   }
@@ -141,8 +220,9 @@ export function toAntigravityEntries(entries, transport = "stdio") {
 export function toCodexTomlBlock(entries, transport = "stdio") {
   const lines = ["# BEGIN UKAR-MCP MANAGED"];
   for (const [name, spec] of Object.entries(entries)) {
+    const isHttp = spec.type === "http" || (transport === "http" && typeof spec.url === "string");
     lines.push(`[mcp_servers."${name}"]`);
-    if (transport === "http") {
+    if (isHttp) {
       lines.push(`url = ${JSON.stringify(spec.url)}`);
       if (spec.headers && Object.keys(spec.headers).length > 0) {
         lines.push(`[mcp_servers."${name}".http_headers]`);
@@ -152,9 +232,13 @@ export function toCodexTomlBlock(entries, transport = "stdio") {
       }
     } else {
       lines.push(`command = ${JSON.stringify(spec.command)}`);
-      lines.push(`args = ${JSON.stringify(spec.args)}`);
-      lines.push(`[mcp_servers."${name}".env]`);
-      lines.push(`UKAR_CORE_URL = ${JSON.stringify(spec.env.UKAR_CORE_URL)}`);
+      lines.push(`args = ${JSON.stringify(spec.args ?? [])}`);
+      if (spec.env && Object.keys(spec.env).length > 0) {
+        lines.push(`[mcp_servers."${name}".env]`);
+        for (const [ek, ev] of Object.entries(spec.env)) {
+          lines.push(`${ek} = ${JSON.stringify(ev)}`);
+        }
+      }
     }
     lines.push("");
   }
@@ -204,6 +288,9 @@ export function registerAll({
   baseUrl = "http://127.0.0.1:6583",
   localProvider = "none",
   localModel = "",
+  withPlugins = [],
+  pluginCommand = "",
+  pluginUrl = "",
   emitSkills = true,
   dryRun = false,
 } = {}) {
@@ -220,6 +307,13 @@ export function registerAll({
     normTransport === "http"
       ? buildHttpServerEntries(profile, baseUrl, apiKey)
       : buildServerEntries(root, profile, baseUrl);
+  const pluginSpecs = Array.isArray(withPlugins) ? withPlugins : (withPlugins ? [withPlugins] : []);
+  for (const spec of pluginSpecs) {
+    const built = buildExternalPluginEntry(spec, { root, command: pluginCommand, url: pluginUrl });
+    if (built) {
+      entries[built.name] = built.entry;
+    }
+  }
   const updated = [];
 
   for (const target of targets) {
@@ -314,6 +408,9 @@ function parseFlags(argv) {
     home: homedir(),
     localProvider: "none",
     localModel: "",
+    withPlugins: [],
+    pluginCommand: "",
+    pluginUrl: "",
     emitSkills: true,
     dryRun: false,
   };
@@ -321,6 +418,10 @@ function parseFlags(argv) {
     const a = argv[i];
     if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--no-skills") opts.emitSkills = false;
+    else if (a === "--with-plugin") opts.withPlugins.push(argv[++i]);
+    else if (a.startsWith("--with-plugin=")) opts.withPlugins.push(a.slice("--with-plugin=".length));
+    else if (a === "--plugin-command") opts.pluginCommand = argv[++i];
+    else if (a === "--plugin-url") opts.pluginUrl = argv[++i];
     else if (a === "--harness") opts.harness = argv[++i];
     else if (a === "--profile") opts.profile = argv[++i];
     else if (a === "--transport") opts.transport = argv[++i];
