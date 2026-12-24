@@ -1,8 +1,34 @@
 import assert from "node:assert/strict";
+import http from "node:http";
 import { describe, it } from "node:test";
-import { evaluatePrePushCardGate } from "./pre-push-card-gate.mjs";
+import { defaultFetchJson, evaluatePrePushCardGate, normalizeUkarBase } from "./pre-push-card-gate.mjs";
 
 describe("pre-push-card-gate (CD-WSBND-02)", () => {
+  it("normalizes IPv4, IPv6, port-only, and URL UKAR_ADDR values", () => {
+    assert.equal(normalizeUkarBase(""), "http://127.0.0.1:6583");
+    assert.equal(normalizeUkarBase("127.0.0.1:7000"), "http://127.0.0.1:7000");
+    assert.equal(normalizeUkarBase("[::1]:6583"), "http://[::1]:6583");
+    assert.equal(normalizeUkarBase(":6590"), "http://127.0.0.1:6590");
+    assert.equal(normalizeUkarBase("6591"), "http://127.0.0.1:6591");
+  });
+
+  it("forwards Authorization Bearer header from UKAR_API_TOKEN", async () => {
+    let seenAuth = "";
+    const srv = http.createServer((req, res) => {
+      seenAuth = req.headers.authorization || "";
+      res.writeHead(200, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ ok: true }));
+    });
+    await new Promise((resolve) => srv.listen(0, "127.0.0.1", resolve));
+    try {
+      const port = srv.address().port;
+      await defaultFetchJson(`http://127.0.0.1:${port}/tools/workspace.resolve-path`, { path: "/r" }, "secret-tok");
+      assert.equal(seenAuth, "Bearer secret-tok");
+    } finally {
+      await new Promise((resolve) => srv.close(resolve));
+    }
+  });
+
   it("allows explicit override via UKAR_SKIP_CARD_GATE=1", async () => {
     const res = await evaluatePrePushCardGate({
       root: "/repo/ukar",
@@ -45,6 +71,36 @@ describe("pre-push-card-gate (CD-WSBND-02)", () => {
     });
     assert.equal(unreg.allowed, true);
     assert.equal(unreg.reason, "unregistered_repo");
+  });
+
+  it("returns auth_required instead of no_active_card on HTTP 401/403", async () => {
+    for (const status of [401, 403]) {
+      const err = new Error(`HTTP ${status}`);
+      err.status = status;
+
+      const listAuth = await evaluatePrePushCardGate({
+        root: "/repo/ukar",
+        commitSubject: "feat: x",
+        skipEnv: "",
+        fetchJson: async (url) => {
+          if (url.endsWith("/tools/workspace.resolve-path")) return { workspace: { ID: "ukar" } };
+          throw err;
+        },
+      });
+      assert.equal(listAuth.allowed, true, `status=${status}`);
+      assert.equal(listAuth.reason, "auth_required", `status=${status}`);
+    }
+
+    const resolveErr = new Error("HTTP 401");
+    resolveErr.status = 401;
+    const resolveAuth = await evaluatePrePushCardGate({
+      root: "/repo/ukar",
+      commitSubject: "feat: x",
+      skipEnv: "",
+      fetchJson: async () => { throw resolveErr; },
+    });
+    assert.equal(resolveAuth.allowed, true);
+    assert.equal(resolveAuth.reason, "auth_required");
   });
 
   it("allows push when an active doing or review card exists in the workspace", async () => {

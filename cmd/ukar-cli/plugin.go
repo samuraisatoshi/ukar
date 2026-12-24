@@ -50,7 +50,7 @@ func cmdPlugin(args []string) int {
 		return 2
 	}
 	ctx := context.Background()
-	regPath := flagStr(args, "--registry", pluginRegistryRelPath)
+	regPath := flagStrOpt(args, "--registry", pluginRegistryRelPath)
 	descs, err := infraextplugin.LoadDescriptors(regPath)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
@@ -63,7 +63,7 @@ func cmdPlugin(args []string) int {
 		printJSON(map[string]any{"plugins": descs})
 		return 0
 	case "status":
-		name := flagStr(args[1:], "--plugin", "")
+		name := flagStrOpt(args[1:], "--plugin", "")
 		if name != "" {
 			desc, ok := findDescriptor(descs, name)
 			if !ok {
@@ -84,7 +84,7 @@ func cmdPlugin(args []string) int {
 		printJSON(map[string]any{"plugins": out})
 		return 0
 	case "doctor":
-		name := flagStr(args[1:], "--plugin", "")
+		name := flagStrOpt(args[1:], "--plugin", "")
 		if name == "" {
 			fmt.Fprintln(os.Stderr, "usage: ukar-cli plugin doctor --plugin <name> [--repo <path>]")
 			return 2
@@ -94,7 +94,7 @@ func cmdPlugin(args []string) int {
 			fmt.Fprintf(os.Stderr, "unknown plugin %q in %s\n", name, regPath)
 			return 2
 		}
-		repo := flagStr(args[1:], "--repo", "")
+		repo := flagStrOpt(args[1:], "--repo", "")
 		bin, err := runner.Locate(ctx, desc)
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
@@ -183,7 +183,7 @@ func verifyRepoMatchesWorkspace(ctx context.Context, cli *client, workspaceID, r
 }
 
 func runPluginSync(ctx context.Context, runner extplugin.RunnerPort, descs []extplugin.PluginDescriptor, regPath string, args []string) int {
-	name := flagStr(args, "--plugin", "")
+	name := flagStrOpt(args, "--plugin", "")
 	if name == "" {
 		fmt.Fprintln(os.Stderr, "usage: ukar-cli plugin sync --plugin <name> --workspace <id> [--repo <path>] [--dry-run]")
 		return 2
@@ -193,14 +193,14 @@ func runPluginSync(ctx context.Context, runner extplugin.RunnerPort, descs []ext
 		fmt.Fprintf(os.Stderr, "unknown plugin %q in %s\n", name, regPath)
 		return 2
 	}
-	explicitWS := strings.TrimSpace(flagStr(args, "--workspace", ""))
+	explicitWS := strings.TrimSpace(flagStrOpt(args, "--workspace", ""))
 	dryRun := hasFlag(args, "--dry-run")
 	if !dryRun && explicitWS == "" {
 		fmt.Fprintln(os.Stderr, "--workspace is required for plugin sync (never inferred from UKAR_WORKSPACE_ID)")
 		return 2
 	}
 
-	repoAbs, err := canonicalAbsPath(flagStr(args, "--repo", ""))
+	repoAbs, err := canonicalAbsPath(flagStrOpt(args, "--repo", ""))
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "resolve --repo path: %v\n", err)
 		return 2
@@ -221,9 +221,9 @@ func runPluginSync(ctx context.Context, runner extplugin.RunnerPort, descs []ext
 		return 1
 	}
 	exported, err := runner.Export(ctx, bin.Path, repoAbs, extplugin.ExportOptions{
-		Campaign: flagStr(args, "--campaign", ""),
+		Campaign: flagStrOpt(args, "--campaign", ""),
 		Include:  "all",
-		Since:    flagStr(args, "--since", ""),
+		Since:    flagStrOpt(args, "--since", ""),
 		Refs:     flagMulti(args, "--ref"),
 	})
 	if err != nil {
@@ -243,33 +243,36 @@ func runPluginSync(ctx context.Context, runner extplugin.RunnerPort, descs []ext
 	return 0
 }
 
-func planPluginSync(pluginName string, exported extplugin.ExportPayload) []pluginSyncAction {
+func planPluginSync(workspaceID, pluginName string, exported extplugin.ExportPayload) []pluginSyncAction {
 	actions := make([]pluginSyncAction, 0, len(exported.Rejections)+len(exported.Spends)+len(exported.Promotions))
 	for _, rej := range exported.Rejections {
+		key := fmt.Sprintf("extplugin:%s:rejection:%s:%s", pluginName, rej.Campaign, rej.Variant)
 		payload := map[string]any{
-			"approach":   fmt.Sprintf("%s:%s:%s (%s)", pluginName, rej.Campaign, shortID(rej.Variant), rej.Claim),
-			"error":      rej.Reason,
-			"root_cause": fmt.Sprintf("rejected in %s campaign %s (variant %s)", pluginName, rej.Campaign, rej.Variant),
+			"workspace_id":  workspaceID,
+			"approach":      fmt.Sprintf("%s:%s:%s (%s)", pluginName, rej.Campaign, shortID(rej.Variant), rej.Claim),
+			"error_summary": rej.Reason,
 		}
 		if card := findRef(rej.Refs, "card"); card != "" {
 			payload["card_id"] = card
 		}
-		key := fmt.Sprintf("extplugin:%s:rejection:%s:%s", pluginName, rej.Campaign, rej.Variant)
 		actions = append(actions, pluginSyncAction{Key: key, Tool: "context.failed-attempt-record", Payload: payload})
 	}
 	for _, sp := range exported.Spends {
+		key := fmt.Sprintf("extplugin:%s:spend:%s:%d", pluginName, sp.Campaign, sp.ID)
 		payload := map[string]any{
-			"agent_id":     sp.Agent,
-			"total_tokens": sp.Tokens,
+			"requestId":    key,
+			"agentId":      sp.Agent,
+			"model":        "external-plugin:" + pluginName,
+			"inputTokens":  sp.Tokens,
+			"outputTokens": 0,
 			"operation":    fmt.Sprintf("%s:%s:%d %s", pluginName, sp.Campaign, sp.ID, strings.TrimSpace(sp.Note)),
 		}
 		if card := findRef(sp.Refs, "card"); card != "" {
-			payload["card_id"] = card
+			payload["cardId"] = card
 		}
-		if epic := findRef(sp.Refs, "epic"); epic != "" {
-			payload["epic_id"] = epic
+		if sprint := findRef(sp.Refs, "sprint"); sprint != "" {
+			payload["sprintId"] = sprint
 		}
-		key := fmt.Sprintf("extplugin:%s:spend:%s:%d", pluginName, sp.Campaign, sp.ID)
 		actions = append(actions, pluginSyncAction{Key: key, Tool: "token.record", Payload: payload})
 	}
 	for _, prom := range exported.Promotions {
@@ -290,9 +293,15 @@ func planPluginSync(pluginName string, exported extplugin.ExportPayload) []plugi
 			commit,
 			formatRefs(prom.Refs),
 		)
-		payload := map[string]any{"note": note, "category": pluginName + "_promotion"}
+		tags := []string{"external-plugin", pluginName, pluginName + "_promotion"}
 		if card := findRef(prom.Refs, "card"); card != "" {
-			payload["card_id"] = card
+			tags = append(tags, "card:"+card)
+		}
+		payload := map[string]any{
+			"workspaceId": workspaceID,
+			"content":     note,
+			"type":        "decision",
+			"tags":        tags,
 		}
 		key := fmt.Sprintf("extplugin:%s:promotion:%s:%s:%s", pluginName, prom.Campaign, prom.Variant, prom.Dest)
 		actions = append(actions, pluginSyncAction{Key: key, Tool: "context.note-add", Payload: payload})
@@ -311,7 +320,7 @@ func executePluginSync(ctx context.Context, pluginName string, cli *client, expo
 		seen[k] = struct{}{}
 	}
 
-	actions := planPluginSync(pluginName, exported)
+	actions := planPluginSync(cli.workspace, pluginName, exported)
 	summary := pluginSyncSummary{
 		Plugin:    pluginName,
 		Workspace: cli.workspace,
@@ -388,7 +397,15 @@ func saveSyncState(path string, st pluginSyncState) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, raw, 0o600)
+	tmp := path + ".tmp"
+	if err := os.WriteFile(tmp, raw, 0o600); err != nil {
+		return fmt.Errorf("write temp sync state %s: %w", tmp, err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		_ = os.Remove(tmp)
+		return fmt.Errorf("rename sync state %s: %w", path, err)
+	}
+	return nil
 }
 
 func bumpCount(c *pluginSyncCounts, tool string) {
@@ -427,6 +444,20 @@ func shortID(id string) string {
 		return id[:12]
 	}
 	return id
+}
+
+// flagStrOpt supports both `--flag value` and `--flag=value`.
+func flagStrOpt(args []string, name, def string) string {
+	prefix := name + "="
+	for i := 0; i < len(args); i++ {
+		if args[i] == name && i+1 < len(args) {
+			return args[i+1]
+		}
+		if strings.HasPrefix(args[i], prefix) {
+			return strings.TrimPrefix(args[i], prefix)
+		}
+	}
+	return def
 }
 
 func flagMulti(args []string, name string) []string {

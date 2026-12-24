@@ -82,6 +82,13 @@ esac`)
 	if st := r.ProbeStatus(context.Background(), desc); st.State != "outdated" {
 		t.Fatalf("missing feature state = %q, want outdated", st.State)
 	}
+
+	// Broken capabilities output reports error (not outdated).
+	brokenBin := writeFakePlugin(t, `echo 'not-json' && exit 1`)
+	t.Setenv("UKAR_TEST_SAMPLE_BIN", brokenBin)
+	if st := r.ProbeStatus(context.Background(), desc); st.State != "error" {
+		t.Fatalf("broken probe state = %q, want error", st.State)
+	}
 }
 
 type countingRunner struct {
@@ -93,7 +100,13 @@ func (c *countingRunner) Locate(context.Context, domain.PluginDescriptor) (domai
 }
 func (c *countingRunner) ProbeStatus(_ context.Context, desc domain.PluginDescriptor) domain.PluginStatus {
 	c.calls++
-	return domain.PluginStatus{State: "installed", MinVersion: desc.MinVersion, Version: "1.1.0"}
+	return domain.PluginStatus{
+		State:      "installed",
+		MinVersion: desc.MinVersion,
+		Version:    "1.1.0",
+		Transports: []string{"stdio"},
+		Features:   []string{"capabilities"},
+	}
 }
 func (c *countingRunner) Doctor(context.Context, string, string) (domain.DoctorReport, error) {
 	return domain.DoctorReport{}, nil
@@ -112,9 +125,16 @@ func TestCachedProber_HonorsTTL(t *testing.T) {
 	if res := prober.ProbeAll(context.Background()); res["sample"].State != "installed" || cr.calls != 1 {
 		t.Fatalf("first probe: calls=%d res=%+v", cr.calls, res)
 	}
+	first := prober.ProbeAll(context.Background())
+	first["sample"].Transports[0] = "mutated"
+	first["sample"].Features[0] = "mutated"
 	cur = cur.Add(30 * time.Second)
-	if res := prober.ProbeAll(context.Background()); res["sample"].State != "installed" || cr.calls != 1 {
+	cached := prober.ProbeAll(context.Background())
+	if cached["sample"].State != "installed" || cr.calls != 1 {
 		t.Fatalf("cached probe should not re-run: calls=%d", cr.calls)
+	}
+	if cached["sample"].Transports[0] != "stdio" || cached["sample"].Features[0] != "capabilities" {
+		t.Fatalf("cached slices must be deep-cloned: %+v", cached["sample"])
 	}
 	cur = cur.Add(31 * time.Second)
 	if res := prober.ProbeAll(context.Background()); res["sample"].State != "installed" || cr.calls != 2 {

@@ -4,7 +4,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { checkWorkspaceBoundary, findGitRoot, resolveAllowedRoots } from "./ukar-workspace-boundary.js";
+import { checkWorkspaceBoundary, findGitRoot, normalizeUkarBase, resolveAllowedRoots } from "./ukar-workspace-boundary.js";
 import { evaluatePolicy } from "./ukar-policy.js";
 
 const tmpRoots = [];
@@ -32,22 +32,47 @@ describe("ukar-workspace-boundary (CD-WSBND-01)", () => {
   const scratchDir = realpathSync(mkdtempSync(join(tmpdir(), "ukar-bnd-scratch-")));
   tmpRoots.push(scratchDir);
 
+  it("normalizes IPv4, IPv6, port-only, and URL UKAR_ADDR values", () => {
+    assert.equal(normalizeUkarBase(""), "http://127.0.0.1:6583");
+    assert.equal(normalizeUkarBase("127.0.0.1:7000"), "http://127.0.0.1:7000");
+    assert.equal(normalizeUkarBase("[::1]:6583"), "http://[::1]:6583");
+    assert.equal(normalizeUkarBase(":6590"), "http://127.0.0.1:6590");
+    assert.equal(normalizeUkarBase("6591"), "http://127.0.0.1:6591");
+    assert.equal(normalizeUkarBase("https://ukar.example:8443/"), "https://ukar.example:8443");
+  });
+
   it("finds enclosing git roots and returns null outside repos", () => {
     assert.equal(findGitRoot(join(repoA, "sub", "file.go")), repoA);
     assert.equal(findGitRoot(join(scratchDir, "notes.md")), null);
   });
 
-  it("resolves orchestrator and sibling component repos in the same group", () => {
-    const fakeFetch = (url) => {
+  it("resolves group roots using live GET workspace.list + POST workspace.info contract", () => {
+    const calls = [];
+    const details = {
+      "comp-a": { ID: "comp-a", ParentWorkspaceID: "orch", Directory: repoA, GitRoot: repoA },
+      "comp-b": { ID: "comp-b", ParentWorkspaceID: "orch", Directory: repoB, GitRoot: repoB },
+      unrelated: { ID: "unrelated", ParentWorkspaceID: "", Directory: repoC, GitRoot: repoC },
+    };
+    const fakeFetch = (url, body, method) => {
+      calls.push({ url, body, method });
       if (url.endsWith("/tools/workspace.resolve-path")) {
-        return { workspace: { ID: "comp-a", ParentWorkspaceID: "orch", Directory: repoA, GitRoot: repoA } };
+        assert.equal(method, "POST");
+        return { workspace: details["comp-a"] };
       }
       if (url.endsWith("/tools/workspace.list")) {
-        return [
-          { ID: "comp-a", ParentWorkspaceID: "orch", Directory: repoA, GitRoot: repoA },
-          { ID: "comp-b", ParentWorkspaceID: "orch", Directory: repoB, GitRoot: repoB },
-          { ID: "unrelated", ParentWorkspaceID: "", Directory: repoC, GitRoot: repoC },
-        ];
+        assert.equal(method, "GET");
+        return {
+          total: 3,
+          workspaces: [
+            { id: "comp-a", name: "Comp A", directory: repoA, status: "active" },
+            { id: "comp-b", name: "Comp B", directory: repoB, status: "active" },
+            { id: "unrelated", name: "Unrelated", directory: repoC, status: "active" },
+          ],
+        };
+      }
+      if (url.endsWith("/tools/workspace.info")) {
+        assert.equal(method, "POST");
+        return details[body.id];
       }
       return {};
     };
@@ -55,6 +80,7 @@ describe("ukar-workspace-boundary (CD-WSBND-01)", () => {
     assert.ok(allowed.includes(repoA));
     assert.ok(allowed.includes(repoB));
     assert.ok(!allowed.includes(repoC));
+    assert.equal(calls.filter((c) => c.url.endsWith("/tools/workspace.info")).length, 3);
   });
 
   it("fails safe to only the session repo when ukar-core is unreachable", () => {
@@ -64,31 +90,57 @@ describe("ukar-workspace-boundary (CD-WSBND-01)", () => {
     assert.deepEqual(allowed, [repoA]);
   });
 
-  it("blocks Write/Edit in unrelated repos and allows session, group, and scratch paths", () => {
+  it("blocks Write/Edit/MultiEdit/NotebookEdit in unrelated repos and allows group/scratch", () => {
     const allowedRoots = [repoA, repoB];
     assert.equal(checkWorkspaceBoundary({ toolName: "Write", args: { file_path: join(repoA, "a.txt") }, cwd: repoA, allowedRoots }), null);
     assert.equal(checkWorkspaceBoundary({ toolName: "Edit", args: { file_path: join(repoB, "b.txt") }, cwd: repoA, allowedRoots }), null);
     assert.equal(checkWorkspaceBoundary({ toolName: "Write", args: { file_path: join(scratchDir, "tmp.txt") }, cwd: repoA, allowedRoots }), null);
 
-    const blocked = checkWorkspaceBoundary({ toolName: "Write", args: { file_path: join(repoC, "evil.txt") }, cwd: repoA, allowedRoots });
-    assert.ok(blocked && blocked.includes("Cross-workspace mutation blocked"));
+    for (const toolName of ["Write", "Edit", "MultiEdit"]) {
+      const blocked = checkWorkspaceBoundary({ toolName, args: { file_path: join(repoC, "evil.txt") }, cwd: repoA, allowedRoots });
+      assert.ok(blocked && blocked.includes("Cross-workspace mutation blocked"), toolName);
+    }
+    const nbBlocked = checkWorkspaceBoundary({
+      toolName: "NotebookEdit",
+      args: { notebook_path: join(repoC, "nb.ipynb") },
+      cwd: repoA,
+      allowedRoots,
+    });
+    assert.ok(nbBlocked && nbBlocked.includes("Cross-workspace mutation blocked"));
   });
 
-  it("blocks mutating git/cd shell commands in unrelated repos and allows read-only inspection", () => {
+  it("blocks mutating git/cd shell commands across flags and newlines without false positives", () => {
     const allowedRoots = [repoA, repoB];
     assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `git -C ${repoC} commit -m "x"` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `git -C ${repoC} -c user.name=x commit -m "x"` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `git -C ${repoC} --no-pager commit -m "x"` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `git -c k=v -C ${repoC} push` }, cwd: repoA, allowedRoots }));
     assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && git push` }, cwd: repoA, allowedRoots }));
     assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && echo x > file.txt` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC}\nrm -rf x` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && sed -i 's/a/b/' f.txt` }, cwd: repoA, allowedRoots }));
+
+    // Read-only inspections and segment isolation must stay allowed.
     assert.equal(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && git status` }, cwd: repoA, allowedRoots }), null);
+    assert.equal(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && go test ./...` }, cwd: repoA, allowedRoots }), null);
+    assert.equal(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && git status && cd ${repoA} && npm test` }, cwd: repoA, allowedRoots }), null);
+    assert.equal(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && git status && cd ${repoA} && rm -f tmp` }, cwd: repoA, allowedRoots }), null);
     assert.equal(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `git -C ${repoB} commit -m "ok"` }, cwd: repoA, allowedRoots }), null);
+    assert.equal(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `(cd ${repoC} && git status) && rm -f tmp` }, cwd: repoA, allowedRoots }), null);
   });
 
-  it("blocks mutating gh --repo outside group and honors UKAR_ALLOWED_CROSS_REPOS", () => {
+  it("blocks mutating gh --repo/-R in any flag position and honors UKAR_ALLOWED_CROSS_REPOS", () => {
     const allowedRoots = [repoA];
     const prev = process.env.UKAR_ALLOWED_CROSS_REPOS;
     try {
       delete process.env.UKAR_ALLOWED_CROSS_REPOS;
       assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: "gh pr merge 1 --repo other/unrelated" }, cwd: repoA, allowedRoots }));
+      assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: "gh -R other/unrelated pr merge 1" }, cwd: repoA, allowedRoots }));
+      assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: "gh --repo=other/unrelated pr create --title x" }, cwd: repoA, allowedRoots }));
+      assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: "gh -Rother/unrelated pr close 2" }, cwd: repoA, allowedRoots }));
+      assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: "gh -R other/unrelated issue create --title x" }, cwd: repoA, allowedRoots }));
+      assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: "gh workflow run ci.yml -R other/unrelated" }, cwd: repoA, allowedRoots }));
+
       assert.equal(checkWorkspaceBoundary({ toolName: "Bash", args: { command: "gh pr merge 1 --repo owner/repo-a" }, cwd: repoA, allowedRoots }), null);
       assert.equal(checkWorkspaceBoundary({ toolName: "Bash", args: { command: "gh pr view 1 --repo other/unrelated" }, cwd: repoA, allowedRoots }), null);
 

@@ -9,15 +9,34 @@ import { realpathSync } from "node:fs";
 import { resolve as resolvePath } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const DEFAULT_UKAR_BASE = `http://127.0.0.1:${process.env.UKAR_ADDR?.split(":")[1] ?? "6583"}`;
 const CARD_ID_RE = /\bCD-[A-Z0-9-]+\b/g;
 const ALLOWED_NAMED_STATUSES = new Set(["doing", "review", "tested", "done"]);
 const EXEMPT_SUBJECT_RE = /^(?:revert\(|Revert "|release\()/;
 
-function defaultFetchJson(url, body) {
+/**
+ * Normalizes UKAR_ADDR (host:port, :port, port, [::1]:port, or full URL) into an HTTP base URL.
+ */
+export function normalizeUkarBase(addr) {
+  const raw = String(addr ?? "").trim().replace(/\/+$/, "");
+  if (!raw) return "http://127.0.0.1:6583";
+  if (/^https?:\/\//i.test(raw)) return raw;
+  if (raw.startsWith("[")) return `http://${raw}`;
+  if (raw.startsWith(":")) return `http://127.0.0.1${raw}`;
+  if (/^\d+$/.test(raw)) return `http://127.0.0.1:${raw}`;
+  if (raw.includes(":") && raw.indexOf(":") !== raw.lastIndexOf(":")) {
+    return `http://[${raw}]:6583`;
+  }
+  return `http://${raw}`;
+}
+
+export function defaultFetchJson(url, body, apiToken = process.env.UKAR_API_TOKEN) {
+  const headers = { "Content-Type": "application/json" };
+  if (apiToken) {
+    headers.Authorization = `Bearer ${apiToken}`;
+  }
   return fetch(url, {
     method: "POST",
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: JSON.stringify(body),
     signal: AbortSignal.timeout(2000),
   }).then(async (res) => {
@@ -30,6 +49,10 @@ function defaultFetchJson(url, body) {
   });
 }
 
+function isAuthError(err) {
+  return err?.status === 401 || err?.status === 403;
+}
+
 /**
  * Pure decision helper for pre-push active-card ownership checks.
  * Returns { allowed: boolean, reason: string, note?: string }.
@@ -37,7 +60,7 @@ function defaultFetchJson(url, body) {
 export async function evaluatePrePushCardGate({
   root,
   commitSubject = "",
-  ukarBase = DEFAULT_UKAR_BASE,
+  ukarBase = normalizeUkarBase(process.env.UKAR_ADDR),
   fetchJson = defaultFetchJson,
   skipEnv = process.env.UKAR_SKIP_CARD_GATE,
 } = {}) {
@@ -51,7 +74,14 @@ export async function evaluatePrePushCardGate({
   let resolved;
   try {
     resolved = await fetchJson(`${ukarBase}/tools/workspace.resolve-path`, { path: root });
-  } catch {
+  } catch (err) {
+    if (isAuthError(err)) {
+      return {
+        allowed: true,
+        reason: "auth_required",
+        note: `[pre-push-card-gate] authentication required (HTTP ${err.status}); set UKAR_API_TOKEN to enforce card gate`,
+      };
+    }
     return { allowed: true, reason: "daemon_offline", note: "[pre-push-card-gate] ukar-core unreachable; skipping card gate" };
   }
 
@@ -67,7 +97,15 @@ export async function evaluatePrePushCardGate({
       if (cards.length > 0) {
         return { allowed: true, reason: `active_${status}_card`, workspaceId: wsId };
       }
-    } catch {
+    } catch (err) {
+      if (isAuthError(err)) {
+        return {
+          allowed: true,
+          reason: "auth_required",
+          workspaceId: wsId,
+          note: `[pre-push-card-gate] authentication required (HTTP ${err.status}); set UKAR_API_TOKEN to enforce card gate`,
+        };
+      }
       /* continue to explicit card check */
     }
   }
@@ -80,7 +118,15 @@ export async function evaluatePrePushCardGate({
       if (card && ALLOWED_NAMED_STATUSES.has(status)) {
         return { allowed: true, reason: "head_card_ref", workspaceId: wsId, cardId: id };
       }
-    } catch {
+    } catch (err) {
+      if (isAuthError(err)) {
+        return {
+          allowed: true,
+          reason: "auth_required",
+          workspaceId: wsId,
+          note: `[pre-push-card-gate] authentication required (HTTP ${err.status}); set UKAR_API_TOKEN to enforce card gate`,
+        };
+      }
       /* card missing or belongs to another workspace */
     }
   }

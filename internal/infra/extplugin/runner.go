@@ -75,7 +75,7 @@ func (r *ExecRunner) ProbeStatus(ctx context.Context, desc domain.PluginDescript
 	caps, err := probeCapabilities(ctx, path)
 	if err != nil {
 		return domain.PluginStatus{
-			State:       "outdated",
+			State:       "error",
 			Path:        path,
 			MinVersion:  desc.MinVersion,
 			Detail:      err.Error(),
@@ -279,7 +279,7 @@ func (p *CachedProber) ProbeAll(ctx context.Context) map[string]domain.PluginSta
 	defer p.mu.Unlock()
 	now := p.now()
 	if p.cached != nil && now.Before(p.expiresAt) {
-		return maps.Clone(p.cached)
+		return cloneStatusMap(p.cached)
 	}
 	out := make(map[string]domain.PluginStatus, len(p.descriptors))
 	for _, desc := range p.descriptors {
@@ -287,5 +287,15 @@ func (p *CachedProber) ProbeAll(ctx context.Context) map[string]domain.PluginSta
 	}
 	p.cached = out
 	p.expiresAt = now.Add(p.ttl)
-	return maps.Clone(out)
+	return cloneStatusMap(out)
+}
+
+func cloneStatusMap(in map[string]domain.PluginStatus) map[string]domain.PluginStatus {
+	out := maps.Clone(in)
+	for k, v := range out {
+		v.Transports = slices.Clone(v.Transports)
+		v.Features = slices.Clone(v.Features)
+		out[k] = v
+	}
+	return out
 }
