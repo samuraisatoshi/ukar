@@ -4,6 +4,7 @@ import (
 	"context"
 	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	appregistry "github.com/samuraisatoshi/ukar/internal/app/agentregistry"
@@ -147,10 +148,10 @@ func buildCoreDeps(ctx context.Context, logger *slog.Logger) coreDeps {
 		logger.Error("invalid loopback bypass setting", "error", bypassErr)
 		os.Exit(1)
 	}
-	workspaceID := os.Getenv("UKAR_WORKSPACE_ID")
-	if workspaceID == "" {
-		workspaceID = "default"
+	if envWS := strings.TrimSpace(os.Getenv("UKAR_WORKSPACE_ID")); envWS != "" {
+		logger.Warn("UKAR_WORKSPACE_ID ignored by ukar-core daemon for multi-tenant isolation; pass X-Ukar-Workspace or workspace_id per request", "ignored_workspace_id", envWS)
 	}
+	workspaceID := ""
 
 	// --- Postgres ---
 	pgCfg := postgres.ConfigFromEnv()

@@ -53,7 +53,7 @@ func NewWorktreeHandlers(wsRepo wsdomain.WorkspaceRepository, cardReader CardTar
 	return &WorktreeHandlers{
 		baseDir:         baseDir,
 		defaultRepo:     repoRoot,
-		bootWorkspaceID: os.Getenv("UKAR_WORKSPACE_ID"),
+		bootWorkspaceID: "",
 		wsRepo:          wsRepo,
 		cardReader:      cardReader,
 	}

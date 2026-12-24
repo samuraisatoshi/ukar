@@ -96,9 +96,12 @@ func (h *FileManagerWriteHandlers) Register(mux *http.ServeMux) {
 // when the request names no workspace. A header naming a workspace the core does not know yields no roots,
 // so the write is refused instead of landing in the base path (CD-FSGRP-CONFINE-SYMLINK-ESCAPE).
 func (h *FileManagerWriteHandlers) rootsForW(r *http.Request) []string {
-	wsID := r.Header.Get("X-Ukar-Workspace")
-	if wsID == "" || (h.groupResolver == nil && h.wsResolver == nil) {
+	wsID := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+	if h.groupResolver == nil && h.wsResolver == nil {
 		return []string{h.basePath}
+	}
+	if wsID == "" {
+		return nil
 	}
 	if h.groupResolver != nil {
 		if roots, err := h.groupResolver.RootsForWorkspace(r.Context(), wsID); err == nil && len(roots) > 0 {

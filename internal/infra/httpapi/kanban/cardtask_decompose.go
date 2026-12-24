@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 
 	ctapp "github.com/samuraisatoshi/ukar/internal/app/cardtask"
@@ -96,7 +95,7 @@ func NewCardTaskDecomposeHandlers(cardsFactory func(string) kanban.CardReader, r
 	return &CardTaskDecomposeHandlers{
 		repoFor:         repoFor,
 		cardsFactory:    cardsFactory,
-		bootWorkspaceID: os.Getenv("UKAR_WORKSPACE_ID"),
+		bootWorkspaceID: "",
 	}
 }
 

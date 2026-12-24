@@ -79,7 +79,7 @@ func NewCardTaskDispatchHandlers(repoFor func(string) domain.CardTaskRepository,
 		wsRepo:          wsRepo,
 		baseDir:         baseDir,
 		defaultRepo:     defaultRepo,
-		bootWorkspaceID: os.Getenv("UKAR_WORKSPACE_ID"),
+		bootWorkspaceID: "",
 	}
 }
 
