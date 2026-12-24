@@ -103,23 +103,10 @@ export function buildHttpServerEntries(profile = "split", baseUrl = "http://127.
   return entries;
 }
 
-export function buildParabokEntry(mode = "stdio", { command = "parabok", url = "http://127.0.0.1:6589/mcp" } = {}) {
-  const norm = String(mode || "none").toLowerCase();
-  if (norm === "none" || norm === "false" || norm === "") return null;
-  if (norm === "http") {
-    return { type: "http", url };
-  }
-  if (norm === "stdio" || norm === "true") {
-    return { command, args: ["mcp"] };
-  }
-  throw new Error(`Unsupported --with-parabok mode: ${mode} (expected none, stdio, or http)`);
-}
-
 export function toOpenCodeEntries(entries, transport = "stdio") {
   const out = {};
   for (const [name, spec] of Object.entries(entries)) {
-    const isHttp = spec.type === "http" || (transport === "http" && typeof spec.url === "string");
-    if (isHttp) {
+    if (transport === "http") {
       out[name] = {
         type: "remote",
         url: spec.url,
@@ -129,8 +116,8 @@ export function toOpenCodeEntries(entries, transport = "stdio") {
     } else {
       out[name] = {
         type: "local",
-        command: [spec.command, ...(spec.args ?? [])],
-        ...(spec.env && Object.keys(spec.env).length > 0 ? { environment: { ...spec.env } } : {}),
+        command: [spec.command, ...spec.args],
+        environment: { ...spec.env },
         enabled: true,
       };
     }
@@ -139,18 +126,12 @@ export function toOpenCodeEntries(entries, transport = "stdio") {
 }
 
 export function toAntigravityEntries(entries, transport = "stdio") {
+  if (transport !== "http") return entries;
   const out = {};
   for (const [name, spec] of Object.entries(entries)) {
-    const isHttp = spec.type === "http" || (transport === "http" && typeof spec.url === "string");
-    if (!isHttp) {
-      out[name] = spec;
-      continue;
-    }
-    const url = name.startsWith("ukar-")
-      ? `${spec.url}${spec.url.includes("?") ? "&" : "?"}tool_style=underscore`
-      : spec.url;
+    const sep = spec.url.includes("?") ? "&" : "?";
     out[name] = {
-      serverUrl: url,
+      serverUrl: `${spec.url}${sep}tool_style=underscore`,
       ...(spec.headers ? { headers: { ...spec.headers } } : {}),
     };
   }
@@ -160,9 +141,8 @@ export function toAntigravityEntries(entries, transport = "stdio") {
 export function toCodexTomlBlock(entries, transport = "stdio") {
   const lines = ["# BEGIN UKAR-MCP MANAGED"];
   for (const [name, spec] of Object.entries(entries)) {
-    const isHttp = spec.type === "http" || (transport === "http" && typeof spec.url === "string");
     lines.push(`[mcp_servers."${name}"]`);
-    if (isHttp) {
+    if (transport === "http") {
       lines.push(`url = ${JSON.stringify(spec.url)}`);
       if (spec.headers && Object.keys(spec.headers).length > 0) {
         lines.push(`[mcp_servers."${name}".http_headers]`);
@@ -172,13 +152,9 @@ export function toCodexTomlBlock(entries, transport = "stdio") {
       }
     } else {
       lines.push(`command = ${JSON.stringify(spec.command)}`);
-      lines.push(`args = ${JSON.stringify(spec.args ?? [])}`);
-      if (spec.env && Object.keys(spec.env).length > 0) {
-        lines.push(`[mcp_servers."${name}".env]`);
-        for (const [ek, ev] of Object.entries(spec.env)) {
-          lines.push(`${ek} = ${JSON.stringify(ev)}`);
-        }
-      }
+      lines.push(`args = ${JSON.stringify(spec.args)}`);
+      lines.push(`[mcp_servers."${name}".env]`);
+      lines.push(`UKAR_CORE_URL = ${JSON.stringify(spec.env.UKAR_CORE_URL)}`);
     }
     lines.push("");
   }
@@ -228,9 +204,6 @@ export function registerAll({
   baseUrl = "http://127.0.0.1:6583",
   localProvider = "none",
   localModel = "",
-  withParabok = "none",
-  parabokCommand = "parabok",
-  parabokUrl = "http://127.0.0.1:6589/mcp",
   emitSkills = true,
   dryRun = false,
 } = {}) {
@@ -247,10 +220,6 @@ export function registerAll({
     normTransport === "http"
       ? buildHttpServerEntries(profile, baseUrl, apiKey)
       : buildServerEntries(root, profile, baseUrl);
-  const parabokEntry = buildParabokEntry(withParabok, { command: parabokCommand, url: parabokUrl });
-  if (parabokEntry) {
-    entries.parabok = parabokEntry;
-  }
   const updated = [];
 
   for (const target of targets) {
@@ -345,9 +314,6 @@ function parseFlags(argv) {
     home: homedir(),
     localProvider: "none",
     localModel: "",
-    withParabok: "none",
-    parabokCommand: "parabok",
-    parabokUrl: "http://127.0.0.1:6589/mcp",
     emitSkills: true,
     dryRun: false,
   };
@@ -355,17 +321,6 @@ function parseFlags(argv) {
     const a = argv[i];
     if (a === "--dry-run") opts.dryRun = true;
     else if (a === "--no-skills") opts.emitSkills = false;
-    else if (a === "--with-parabok") {
-      const next = argv[i + 1];
-      if (next && !next.startsWith("--")) {
-        opts.withParabok = argv[++i];
-      } else {
-        opts.withParabok = "stdio";
-      }
-    } else if (a.startsWith("--with-parabok=")) {
-      opts.withParabok = a.slice("--with-parabok=".length);
-    } else if (a === "--parabok-url") opts.parabokUrl = argv[++i];
-    else if (a === "--parabok-command") opts.parabokCommand = argv[++i];
     else if (a === "--harness") opts.harness = argv[++i];
     else if (a === "--profile") opts.profile = argv[++i];
     else if (a === "--transport") opts.transport = argv[++i];

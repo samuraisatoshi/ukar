@@ -27,8 +27,6 @@ func main() {
 		os.Exit(cmdRunbook(args[1:]))
 	case "tool":
 		os.Exit(cmdTool(args[1:]))
-	case "parabok":
-		os.Exit(cmdParabok(args[1:]))
 	case "-h", "--help":
 		usage()
 	case "help":
@@ -55,7 +53,6 @@ Usage:
   ukar-cli runbook run <id> [--yes] [--dry-run] [--from-step N] [--param k=v ...]
   ukar-cli runbook show-log <run-id> [--step N]   # log bruto dos steps (mascarado)
   ukar-cli tool <name> [--json '{...}']
-  ukar-cli parabok <status|doctor|sync>  # ponte oficial do plugin externo Parabok
   ukar-cli help "texto"                  # consulta o oracle guide (rag.oracle-search)
 
 Env:
