@@ -63,81 +63,184 @@ func newWorkspaceSchemaMux(t *testing.T) (*http.ServeMux, *[]capturedCall) {
 
 func TestWorkspaceSchemaInjection_UnderscoreToolsList(t *testing.T) {
 	mux, _ := newWorkspaceSchemaMux(t)
-	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodPost, "/mcp/workspace?tool_style=underscore", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
-	req.Header.Set("Content-Type", "application/json")
-	mux.ServeHTTP(rec, req)
-	if rec.Code != http.StatusOK {
-		t.Fatalf("tools/list HTTP %d: %s", rec.Code, rec.Body.String())
-	}
-	var env struct {
+	type toolListEnv struct {
 		Result struct {
 			Tools []struct {
 				Name        string `json:"name"`
 				InputSchema struct {
 					Properties map[string]json.RawMessage `json:"properties"`
+					Required   []string                   `json:"required"`
 				} `json:"inputSchema"`
 			} `json:"tools"`
 		} `json:"result"`
 	}
-	if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
-		t.Fatalf("decode tools/list: %v", err)
+	listTools := func(path string, headers map[string]string, claims *rbac.APIKeyClaims) map[string]struct {
+		props    map[string]json.RawMessage
+		required []string
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		if claims != nil {
+			req = req.WithContext(httpapi.WithAPIKeyClaims(context.Background(), *claims))
+		}
+		mux.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("tools/list %s HTTP %d: %s", path, rec.Code, rec.Body.String())
+		}
+		var env toolListEnv
+		if err := json.Unmarshal(rec.Body.Bytes(), &env); err != nil {
+			t.Fatalf("decode tools/list: %v", err)
+		}
+		out := make(map[string]struct {
+			props    map[string]json.RawMessage
+			required []string
+		}, len(env.Result.Tools))
+		for _, tl := range env.Result.Tools {
+			out[tl.Name] = struct {
+				props    map[string]json.RawMessage
+				required []string
+			}{props: tl.InputSchema.Properties, required: tl.InputSchema.Required}
+		}
+		return out
 	}
-	byName := make(map[string]map[string]json.RawMessage, len(env.Result.Tools))
-	for _, tl := range env.Result.Tools {
-		byName[tl.Name] = tl.InputSchema.Properties
+	hasReq := func(list []string, key string) bool {
+		for _, v := range list {
+			if v == key {
+				return true
+			}
+		}
+		return false
 	}
+
+	// Unpinned /mcp/workspace?tool_style=underscore requires workspace_id on non-implicit scoped tools.
+	byName := listTools("/mcp/workspace?tool_style=underscore", nil, nil)
 	for _, want := range []string{"workspace_update", "context_session-finish", "memory_audit"} {
-		props, ok := byName[want]
+		info, ok := byName[want]
 		if !ok {
 			t.Fatalf("missing tool %q in /mcp/workspace", want)
 		}
-		if _, hasWS := props["workspace_id"]; !hasWS {
+		if _, hasWS := info.props["workspace_id"]; !hasWS {
 			t.Errorf("tool %q must expose workspace_id in inputSchema.properties", want)
 		}
 	}
+	for _, reqTool := range []string{"context_session-finish", "memory_audit"} {
+		if !hasReq(byName[reqTool].required, "workspace_id") {
+			t.Errorf("unpinned tool %q must require workspace_id, got required=%v", reqTool, byName[reqTool].required)
+		}
+	}
+	if hasReq(byName["workspace_update"].required, "workspace_id") {
+		t.Errorf("implicit-id tool workspace_update must not force workspace_id in required, got %v", byName["workspace_update"].required)
+	}
 	for _, free := range []string{"workspace_list", "workspace_info", "workspace_register"} {
-		props, ok := byName[free]
+		info, ok := byName[free]
 		if !ok {
 			t.Fatalf("missing free tool %q in /mcp/workspace", free)
 		}
-		if _, hasWS := props["workspace_id"]; hasWS {
+		if _, hasWS := info.props["workspace_id"]; hasWS {
 			t.Errorf("workspace-free tool %q must NOT have injected workspace_id", free)
 		}
 	}
 
-	// Verify handoff_generate on /mcp/code?tool_style=underscore exposes workspace_id.
-	codeRec := httptest.NewRecorder()
-	codeReq := httptest.NewRequest(http.MethodPost, "/mcp/code?tool_style=underscore", strings.NewReader(`{"jsonrpc":"2.0","id":2,"method":"tools/list"}`))
-	codeReq.Header.Set("Content-Type", "application/json")
-	mux.ServeHTTP(codeRec, codeReq)
-	if codeRec.Code != http.StatusOK {
-		t.Fatalf("code tools/list HTTP %d: %s", codeRec.Code, codeRec.Body.String())
+	// Pinned via header, query, or single-workspace scoped API key keeps workspace_id optional.
+	pinnedHeader := listTools("/mcp/workspace?tool_style=underscore", map[string]string{httpapi.WorkspaceHeaderName: "ukar"}, nil)
+	if hasReq(pinnedHeader["memory_audit"].required, "workspace_id") {
+		t.Errorf("header-pinned memory_audit should keep workspace_id optional, got %v", pinnedHeader["memory_audit"].required)
 	}
-	var codeEnv struct {
-		Result struct {
-			Tools []struct {
-				Name        string `json:"name"`
-				InputSchema struct {
-					Properties map[string]json.RawMessage `json:"properties"`
-				} `json:"inputSchema"`
-			} `json:"tools"`
-		} `json:"result"`
+	pinnedQuery := listTools("/mcp/workspace?tool_style=underscore&workspace_id=ukar", nil, nil)
+	if hasReq(pinnedQuery["memory_audit"].required, "workspace_id") {
+		t.Errorf("query-pinned memory_audit should keep workspace_id optional, got %v", pinnedQuery["memory_audit"].required)
 	}
-	if err := json.Unmarshal(codeRec.Body.Bytes(), &codeEnv); err != nil {
-		t.Fatalf("decode code tools/list: %v", err)
+	singleKey := &rbac.APIKeyClaims{KeyID: "k-single", AllowedProfiles: []string{"workspace"}, AllowedWorkspaces: []string{"ukar"}}
+	pinnedKey := listTools("/mcp/workspace?tool_style=underscore", nil, singleKey)
+	if hasReq(pinnedKey["memory_audit"].required, "workspace_id") {
+		t.Errorf("single-workspace API key memory_audit should keep workspace_id optional, got %v", pinnedKey["memory_audit"].required)
 	}
-	foundHandoff := false
-	for _, tl := range codeEnv.Result.Tools {
-		if tl.Name == "handoff_generate" {
-			foundHandoff = true
-			if _, hasWS := tl.InputSchema.Properties["workspace_id"]; !hasWS {
-				t.Errorf("handoff_generate on /mcp/code must expose workspace_id")
-			}
-		}
-	}
-	if !foundHandoff {
+
+	// Verify handoff_generate on /mcp/code?tool_style=underscore exposes and requires workspace_id when unpinned.
+	codeTools := listTools("/mcp/code?tool_style=underscore", nil, nil)
+	handoff, ok := codeTools["handoff_generate"]
+	if !ok {
 		t.Fatalf("missing handoff_generate on /mcp/code")
+	}
+	if _, hasWS := handoff.props["workspace_id"]; !hasWS {
+		t.Errorf("handoff_generate on /mcp/code must expose workspace_id")
+	}
+	if !hasReq(handoff.required, "workspace_id") {
+		t.Errorf("unpinned handoff_generate on /mcp/code must require workspace_id, got %v", handoff.required)
+	}
+}
+
+func TestWorkspaceConflictAndFailClosed(t *testing.T) {
+	mux, calls := newWorkspaceSchemaMux(t)
+	post := func(path, body string, headers map[string]string) *httptest.ResponseRecorder {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodPost, path, strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		for k, v := range headers {
+			req.Header.Set(k, v)
+		}
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+
+	// Initialize session pinned to WS-A.
+	initRec := post("/mcp/workspace?tool_style=underscore&workspace_id=WS-A", `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`, nil)
+	sid := initRec.Header().Get("Mcp-Session-Id")
+	if sid == "" {
+		t.Fatalf("expected Mcp-Session-Id from initialize, got %s", initRec.Body.String())
+	}
+
+	cases := []struct {
+		name    string
+		rpc     string
+		headers map[string]string
+		wantSub string
+	}{
+		{
+			name:    "unpinned missing workspace_id fails closed",
+			rpc:     `{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"memory_audit","arguments":{"verify":false}}}`,
+			wantSub: "workspace not resolved",
+		},
+		{
+			name:    "header WS-A conflicts with arg WS-B",
+			rpc:     `{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"memory_audit","arguments":{"workspace_id":"WS-B","verify":false}}}`,
+			headers: map[string]string{httpapi.WorkspaceHeaderName: "WS-A"},
+			wantSub: "workspace conflict",
+		},
+		{
+			name:    "session WS-A conflicts with arg WS-B",
+			rpc:     `{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"memory_audit","arguments":{"workspace_id":"WS-B","verify":false}}}`,
+			headers: map[string]string{"Mcp-Session-Id": sid},
+			wantSub: "workspace conflict",
+		},
+		{
+			name:    "arg workspace_id WS-A conflicts with workspaceId WS-B",
+			rpc:     `{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"memory_audit","arguments":{"workspace_id":"WS-A","workspaceId":"WS-B","verify":false}}}`,
+			wantSub: "workspace conflict",
+		},
+		{
+			name:    "workspace_update workspace_id WS-A conflicts with id WS-B",
+			rpc:     `{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"workspace_update","arguments":{"workspace_id":"WS-A","id":"WS-B","description":"x"}}}`,
+			wantSub: "workspace conflict",
+		},
+	}
+
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			before := len(*calls)
+			rec := post("/mcp/workspace?tool_style=underscore", tc.rpc, tc.headers)
+			body := rec.Body.String()
+			if !strings.Contains(body, `"isError":true`) || !strings.Contains(body, tc.wantSub) {
+				t.Fatalf("expected isError containing %q, got %s", tc.wantSub, body)
+			}
+			if len(*calls) != before {
+				t.Fatalf("expected 0 dispatches on failure, got %d", len(*calls)-before)
+			}
+		})
 	}
 }
 

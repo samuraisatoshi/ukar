@@ -72,6 +72,78 @@ export function needsResolvedWorkspace(name: string, body: unknown): boolean {
   return !explicitWorkspace(body, name);
 }
 
+function foldedStringValues(b: Record<string, unknown>, targetKey: string): string[] {
+  const lowerTarget = targetKey.toLowerCase();
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const [k, v] of Object.entries(b)) {
+    if (k.toLowerCase() !== lowerTarget || typeof v !== "string") continue;
+    const trimmed = v.trim();
+    if (!trimmed) continue;
+    const lk = trimmed.toLowerCase();
+    if (!seen.has(lk)) {
+      seen.add(lk);
+      out.push(trimmed);
+    }
+  }
+  return out;
+}
+
+/**
+ * Returns an error string when workspace identifiers conflict across body keys,
+ * implicit entity fields, or strict UKAR_WORKSPACE_ID pinning.
+ */
+export function detectExplicitWorkspaceConflict(
+  body: unknown,
+  pinnedWorkspace: string | null,
+  toolName?: string,
+): string | null {
+  if (body === null || typeof body !== "object") return null;
+  const b = body as Record<string, unknown>;
+  const explicitList = [
+    ...foldedStringValues(b, "workspace_id"),
+    ...foldedStringValues(b, "workspaceId"),
+  ];
+  const uniqueExplicit: string[] = [];
+  const seenExp = new Set<string>();
+  for (const v of explicitList) {
+    const lk = v.toLowerCase();
+    if (!seenExp.has(lk)) {
+      seenExp.add(lk);
+      uniqueExplicit.push(v);
+    }
+  }
+  if (uniqueExplicit.length > 1) {
+    return "workspace conflict: conflicting workspace_id values in arguments";
+  }
+  const explicit = uniqueExplicit[0] ?? null;
+
+  if (toolName) {
+    const field = IMPLICIT_WORKSPACE_FIELD[toolName];
+    if (field) {
+      const impVals = foldedStringValues(b, field);
+      if (impVals.length > 1) {
+        return `workspace conflict: conflicting ${field} values in arguments`;
+      }
+      const impVal = impVals[0] ?? null;
+      if (explicit && impVal && explicit.toLowerCase() !== impVal.toLowerCase()) {
+        return `workspace conflict: target ${field} "${impVal}" does not match workspace "${explicit}"`;
+      }
+    }
+  }
+
+  const pinned = pinnedWorkspace?.trim() ?? "";
+  if (
+    process.env.UKAR_STRICT_WORKSPACE === "1" &&
+    pinned !== "" &&
+    explicit !== null &&
+    pinned.toLowerCase() !== explicit.toLowerCase()
+  ) {
+    return `workspace conflict: pinned workspace "${pinned}" does not match argument workspace_id "${explicit}"`;
+  }
+  return null;
+}
+
 /** The error returned instead of a call with no workspace. */
 export function unresolvedWorkspaceError(name: string, cwd: string): McpToolError {
   const text =

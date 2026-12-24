@@ -113,7 +113,7 @@ func (s *Server) handlePost(w http.ResponseWriter, r *http.Request) {
 	case "ping":
 		resp = rpcResp{JSONRPC: "2.0", ID: req.ID, Result: map[string]any{}}
 	case "tools/list":
-		resp = s.handleToolsList(profile, toolStyle, req)
+		resp = s.handleToolsList(r, profile, toolStyle, sess, req)
 	case "tools/call":
 		resp = s.handleToolsCall(r, profile, toolStyle, sess, req)
 	case "resources/list":
@@ -168,19 +168,38 @@ func (s *Server) handleInitialize(w http.ResponseWriter, r *http.Request, profil
 	}
 }
 
-func (s *Server) handleToolsList(profile, toolStyle string, req rpcReq) rpcResp {
+func (s *Server) requiresExplicitWorkspaceSchema(r *http.Request, sess *Session) bool {
+	if r != nil {
+		if strings.TrimSpace(r.Header.Get(httpapi.WorkspaceHeaderName)) != "" {
+			return false
+		}
+		if strings.TrimSpace(r.URL.Query().Get("workspace_id")) != "" {
+			return false
+		}
+		if claims, ok := httpapi.APIKeyClaimsFromContext(r.Context()); ok && !claims.IsAdmin && len(claims.AllowedWorkspaces) == 1 {
+			return false
+		}
+	}
+	if sess != nil && strings.TrimSpace(sess.WorkspaceID) != "" {
+		return false
+	}
+	return true
+}
+
+func (s *Server) handleToolsList(r *http.Request, profile, toolStyle string, sess *Session, req rpcReq) rpcResp {
 	defs, ok := s.Catalog.ProfileTools(profile)
 	if !ok {
 		return rpcErr(req.ID, -32602, "unknown profile")
 	}
 	extend := s.Policy.EffectiveProfile() == domainpolicy.ProfileLean
+	requireExplicit := s.requiresExplicitWorkspaceSchema(r, sess)
 	tools := make([]map[string]any, 0, len(defs))
 	for _, td := range defs {
 		schema := td.InputSchema
 		if extend {
 			schema, _, _ = domainpolicy.ExtendInputSchema(schema, td.Name)
 		}
-		schema = injectWorkspaceIDSchema(schema, td.Name)
+		schema = injectWorkspaceIDSchema(schema, td.Name, requireExplicit)
 		tools = append(tools, map[string]any{
 			"name":        catalog.FormatToolName(td.Name, toolStyle),
 			"description": td.Description,
@@ -214,6 +233,12 @@ func (s *Server) handleToolsCall(r *http.Request, profile, toolStyle string, ses
 		if ws == "" && !httpapi.IsWorkspaceFreeTool(name) && len(claims.AllowedWorkspaces) > 0 {
 			return callToolError(req.ID, "rbac: workspace_id is required for scoped API key")
 		}
+	}
+	if err := detectWorkspaceConflict(r, name, argsMap, sess); err != nil {
+		return callToolError(req.ID, err.Error())
+	}
+	if !httpapi.IsWorkspaceFreeTool(name) && ws == "" {
+		return callToolError(req.ID, fmt.Sprintf("workspace not resolved: explicit workspace_id is required for scoped tool %s", name))
 	}
 	if _, has := argsMap["workspace_id"]; has &&
 		!schemaDeclaresProperty(td.InputSchema, "workspace_id") &&
