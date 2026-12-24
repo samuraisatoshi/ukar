@@ -76,6 +76,10 @@ Register only the profiles that a workspace needs.
 Fewer tools improve tool selection.
 That same goal motivates the Oracle (see [Oracle](/Oracle)).
 
+## Official external plugins
+
+- **Parabok (`parabok >= 1.1.0`, BSD-3-Clause)**: Official external hypothesis-exploration and Pareto-frontier plugin. Kept out-of-process to preserve clean license separation. Register alongside the 7 `ukar-*` servers using `node scripts/register-all.js --with-parabok` (stdio `parabok mcp`) or `--with-parabok=http --parabok-url http://127.0.0.1:6589/mcp` (Streamable HTTP sidecar via `parabok mcp --http 127.0.0.1:6589`). `GET /tools/healthcheck` reports its optional status under `plugins.parabok`.
+
 ## Routing reference
 
 All servers share `UKAR_CORE_URL` and hold no secrets.

@@ -225,4 +225,39 @@ test("registerAll with transport=http configures all 6 harnesses idempotently an
   }
 });
 
+test("registerAll with withParabok registers parabok official plugin across all 6 harnesses (stdio and http)", () => {
+  const homeStdio = tmpHome();
+  registerAll({ harness: "all", transport: "http", withParabok: "stdio", home: homeStdio });
+  const claudeStdio = JSON.parse(fs.readFileSync(path.join(homeStdio, ".claude.json"), "utf8"));
+  assert.deepStrictEqual(claudeStdio.mcpServers.parabok, { command: "parabok", args: ["mcp"] });
+  const ocStdio = JSON.parse(fs.readFileSync(path.join(homeStdio, ".config", "opencode", "opencode.json"), "utf8"));
+  assert.deepStrictEqual(ocStdio.mcp.parabok, { type: "local", command: ["parabok", "mcp"], enabled: true });
+  const codexStdio = fs.readFileSync(path.join(homeStdio, ".codex", "config.toml"), "utf8");
+  assert.ok(codexStdio.includes('[mcp_servers."parabok"]'));
+  assert.ok(codexStdio.includes('command = "parabok"'));
+
+  const homeHttp = tmpHome();
+  registerAll({
+    harness: "all",
+    transport: "http",
+    withParabok: "http",
+    parabokUrl: "http://127.0.0.1:6589/mcp",
+    home: homeHttp,
+  });
+  const agHttp = JSON.parse(fs.readFileSync(path.join(homeHttp, ".gemini", "config", "mcp_config.json"), "utf8"));
+  assert.strictEqual(agHttp.mcpServers.parabok.serverUrl, "http://127.0.0.1:6589/mcp");
+  const cursorHttp = JSON.parse(fs.readFileSync(path.join(homeHttp, ".cursor", "mcp.json"), "utf8"));
+  assert.deepStrictEqual(cursorHttp.mcpServers.parabok, { type: "http", url: "http://127.0.0.1:6589/mcp" });
+  const grokHttp = JSON.parse(fs.readFileSync(path.join(homeHttp, ".grok", "mcp.json"), "utf8"));
+  assert.deepStrictEqual(grokHttp.mcpServers.parabok, { type: "http", url: "http://127.0.0.1:6589/mcp" });
+  const ocHttp = JSON.parse(fs.readFileSync(path.join(homeHttp, ".config", "opencode", "opencode.json"), "utf8"));
+  assert.deepStrictEqual(ocHttp.mcp.parabok, { type: "remote", url: "http://127.0.0.1:6589/mcp", enabled: true });
+  const codexHttp = fs.readFileSync(path.join(homeHttp, ".codex", "config.toml"), "utf8");
+  assert.ok(codexHttp.includes('url = "http://127.0.0.1:6589/mcp"'));
+
+  for (const f of walkFiles(homeHttp)) {
+    assert.ok(!fs.readFileSync(f, "utf8").includes("UKAR_WORKSPACE_ID"), `global pin in ${f}`);
+  }
+});
+
 console.log(`\n${passed} test(s) passed`);

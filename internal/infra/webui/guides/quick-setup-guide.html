@@ -491,10 +491,10 @@ cd ~/ukar-install && tar xzf ukar-*.tar.gz</code></pre>
 
 <section class="chapter" id="ch-parabok">
   <div class="eyebrow">Capítulo 06</div>
-  <h1 class="title">Parabok: uma ferramenta externa</h1>
-  <p class="dek">O Ukar não contém o Parabok. Use a ferramenta parabok e o servidor MCP dela.</p>
-  <p>O Parabok substituiu o ACVC (descontinuado) e guarda as tentativas de um agente num grafo fora do git. A origem é <a href="https://github.com/samuraisatoshi/parabok" target="_blank" rel="noopener">samuraisatoshi/parabok</a>. Instale via <code>brew install samuraisatoshi/tap/parabok</code> (ou <code>scoop install samuraisatoshi/parabok</code> no Windows) e registre o servidor dele (<code>parabok mcp</code>) no seu cliente de agente.</p>
-  <p>Versões anteriores à v0.6.0 tinham um port nativo do antigo ACVC no ukar-code. Ele foi removido na v0.6.0 por causa da licença. As tools <code>acvc_*</code> do ukar-code não existem mais.</p>
+  <h1 class="title">Parabok: plugin oficial externo</h1>
+  <p class="dek">Plugin oficial externo do Ukar (&gt;= 1.1.0, BSD-3-Clause) para hipóteses e fronteira de Pareto fora do git.</p>
+  <p>O Parabok substituiu o ACVC (descontinuado) e guarda as tentativas de um agente num grafo fora do git. A origem é <a href="https://github.com/samuraisatoshi/parabok" target="_blank" rel="noopener">samuraisatoshi/parabok</a>. Instale via <code>brew install samuraisatoshi/tap/parabok</code> (ou <code>scoop install samuraisatoshi/parabok</code> no Windows) e registre nos 6 harnesses com <code>node scripts/register-all.js --with-parabok</code> (stdio <code>parabok mcp</code> ou <code>--with-parabok=http</code>).</p>
+  <p>O Ukar não vendoriza o Parabok para preservar a licença. Versões anteriores à v0.6.0 tinham um port nativo do antigo ACVC no ukar-code. Ele foi removido na v0.6.0 por causa da licença. As tools <code>acvc_*</code> do ukar-code não existem mais.</p>
 </section>
 
 <section class="chapter" id="ch-kanban">
@@ -969,10 +969,10 @@ cd ~/ukar-install && tar xzf ukar-*.tar.gz</code></pre>
 
 <section class="chapter" id="en-ch-parabok">
   <div class="eyebrow">Chapter 06</div>
-  <h1 class="title">Parabok: an external tool</h1>
-  <p class="dek">Ukar does not contain Parabok. Use the parabok tool and its own MCP server.</p>
-  <p>Parabok replaced discontinued ACVC and keeps the attempts of an agent in a graph outside git. Its source is <a href="https://github.com/samuraisatoshi/parabok" target="_blank" rel="noopener">samuraisatoshi/parabok</a>. Install it with <code>brew install samuraisatoshi/tap/parabok</code> (or <code>scoop install samuraisatoshi/parabok</code> on Windows), then register its server (<code>parabok mcp</code>) in your agent client.</p>
-  <p>Releases before v0.6.0 had a native port of the legacy ACVC tool in ukar-code. It was removed in v0.6.0 because of its license. The <code>acvc_*</code> tools of ukar-code no longer exist.</p>
+  <h1 class="title">Parabok: official external plugin</h1>
+  <p class="dek">Ukar's official external plugin (&gt;= 1.1.0, BSD-3-Clause) for hypothesis exploration and Pareto frontiers outside git.</p>
+  <p>Parabok replaced discontinued ACVC and keeps the attempts of an agent in a graph outside git. Its source is <a href="https://github.com/samuraisatoshi/parabok" target="_blank" rel="noopener">samuraisatoshi/parabok</a>. Install it with <code>brew install samuraisatoshi/tap/parabok</code> (or <code>scoop install samuraisatoshi/parabok</code> on Windows), then register it across all 6 harnesses with <code>node scripts/register-all.js --with-parabok</code> (stdio <code>parabok mcp</code> or <code>--with-parabok=http</code>).</p>
+  <p>Ukar does not vendor Parabok to preserve clean license separation. Releases before v0.6.0 had a native port of the legacy ACVC tool in ukar-code. It was removed in v0.6.0 because of its license. The <code>acvc_*</code> tools of ukar-code no longer exist.</p>
 </section>
 
 <section class="chapter" id="en-ch-kanban">
