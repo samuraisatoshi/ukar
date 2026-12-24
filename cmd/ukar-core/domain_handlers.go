@@ -3,6 +3,8 @@ package main
 import (
 	"context"
 	"os"
+	"os/exec"
+	"time"
 
 	ctxapp "github.com/samuraisatoshi/ukar/internal/app/context"
 	handoffapp "github.com/samuraisatoshi/ukar/internal/app/handoff"
@@ -13,6 +15,7 @@ import (
 	pipelinedom "github.com/samuraisatoshi/ukar/internal/domain/pipeline"
 	agentopsinfra "github.com/samuraisatoshi/ukar/internal/infra/agentops"
 	"github.com/samuraisatoshi/ukar/internal/infra/chunker"
+	infraextplugin "github.com/samuraisatoshi/ukar/internal/infra/extplugin"
 	"github.com/samuraisatoshi/ukar/internal/infra/fsconfine"
 	handoffinfra "github.com/samuraisatoshi/ukar/internal/infra/handoff"
 	agentshttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/agents"
@@ -151,7 +154,15 @@ func buildDomainHandlers(deps coreDeps) domainHandlerSet {
 		deployContainer:  deployhttp.NewDeployContainerHandlers(),
 		think:            agentshttp.NewThinkHandlers(),
 		bashAnalyze:      syshttp.NewBashAnalyzeHandlers(),
-		healthcheck:      syshttp.NewHealthcheckHandlers(os.Getenv("OLLAMA_URL")),
+		healthcheck: func() *syshttp.HealthcheckHandlers {
+			h := syshttp.NewHealthcheckHandlers(os.Getenv("OLLAMA_URL"))
+			if descs, err := infraextplugin.LoadDescriptors("config/external-plugins.yaml"); err != nil {
+				logger.Warn("external plugin registry load failed", "err", err)
+			} else if len(descs) > 0 {
+				h.WithPluginProber(infraextplugin.NewCachedProber(infraextplugin.NewExecRunner(exec.LookPath), descs, 60*time.Second))
+			}
+			return h
+		}(),
 		bootstrap:        syshttp.NewBootstrapHandlers(deps.pgCfg.DSN),
 		dataYAMLJSON:     datahttp.NewDataYAMLJSONHandlersWithProvider(datahttp.NewWorkspacePathProvider(wsRepo, os.Getenv("FILE_BASE_PATH"))),
 	}
