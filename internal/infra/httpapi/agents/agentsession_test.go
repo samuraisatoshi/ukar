@@ -56,7 +56,7 @@ func TestAgentSpawn_Idempotent(t *testing.T) {
 		ID: "spawn-agent", Role: domain.RoleSpecialist, Status: domain.StatusActive,
 	}
 
-	r1 := postJSON(t, srv, "/tools/agent.spawn", map[string]any{"agent_id": "spawn-agent"})
+	r1 := postJSON(t, srv, "/tools/agent.spawn", map[string]any{"agent_id": "spawn-agent", "mode": "external"})
 	if r1.StatusCode != http.StatusOK {
 		t.Fatalf("first spawn: want 200, got %d", r1.StatusCode)
 	}
@@ -71,7 +71,7 @@ func TestAgentSpawn_Idempotent(t *testing.T) {
 		instances.leastLoaded = &inst
 	}
 
-	r2 := postJSON(t, srv, "/tools/agent.spawn", map[string]any{"agent_id": "spawn-agent"})
+	r2 := postJSON(t, srv, "/tools/agent.spawn", map[string]any{"agent_id": "spawn-agent", "mode": "external"})
 	var b2 map[string]any
 	json.NewDecoder(r2.Body).Decode(&b2)
 	id2 := b2["instance_id"].(string)

@@ -257,6 +257,11 @@ func (h *AgentOpsExtHandlers) handleLaunchDomain(w http.ResponseWriter, r *http.
 
 	instanceID := generateUUID()
 
-	// Simulate launch check: 200 if ready <3s (stub always ready).
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"ack": true, "instance_id": instanceID})
+	// Deprecated stub (ADR-016): keep response backwards-compatible with explicit warning.
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"ack":                true,
+		"instance_id":        instanceID,
+		"deprecated":         true,
+		"deprecation_notice": "agent.launch-domain is deprecated (ADR-016). Use swarm.start (runtime=\"native\") or agent.spawn (mode=\"native\").",
+	})
 }

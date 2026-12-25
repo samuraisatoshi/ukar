@@ -1,22 +1,39 @@
 package agentshttp
 
 import (
-	"github.com/samuraisatoshi/ukar/internal/infra/httputil"
+	"context"
 	"net/http"
+	"strings"
 	"sync"
 
 	"github.com/google/uuid"
+	"github.com/samuraisatoshi/ukar/internal/infra/httputil"
 )
 
-// SquadHandlers provides in-memory squad registry: create, route, status.
+// SquadStore persists workspace-scoped squads (Postgres in production; ADR-016).
+type SquadStore interface {
+	Create(ctx context.Context, sq SquadDef) error
+	Get(ctx context.Context, workspaceID, id string) (SquadDef, bool, error)
+	List(ctx context.Context, workspaceID string) ([]SquadDef, error)
+}
+
+// SquadHandlers provides workspace-scoped squad registry: create, route, status.
+// Falls back to an in-memory map when no SquadStore is attached (unit tests).
 type SquadHandlers struct {
 	mu     sync.RWMutex
-	squads map[string]squadDef
+	squads map[string]SquadDef
+	store  SquadStore
 }
 
 // NewSquadHandlers constructs SquadHandlers.
 func NewSquadHandlers() *SquadHandlers {
-	return &SquadHandlers{squads: make(map[string]squadDef)}
+	return &SquadHandlers{squads: make(map[string]SquadDef)}
+}
+
+// WithStore attaches a persistent, workspace-scoped SquadStore (e.g. PostgreSQL).
+func (h *SquadHandlers) WithStore(s SquadStore) *SquadHandlers {
+	h.store = s
+	return h
 }
 
 // Register attaches squad endpoints to mux.
@@ -26,30 +43,31 @@ func (h *SquadHandlers) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /tools/squad.status", h.handleStatus)
 }
 
-// ── domain types ──────────────────────────────────────────────────────────────
-
-type squadMember struct {
+// SquadMember describes one member of a workspace-scoped squad.
+type SquadMember struct {
 	AgentID      string   `json:"agent_id"`
 	Name         string   `json:"name"`
 	Capabilities []string `json:"capabilities"`
 }
 
-type squadDef struct {
-	ID      string        `json:"id"`
-	Name    string        `json:"name"`
-	Members []squadMember `json:"members"`
+// SquadDef is the persisted/API representation of a workspace-scoped squad.
+type SquadDef struct {
+	ID          string        `json:"id"`
+	WorkspaceID string        `json:"workspace_id,omitempty"`
+	Name        string        `json:"name"`
+	Members     []SquadMember `json:"members"`
 }
 
-// ── request / response types ──────────────────────────────────────────────────
-
 type squadCreateReq struct {
-	Name    string        `json:"name"`
-	Members []squadMember `json:"members"`
+	WorkspaceID string        `json:"workspace_id"`
+	Name        string        `json:"name"`
+	Members     []SquadMember `json:"members"`
 }
 
 type squadRouteReq struct {
-	SquadID    string `json:"squad_id"`
-	Capability string `json:"capability"`
+	WorkspaceID string `json:"workspace_id"`
+	SquadID     string `json:"squad_id"`
+	Capability  string `json:"capability"`
 }
 
 type squadRouteResp struct {
@@ -58,7 +76,15 @@ type squadRouteResp struct {
 	Capability string `json:"capability"`
 }
 
-// ── handlers ─────────────────────────────────────────────────────────────────
+func squadWS(r *http.Request, bodyWS string) string {
+	if ws := strings.TrimSpace(bodyWS); ws != "" {
+		return ws
+	}
+	if ws := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace")); ws != "" {
+		return ws
+	}
+	return strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+}
 
 func (h *SquadHandlers) handleCreate(w http.ResponseWriter, r *http.Request) {
 	r.Body = http.MaxBytesReader(w, r.Body, 32*1024)
@@ -80,18 +106,31 @@ func (h *SquadHandlers) handleCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-
-	squad := squadDef{
-		ID:      uuid.New().String(),
-		Name:    req.Name,
-		Members: req.Members,
+	ws := squadWS(r, req.WorkspaceID)
+	if h.store != nil && ws == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "workspace_id is required")
+		return
 	}
 
-	h.mu.Lock()
-	h.squads[squad.ID] = squad
-	h.mu.Unlock()
+	squad := SquadDef{
+		ID:          uuid.New().String(),
+		WorkspaceID: ws,
+		Name:        req.Name,
+		Members:     req.Members,
+	}
 
-	httputil.WriteJSON(w, http.StatusCreated, map[string]string{"id": squad.ID, "status": "created"})
+	if h.store != nil {
+		if err := h.store.Create(r.Context(), squad); err != nil {
+			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	} else {
+		h.mu.Lock()
+		h.squads[squad.ID] = squad
+		h.mu.Unlock()
+	}
+
+	httputil.WriteJSON(w, http.StatusCreated, map[string]string{"id": squad.ID, "status": "created", "workspace_id": ws})
 }
 
 func (h *SquadHandlers) handleRoute(w http.ResponseWriter, r *http.Request) {
@@ -108,10 +147,31 @@ func (h *SquadHandlers) handleRoute(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteError(w, http.StatusBadRequest, "capability is required")
 		return
 	}
+	ws := squadWS(r, req.WorkspaceID)
 
-	h.mu.RLock()
-	squad, ok := h.squads[req.SquadID]
-	h.mu.RUnlock()
+	var (
+		squad SquadDef
+		ok    bool
+		err   error
+	)
+	if h.store != nil {
+		if ws == "" {
+			httputil.WriteError(w, http.StatusBadRequest, "workspace_id is required")
+			return
+		}
+		squad, ok, err = h.store.Get(r.Context(), ws, req.SquadID)
+		if err != nil {
+			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+	} else {
+		h.mu.RLock()
+		squad, ok = h.squads[req.SquadID]
+		h.mu.RUnlock()
+		if ok && ws != "" && squad.WorkspaceID != "" && !strings.EqualFold(squad.WorkspaceID, ws) {
+			ok = false
+		}
+	}
 
 	if !ok {
 		httputil.WriteError(w, http.StatusNotFound, "squad not found: "+req.SquadID)
@@ -136,12 +196,52 @@ func (h *SquadHandlers) handleRoute(w http.ResponseWriter, r *http.Request) {
 
 func (h *SquadHandlers) handleStatus(w http.ResponseWriter, r *http.Request) {
 	squadID := r.URL.Query().Get("squad_id")
+	ws := squadWS(r, "")
+
+	if h.store != nil {
+		if ws == "" {
+			httputil.WriteError(w, http.StatusBadRequest, "workspace_id is required")
+			return
+		}
+		if squadID != "" {
+			sq, ok, err := h.store.Get(r.Context(), ws, squadID)
+			if err != nil {
+				httputil.WriteError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			if !ok {
+				httputil.WriteError(w, http.StatusNotFound, "squad not found: "+squadID)
+				return
+			}
+			httputil.WriteJSON(w, http.StatusOK, sq)
+			return
+		}
+		list, err := h.store.List(r.Context(), ws)
+		if err != nil {
+			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		type squadStub struct {
+			ID          string `json:"id"`
+			WorkspaceID string `json:"workspace_id,omitempty"`
+			Name        string `json:"name"`
+		}
+		stubs := make([]squadStub, 0, len(list))
+		for _, sq := range list {
+			stubs = append(stubs, squadStub{ID: sq.ID, WorkspaceID: sq.WorkspaceID, Name: sq.Name})
+		}
+		httputil.WriteJSON(w, http.StatusOK, map[string]any{"count": len(stubs), "items": stubs})
+		return
+	}
 
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 
 	if squadID != "" {
 		sq, ok := h.squads[squadID]
+		if ok && ws != "" && sq.WorkspaceID != "" && !strings.EqualFold(sq.WorkspaceID, ws) {
+			ok = false
+		}
 		if !ok {
 			httputil.WriteError(w, http.StatusNotFound, "squad not found: "+squadID)
 			return
@@ -151,17 +251,20 @@ func (h *SquadHandlers) handleStatus(w http.ResponseWriter, r *http.Request) {
 	}
 
 	type squadStub struct {
-		ID   string `json:"id"`
-		Name string `json:"name"`
+		ID          string `json:"id"`
+		WorkspaceID string `json:"workspace_id,omitempty"`
+		Name        string `json:"name"`
 	}
 	stubs := make([]squadStub, 0, len(h.squads))
 	for _, sq := range h.squads {
-		stubs = append(stubs, squadStub{ID: sq.ID, Name: sq.Name})
+		if ws != "" && sq.WorkspaceID != "" && !strings.EqualFold(sq.WorkspaceID, ws) {
+			continue
+		}
+		stubs = append(stubs, squadStub{ID: sq.ID, WorkspaceID: sq.WorkspaceID, Name: sq.Name})
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{"count": len(stubs), "items": stubs})
 }
 
-// itoa converts an int to string without importing strconv at the package level.
 func itoa(n int) string {
 	if n == 0 {
 		return "0"

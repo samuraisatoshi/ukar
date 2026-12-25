@@ -79,7 +79,7 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 		deps.agentSchedulerSvc, deps.agentCB, deps.agentCache, clock, deps.agentConfigPath).Register(mux)
 	agentshttp.NewAgentSpawnADKHandlers(deps.agentRegistrySvc, deps.agentSchedulerSvc).Register(mux)
 	agentshttp.NewAgentInstancesHandlers(deps.agentProcessSupervisor).Register(mux)
-	agentshttp.NewSquadHandlers().Register(mux)
+	agentshttp.NewSquadHandlers().WithStore(newPgSquadStoreAdapter(postgres.NewPgSquadRepo(pool))).Register(mux)
 	wfSecrets := workerfactoryinfra.NewKeyringSecretStore()
 	wfProber := workerfactoryinfra.NewProber(wfSecrets)
 	wfRouting := postgres.NewPgWorkerFactoryRoutingRepo(pool)
