@@ -319,16 +319,31 @@ export function registerKanbanTools(server: McpServer, client: CoreClient): void
   server.registerTool(
     "kanban.gate-skip",
     {
-      description: "Skip a gate with a written justification (evidence field).",
+      description: "Skip a gate with a written justification (evidence field). Server enforces Author != Judge.",
       inputSchema: {
         card_id: z.string(),
         phase: z.string(),
         name: z.string(),
         evidence: z.string(),
+        actor: z.string().optional(),
         workspace_id: z.string().optional(),
       },
     },
     fwd("kanban.gate-skip"),
+  );
+  server.registerTool(
+    "kanban.card-waive-formal-drift",
+    {
+      description:
+        "Waive formal drift on a card as an independent judge or human actor (Author != Judge enforced server-side).",
+      inputSchema: {
+        card_id: z.string(),
+        reason: z.string().min(1),
+        actor: z.string().optional(),
+        workspace_id: z.string().optional(),
+      },
+    },
+    fwd("kanban.card-waive-formal-drift"),
   );
   server.registerTool(
     "kanban.gate-list",

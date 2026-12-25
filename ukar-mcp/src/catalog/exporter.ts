@@ -22,7 +22,7 @@ import { WORKER_CONTRACT_DOC } from "../resources/worker-contract-doc.js";
 import { UKAR_MODE_DOC } from "../resources/ukar-mode-doc.js";
 
 export const CATALOG_SCHEMA_VERSION = 1;
-export const CATALOG_SERVER_VERSION = "1.16.0";
+export const CATALOG_SERVER_VERSION = "1.16.1";
 
 export const ALL_PROFILES: readonly Profile[] = [
   "code",

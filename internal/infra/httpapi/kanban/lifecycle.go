@@ -411,10 +411,9 @@ type waiveFormalDriftSvc interface {
 }
 
 func (h *KanbanHandlers) resolveVerifiedActor(r *http.Request, bodyActor string) string {
-	if h.actorFromCtx != nil {
-		if actor := strings.TrimSpace(h.actorFromCtx(r.Context())); actor != "" {
-			return actor
-		}
+	// In production h.actorFromReq is always wired; never fall back to unverified body/headers.
+	if h.actorFromReq != nil {
+		return strings.TrimSpace(h.actorFromReq(r))
 	}
 	if sid := strings.TrimSpace(r.Header.Get("X-Ukar-Session-ID")); sid != "" {
 		return sid

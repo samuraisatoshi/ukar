@@ -191,13 +191,14 @@ type WorkspaceAuthorizer interface {
 // KanbanHandlers dispatches POST /tools/kanban.* requests.
 type KanbanHandlers struct {
 	d            KanbanDeps
-	actorFromCtx func(context.Context) string
+	actorFromReq func(*http.Request) string
 }
 
-// WithActorResolver binds server-authenticated actor lookup (for example API key ID)
-// so gate-skip and formal-drift waivers cannot spoof caller identity (ADR-018).
-func (h *KanbanHandlers) WithActorResolver(fn func(context.Context) string) *KanbanHandlers {
-	h.actorFromCtx = fn
+// WithActorResolver binds server-authenticated actor lookup (API key ID or
+// verified live roster session) so gate-skip and formal-drift waivers cannot
+// spoof caller identity via headers or request body (ADR-018).
+func (h *KanbanHandlers) WithActorResolver(fn func(*http.Request) string) *KanbanHandlers {
+	h.actorFromReq = fn
 	return h
 }
 

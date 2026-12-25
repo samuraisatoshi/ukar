@@ -52,7 +52,8 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 			proposalInf = newOntologyLLMProposalAdapter(llm)
 		}
 		ontoWorker := ontoapp.NewLLMProposalWorker(deps.ontologySvc, proposalInf)
-		ontoMiner = ontoapp.NewMiningService(ontoWorker, &pgUnmappedModuleReader{pool: deps.pool, wsRepo: deps.wsRepo})
+		ontoMiner = ontoapp.NewMiningService(ontoWorker, &pgUnmappedModuleReader{pool: deps.pool, wsRepo: deps.wsRepo}).
+			WithHashStore(postgres.NewPgOntologyMineHashStore(deps.pool))
 	}
 	ontoBrief := ontoapp.NewBriefService(deps.ontologySvc)
 	ontohttp.NewHandlers(deps.ontologySvc).SetSprint6(ontoBS, ontoQP).SetMiner(ontoMiner).SetBrief(ontoBrief).Register(mux)
