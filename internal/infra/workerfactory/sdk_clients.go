@@ -33,6 +33,9 @@ func (c *XAIResponsesClient) RunTurn(ctx context.Context, model, prompt string, 
 	if strings.TrimSpace(c.APIKey) == "" {
 		return "", fmt.Errorf("workerfactory: xai api key required")
 	}
+	if strings.TrimSpace(gw.ServerURL) != "" && strings.TrimSpace(gw.BotToken) == "" {
+		return "", fmt.Errorf("workerfactory: mcp bot token required when gateway url is set")
+	}
 	base := strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
 	if base == "" {
 		base = "https://api.x.ai"
@@ -71,6 +74,9 @@ func (c *GeminiAPIClient) RunTurn(ctx context.Context, model, prompt string, gw 
 	if strings.TrimSpace(c.APIKey) == "" {
 		return "", fmt.Errorf("workerfactory: gemini api key required")
 	}
+	if strings.TrimSpace(gw.ServerURL) != "" && strings.TrimSpace(gw.BotToken) == "" {
+		return "", fmt.Errorf("workerfactory: mcp bot token required when gateway url is set")
+	}
 	base := strings.TrimRight(strings.TrimSpace(c.BaseURL), "/")
 	if base == "" {
 		base = "https://generativelanguage.googleapis.com"
@@ -83,12 +89,15 @@ func (c *GeminiAPIClient) RunTurn(ctx context.Context, model, prompt string, gw 
 		label = "ukar"
 	}
 	endpoint := fmt.Sprintf("%s/v1beta/models/%s:generateContent", base, url.PathEscape(model))
+	// Gemini generateContent does not accept remote MCP bearer headers like xAI Responses.
+	// Never embed gw.BotToken in systemInstruction prompt text to prevent token leakage.
+	sysText := "Use UKAR MCP gateway " + label + " at " + gw.ServerURL
 	payload := map[string]any{
 		"contents": []map[string]any{
 			{"role": "user", "parts": []map[string]string{{"text": prompt}}},
 		},
 		"systemInstruction": map[string]any{
-			"parts": []map[string]string{{"text": "Use UKAR MCP gateway " + label + " at " + gw.ServerURL}},
+			"parts": []map[string]string{{"text": sysText}},
 		},
 	}
 	return postJSONWithHeader(ctx, c.HTTPClient, endpoint, "x-goog-api-key", c.APIKey, payload)

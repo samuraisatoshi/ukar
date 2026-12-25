@@ -17,6 +17,8 @@ import (
 type Prober struct {
 	Secrets domain.SecretStorePort
 	LookBin func(name string) (string, error)
+	// HomeDir overrides os.UserHomeDir for deterministic local auth marker probes in tests.
+	HomeDir string
 }
 
 // NewProber constructs a Prober with default PATH + standard user-bin resolution.
@@ -66,7 +68,7 @@ func (p *Prober) ProbeOne(ctx context.Context, d domain.FactoryDescriptor) domai
 		if path, err := look(name); err == nil {
 			st.HasLocalCLI = true
 			st.CLIPath = path
-			st.LocalAuthReady = checkLocalAuth(ctx, name, path)
+			st.LocalAuthReady = checkLocalAuth(ctx, p.homeDir(), p.HomeDir == "", name, path)
 			break
 		}
 	}
@@ -99,23 +101,57 @@ func (p *Prober) ProbeOne(ctx context.Context, d domain.FactoryDescriptor) domai
 	return st
 }
 
+func (p *Prober) homeDir() string {
+	if p.HomeDir != "" {
+		return p.HomeDir
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return ""
+	}
+	return home
+}
+
+func hasAnyFile(home string, rels ...string) bool {
+	if home == "" {
+		return false
+	}
+	for _, rel := range rels {
+		if info, err := os.Stat(filepath.Join(home, rel)); err == nil && !info.IsDir() {
+			return true
+		}
+	}
+	return false
+}
+
+func hasAnyEnv(keys ...string) bool {
+	for _, k := range keys {
+		if strings.TrimSpace(os.Getenv(k)) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 // checkLocalAuth performs a fast read-only auth check without printing or retaining PII.
-func checkLocalAuth(ctx context.Context, name, bin string) bool {
+// allowExec is false when Prober.HomeDir is overridden in tests so host CLIs are not invoked.
+func checkLocalAuth(ctx context.Context, home string, allowExec bool, name, bin string) bool {
 	cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	switch strings.ToLower(name) {
 	case "grok":
-		// Avoid running `grok whoami` if auth file is absent.
-		if home, err := os.UserHomeDir(); err == nil {
-			if _, serr := os.Stat(filepath.Join(home, ".grok", "auth.json")); serr == nil {
-				return true
-			}
+		// Avoid running `grok whoami` if auth file is present.
+		if hasAnyFile(home, filepath.Join(".grok", "auth.json")) {
+			return true
+		}
+		if !allowExec {
+			return false
 		}
 		cmd := exec.CommandContext(cctx, bin, "whoami") //nolint:gosec // resolved local binary
 		out, err := cmd.Output()
 		return err == nil && strings.Contains(string(out), "Logged in")
 	case "agy", "gemini":
-		if home, err := os.UserHomeDir(); err == nil {
+		if home != "" {
 			for _, rel := range []string{".gemini/oauth_creds.json", ".gemini/antigravity-cli"} {
 				if _, serr := os.Stat(filepath.Join(home, rel)); serr == nil {
 					return true
@@ -123,8 +159,19 @@ func checkLocalAuth(ctx context.Context, name, bin string) bool {
 			}
 		}
 		return false
-	case "claude", "opencode", "codex":
-		return true
+	case "claude":
+		return hasAnyEnv("ANTHROPIC_API_KEY") || hasAnyFile(home,
+			filepath.Join(".claude", ".credentials.json"),
+			filepath.Join(".claude", "credentials.json"),
+			".claude.json",
+		)
+	case "opencode":
+		return hasAnyEnv("OPENAI_API_KEY", "ANTHROPIC_API_KEY") || hasAnyFile(home,
+			filepath.Join(".local", "share", "opencode", "auth.json"),
+			filepath.Join(".config", "opencode", "auth.json"),
+		)
+	case "codex":
+		return hasAnyEnv("OPENAI_API_KEY") || hasAnyFile(home, filepath.Join(".codex", "auth.json"))
 	default:
 		return false
 	}
