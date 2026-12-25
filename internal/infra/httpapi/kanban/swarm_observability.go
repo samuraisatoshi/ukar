@@ -30,6 +30,7 @@ type activeRunLister interface {
 // pattern) — fail-closed at 503 when UKAR_AGENT_TOKEN is not configured.
 type SwarmObservabilityHandlers struct {
 	runs     activeRunLister
+	router   *swarmapp.RuntimeRouter
 	proj     *swarmapp.SwarmProjection
 	notifier swarmapp.RunCompletionNotifier
 
@@ -47,6 +48,12 @@ func NewSwarmObservabilityHandlers(runs activeRunLister, proj *swarmapp.SwarmPro
 	return h
 }
 
+// WithRouter includes run-to-runtime metadata from RuntimeRouter in swarm.run-status (ADR-016).
+func (h *SwarmObservabilityHandlers) WithRouter(r *swarmapp.RuntimeRouter) *SwarmObservabilityHandlers {
+	h.router = r
+	return h
+}
+
 // Register attaches the two endpoints to mux.
 func (h *SwarmObservabilityHandlers) Register(mux *http.ServeMux) {
 	mux.HandleFunc("GET /tools/swarm.run-status", h.handleRunStatus)
@@ -54,11 +61,12 @@ func (h *SwarmObservabilityHandlers) Register(mux *http.ServeMux) {
 }
 
 type runStatusView struct {
-	RunID           string `json:"runId"`
-	Port            int    `json:"port,omitempty"`
-	Workers         int    `json:"workers"`
-	TerminalWorkers int    `json:"terminalWorkers"`
-	Sealed          bool   `json:"sealed"`
+	RunID           string   `json:"runId"`
+	Port            int      `json:"port,omitempty"`
+	Runtimes        []string `json:"runtimes,omitempty"`
+	Workers         int      `json:"workers"`
+	TerminalWorkers int      `json:"terminalWorkers"`
+	Sealed          bool     `json:"sealed"`
 }
 
 // handleRunStatus joins the live process list (Supervisor.ActiveRuns) with
@@ -73,6 +81,18 @@ func (h *SwarmObservabilityHandlers) handleRunStatus(w http.ResponseWriter, r *h
 
 	for _, run := range h.runs.ActiveRuns() {
 		byRun[run.RunID] = &runStatusView{RunID: run.RunID, Port: run.Port}
+	}
+	if h.router != nil {
+		for runID, kinds := range h.router.ActiveRuntimes() {
+			v, ok := byRun[runID]
+			if !ok {
+				v = &runStatusView{RunID: runID}
+				byRun[runID] = v
+			}
+			for _, k := range kinds {
+				v.Runtimes = append(v.Runtimes, string(k))
+			}
+		}
 	}
 	for _, s := range h.proj.RunSummaries() {
 		v, ok := byRun[s.RunID]

@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	swarmapp "github.com/samuraisatoshi/ukar/internal/app/swarm"
+	cardtaskdomain "github.com/samuraisatoshi/ukar/internal/domain/cardtask"
 	"github.com/samuraisatoshi/ukar/internal/domain/swarm"
 	"github.com/samuraisatoshi/ukar/internal/infra/httputil"
 )
@@ -46,18 +47,23 @@ func (h *SwarmJSONHandlers) Register(mux *http.ServeMux) {
 }
 
 // handleStart provisions a worktree for a new worker; with a prompt it also opens its session.
-// POST /tools/swarm.start  body: {"workerId","branch","runId","prompt"?,"model"?: "providerID/modelID"}
+// When runtime and prompt are omitted, it defaults to RuntimeNative and returns worktreePath + workerBrief (ADR-016).
+// POST /tools/swarm.start  body: {"workerId","branch","runId","workspace_id"?,"prompt"?,"model"?,"runtime"?,"pool"?,"sandbox"?,"maxTurns"?}
 func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		WorkerID string `json:"workerId"`
-		Branch   string `json:"branch"`
-		RunID    string `json:"runId"`
-		Prompt   string `json:"prompt"`
-		Model    string `json:"model"`
-		Runtime  string `json:"runtime"`
-		Pool     string `json:"pool"`
-		Sandbox  string `json:"sandbox"`
-		MaxTurns int    `json:"maxTurns"`
+		WorkerID         string `json:"workerId"`
+		Branch           string `json:"branch"`
+		RunID            string `json:"runId"`
+		WorkspaceID      string `json:"workspace_id"`
+		WorkspaceIDCamel string `json:"workspaceId"`
+		CardTaskID       string `json:"cardTaskId"`
+		AgentID          string `json:"agentId"`
+		Prompt           string `json:"prompt"`
+		Model            string `json:"model"`
+		Runtime          string `json:"runtime"`
+		Pool             string `json:"pool"`
+		Sandbox          string `json:"sandbox"`
+		MaxTurns         int    `json:"maxTurns"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httputil.WriteError(w, http.StatusBadRequest, "invalid JSON body")
@@ -75,24 +81,73 @@ func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteError(w, http.StatusBadRequest, "runId is required")
 		return
 	}
+	wsID := strings.TrimSpace(req.WorkspaceID)
+	if wsID == "" {
+		wsID = strings.TrimSpace(req.WorkspaceIDCamel)
+	}
+	if wsID == "" {
+		wsID = strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+	}
 	opts, err := startOptions(req.Prompt, req.Model, req.Runtime, req.Pool, req.Sandbox, req.MaxTurns)
 	if err != nil {
 		httputil.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := h.svc.StartWorkerWith(r.Context(), req.WorkerID, req.Branch, req.RunID, opts); err != nil {
+	opts.WorkspaceID = wsID
+	res, err := h.svc.StartWorkerWithResult(r.Context(), req.WorkerID, req.Branch, req.RunID, opts)
+	if err != nil {
 		httputil.WriteError(w, swarmErrStatus(err), err.Error())
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]string{"status": "started"})
+	out := map[string]any{
+		"status":       "started",
+		"workerId":     res.WorkerID,
+		"runId":        res.RunID,
+		"runtime":      string(res.Runtime),
+		"branch":       res.Branch,
+		"worktreePath": res.WorktreePath,
+	}
+	if res.WorkspaceID != "" {
+		out["workspaceId"] = res.WorkspaceID
+	}
+	if res.SessionID != "" {
+		out["sessionId"] = res.SessionID
+	}
+	if res.Runtime == swarm.RuntimeNative {
+		out["workerBrief"] = buildNativeWorkerBrief(res, req.CardTaskID, req.AgentID)
+	}
+	httputil.WriteJSON(w, http.StatusOK, out)
+}
+
+func buildNativeWorkerBrief(res swarmapp.StartResult, cardTaskID, agentID string) string {
+	var b strings.Builder
+	b.WriteString(cardtaskdomain.WorkerContractHeader)
+	b.WriteString("\n\n")
+	fmt.Fprintf(&b, "Worker: %s\nRun: %s\n", res.WorkerID, res.RunID)
+	if res.WorkspaceID != "" {
+		fmt.Fprintf(&b, "Workspace: %s\n", res.WorkspaceID)
+	}
+	if agentID != "" {
+		fmt.Fprintf(&b, "Agent Profile: %s\n", agentID)
+	}
+	if cardTaskID != "" {
+		fmt.Fprintf(&b, "CardTask: %s\n", cardTaskID)
+	}
+	fmt.Fprintf(&b, "Branch: %s\nWorktree: %s\n", res.Branch, res.WorktreePath)
+	fmt.Fprintf(&b, "\nWork strictly inside %s. Report completion via swarm.complete (workerId=%q, runId=%q) or failure via swarm.fail.\n", res.WorktreePath, res.WorkerID, res.RunID)
+	return b.String()
 }
 
 // startOptions builds the session options of a start. model is "providerID/modelID"
-// and needs a prompt; no prompt and no model give the old start.
+// and needs a prompt; omitted runtime without prompt stays empty so SwarmService selects RuntimeNative.
 func startOptions(prompt, model, runtime, pool, sandbox string, maxTurns int) (swarmapp.StartOptions, error) {
-	rt, err := swarm.NormalizeRuntimeKind(runtime)
-	if err != nil {
-		return swarmapp.StartOptions{}, err
+	var rt swarm.RuntimeKind
+	if strings.TrimSpace(runtime) != "" {
+		var err error
+		rt, err = swarm.NormalizeRuntimeKind(runtime)
+		if err != nil {
+			return swarmapp.StartOptions{}, err
+		}
 	}
 	pk := swarm.PoolKind(strings.ToLower(strings.TrimSpace(pool)))
 	if pk != "" && !pk.Valid() {

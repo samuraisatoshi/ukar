@@ -3,6 +3,7 @@ package swarmapp
 import (
 	"context"
 	"fmt"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -34,12 +35,20 @@ type WorkerProvisioner interface {
 	Release(ctx context.Context, workerID string) error
 }
 
+// WorkspaceProvisionerResolver resolves a workspace-scoped WorkerProvisioner
+// from a request's workspace_id (ADR-016). Implementations must fail closed
+// rather than falling back to the daemon boot working directory.
+type WorkspaceProvisionerResolver interface {
+	Resolve(ctx context.Context, workspaceID string) (WorkerProvisioner, string, error)
+}
+
 // SwarmService coordinates the lifecycle of swarm workers over the worker
 // provisioner (CD-113) and the swarm event emitter (CD-109). Each lifecycle
 // method performs its side effect first and emits the matching event only when
 // that side effect succeeds — an event never describes work that did not occur.
 type SwarmService struct {
 	provisioner WorkerProvisioner
+	wsResolver  WorkspaceProvisionerResolver
 	emitter     swarm.SwarmEmitter
 	clock       Clock
 	seq         atomic.Uint64
@@ -47,6 +56,10 @@ type SwarmService struct {
 	supervisor  BackendSupervisor
 	router      *RuntimeRouter
 	localSem    *LocalPoolSemaphore
+
+	// Per-worker provisioner tracking so Release targets the exact repo that created it.
+	provMu     sync.Mutex
+	workerProv map[string]WorkerProvisioner
 
 	// Session wiring (CD-SWARM-WORKER-SESSION-WIRING); all nil when not configured.
 	registry  *WorkerRegistry
@@ -59,7 +72,37 @@ type SwarmService struct {
 // required; passing a nil dependency is a programming error and will surface as
 // a nil-pointer panic on first use rather than being silently tolerated.
 func NewSwarmService(p WorkerProvisioner, e swarm.SwarmEmitter) *SwarmService {
-	return &SwarmService{provisioner: p, emitter: e, clock: systemClock{}}
+	return &SwarmService{provisioner: p, emitter: e, clock: systemClock{}, workerProv: make(map[string]WorkerProvisioner)}
+}
+
+// WithWorkspaceResolver enables per-request workspace GitRoot resolution (ADR-016).
+func (s *SwarmService) WithWorkspaceResolver(r WorkspaceProvisionerResolver) *SwarmService {
+	s.wsResolver = r
+	return s
+}
+
+func (s *SwarmService) rememberProvisioner(workerID string, p WorkerProvisioner) {
+	s.provMu.Lock()
+	if s.workerProv == nil {
+		s.workerProv = make(map[string]WorkerProvisioner)
+	}
+	s.workerProv[workerID] = p
+	s.provMu.Unlock()
+}
+
+func (s *SwarmService) provisionerFor(workerID string) WorkerProvisioner {
+	s.provMu.Lock()
+	defer s.provMu.Unlock()
+	if p, ok := s.workerProv[workerID]; ok && p != nil {
+		return p
+	}
+	return s.provisioner
+}
+
+func (s *SwarmService) forgetProvisioner(workerID string) {
+	s.provMu.Lock()
+	delete(s.workerProv, workerID)
+	s.provMu.Unlock()
 }
 
 // WithOpenCodeServerStarter enables the opencode-serve lifecycle wiring
@@ -154,9 +197,10 @@ func (s *SwarmService) completeNow(ctx context.Context, workerID, runID string, 
 	if err != nil {
 		return fmt.Errorf("swarm complete: %w", err)
 	}
-	if err := s.provisioner.Release(ctx, workerID); err != nil {
+	if err := s.provisionerFor(workerID).Release(ctx, workerID); err != nil {
 		return fmt.Errorf("swarm complete: release worker %q: %w", workerID, err)
 	}
+	s.forgetProvisioner(workerID)
 	s.releaseWorkerResources(workerID)
 	return s.emit(ctx, wid, runID, swarm.EventWorkerCompleted, func(ev *swarm.SwarmEvent) {
 		ev.CardRef = card
@@ -168,9 +212,10 @@ func (s *SwarmService) failNow(ctx context.Context, workerID, runID, reason stri
 	if err != nil {
 		return fmt.Errorf("swarm fail: %w", err)
 	}
-	if err := s.provisioner.Release(ctx, workerID); err != nil {
+	if err := s.provisionerFor(workerID).Release(ctx, workerID); err != nil {
 		return fmt.Errorf("swarm fail: release worker %q: %w", workerID, err)
 	}
+	s.forgetProvisioner(workerID)
 	s.releaseWorkerResources(workerID)
 	return s.emit(ctx, wid, runID, swarm.EventWorkerFailed, func(ev *swarm.SwarmEvent) {
 		ev.Err = reason

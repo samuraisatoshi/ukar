@@ -401,16 +401,19 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 	swarmRegistry := swarmapp.NewWorkerRegistry(swarmRouter)
 	swarmFinisher := swarmapp.NewRunFinisher(deps.swarmProj, swarmRegistry)
 	swarmEmitter := &swarmTapEmitter{inner: deps.swarmBaseEmitter, proj: deps.swarmProj, finisher: swarmFinisher}
+	wsWorktreeResolver := newWorkspaceWorktreeResolver(deps.wsRepo, swarmBaseDir, func(ws string, p *swarmapp.SelectorProvisioner) {
+		p.SetRecorder(deps.envRegistry, ws)
+	})
 	swarmSvc := swarmapp.NewSwarmService(swarmProvisioner, swarmEmitter).
+		WithWorkspaceResolver(wsWorktreeResolver).
 		WithBackendSupervisor(swarmRouter).
 		WithRuntimeRouter(swarmRouter).
 		WithLocalSemaphore(swarmLocalSem).
 		WithWorkerSessions(deps.swarmCtx, swarmRouter, swarmRegistry, deps.swarmWorkerTimeout)
 	swarmJSONHandlers := kbhttp.NewSwarmJSONHandlers(swarmSvc, deps.swarmProj, deps.token).WithRunFinisher(swarmFinisher)
-	// CD-SWARM-RUN-OBSERVABILITY: cross-session run-status + manual teardown,
-	// reusing the SAME opencodeAdapter as RunCompletionNotifier above so a
-	// forced teardown tears down exactly what the automatic path would.
-	swarmObservabilityHandlers := kbhttp.NewSwarmObservabilityHandlers(opencodeSupervisor, deps.swarmProj, opencodeAdapter)
+	// ADR-016: route observability and forced teardown through swarmRouter so all
+	// runtimes (opencode, acp, cli, remote, native) are visible and cleanly torn down.
+	swarmObservabilityHandlers := kbhttp.NewSwarmObservabilityHandlers(opencodeSupervisor, deps.swarmProj, swarmRouter).WithRouter(swarmRouter)
 
 	// CD-1259 (EP-121 W7): environment registry control-plane tools. The runtime probe
 	// reconciles durable rows against live git worktrees.
