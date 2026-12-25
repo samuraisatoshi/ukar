@@ -95,3 +95,12 @@ func TestApplyGovernanceParity_WiresToolIntegrityPerWorkspace(t *testing.T) {
 		t.Fatalf("expected tool overlap to block action, got %+v", action)
 	}
 }
+
+func TestVerdictPassConstantMatchesStackVerdictStatus(t *testing.T) {
+	if string(kanban.VerdictPass) != "PASS" {
+		t.Fatalf("expected VerdictPass == PASS, got %q", kanban.VerdictPass)
+	}
+	if !kanban.VerdictPass.Valid() {
+		t.Fatal("expected VerdictPass to be valid")
+	}
+}

@@ -94,11 +94,11 @@ func (c pgVerdictChecker) HasIndependentVerdict(ctx context.Context, workspaceID
 			SELECT 1 FROM kanban_stack_verdicts
 			WHERE workspace_id = $1
 			  AND card_id = $2
-			  AND verdict = 'verified'
+			  AND verdict = $4
 			  AND TRIM(judge_id) <> ''
 			  AND LOWER(TRIM(judge_id)) <> LOWER(TRIM($3))
 			  AND LOWER(TRIM(judge_id)) <> LOWER(TRIM(author_id))
-		)`, workspaceID, cardID, author).Scan(&ok)
+		)`, workspaceID, cardID, author, string(kanban.VerdictPass)).Scan(&ok)
 	return ok, err
 }
 

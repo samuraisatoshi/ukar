@@ -180,7 +180,7 @@ func filterHighPrecisionConformance(
 			return true
 		}
 		for dir := range changedDirs {
-			if norm == dir || strings.HasPrefix(norm, dir+"/") || strings.Contains(norm, dir) {
+			if norm == dir || strings.HasPrefix(norm, dir+"/") || strings.Contains(norm, "/"+dir+"/") || strings.HasSuffix(norm, "/"+dir) {
 				return true
 			}
 		}

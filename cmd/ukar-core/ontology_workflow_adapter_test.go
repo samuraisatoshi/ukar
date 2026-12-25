@@ -23,6 +23,7 @@ func TestFilterHighPrecisionConformance_SkipsOrphanEntityAndScopesOntoRules(t *t
 			Passed: false,
 			Violations: []domainmap.Violation{
 				{FQN: "internal/domain/foo", Message: "imports infra"},
+				{FQN: "internal/domain/foo_other/bar.go", Message: "sibling dir should not match"},
 				{FQN: "internal/domain/unrelated", Message: "legacy violation"},
 			},
 		},
@@ -54,7 +55,7 @@ func TestFilterHighPrecisionConformance_SkipsOrphanEntityAndScopesOntoRules(t *t
 	if strings.Contains(joined, "orphan-entity") {
 		t.Fatalf("expected orphan-entity skipped until go/types fix, got %s", joined)
 	}
-	if strings.Contains(joined, "BR-UNRELATED") || strings.Contains(joined, "pkg.UnrelatedHandler") || strings.Contains(joined, "internal/domain/unrelated") {
+	if strings.Contains(joined, "BR-UNRELATED") || strings.Contains(joined, "pkg.UnrelatedHandler") || strings.Contains(joined, "internal/domain/unrelated") || strings.Contains(joined, "foo_other") {
 		t.Fatalf("expected unrelated violations filtered out, got %s", joined)
 	}
 	if len(got) != 3 {
