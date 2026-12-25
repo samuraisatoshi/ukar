@@ -18,14 +18,21 @@ import (
 // server level by RequireToken (app.NewServer); the token parameter is
 // accepted for constructor-signature symmetry with other handler types.
 type SwarmJSONHandlers struct {
-	svc      *swarmapp.SwarmService
-	proj     *swarmapp.SwarmProjection
-	finisher *swarmapp.RunFinisher
+	svc            *swarmapp.SwarmService
+	proj           *swarmapp.SwarmProjection
+	finisher       *swarmapp.RunFinisher
+	workerContract string
 }
 
 // NewSwarmJSONHandlers wires the handlers to their service and projection.
 func NewSwarmJSONHandlers(svc *swarmapp.SwarmService, proj *swarmapp.SwarmProjection, _ string) *SwarmJSONHandlers {
 	return &SwarmJSONHandlers{svc: svc, proj: proj}
+}
+
+// WithWorkerContract injects the immutable worker contract header prepended to native worker briefs.
+func (h *SwarmJSONHandlers) WithWorkerContract(header string) *SwarmJSONHandlers {
+	h.workerContract = header
+	return h
 }
 
 // WithRunFinisher makes swarm.run-seal finish the run when its last worker
@@ -46,18 +53,23 @@ func (h *SwarmJSONHandlers) Register(mux *http.ServeMux) {
 }
 
 // handleStart provisions a worktree for a new worker; with a prompt it also opens its session.
-// POST /tools/swarm.start  body: {"workerId","branch","runId","prompt"?,"model"?: "providerID/modelID"}
+// When runtime and prompt are omitted, it defaults to RuntimeNative and returns worktreePath + workerBrief (ADR-016).
+// POST /tools/swarm.start  body: {"workerId","branch","runId","workspace_id"?,"prompt"?,"model"?,"runtime"?,"pool"?,"sandbox"?,"maxTurns"?}
 func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		WorkerID string `json:"workerId"`
-		Branch   string `json:"branch"`
-		RunID    string `json:"runId"`
-		Prompt   string `json:"prompt"`
-		Model    string `json:"model"`
-		Runtime  string `json:"runtime"`
-		Pool     string `json:"pool"`
-		Sandbox  string `json:"sandbox"`
-		MaxTurns int    `json:"maxTurns"`
+		WorkerID         string `json:"workerId"`
+		Branch           string `json:"branch"`
+		RunID            string `json:"runId"`
+		WorkspaceID      string `json:"workspace_id"`
+		WorkspaceIDCamel string `json:"workspaceId"`
+		CardTaskID       string `json:"cardTaskId"`
+		AgentID          string `json:"agentId"`
+		Prompt           string `json:"prompt"`
+		Model            string `json:"model"`
+		Runtime          string `json:"runtime"`
+		Pool             string `json:"pool"`
+		Sandbox          string `json:"sandbox"`
+		MaxTurns         int    `json:"maxTurns"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httputil.WriteError(w, http.StatusBadRequest, "invalid JSON body")
@@ -75,24 +87,83 @@ func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteError(w, http.StatusBadRequest, "runId is required")
 		return
 	}
+	bodyWS := strings.TrimSpace(req.WorkspaceID)
+	if bodyWS == "" {
+		bodyWS = strings.TrimSpace(req.WorkspaceIDCamel)
+	}
+	headerWS := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+	if headerWS != "" && bodyWS != "" && !strings.EqualFold(headerWS, bodyWS) {
+		httputil.WriteError(w, http.StatusForbidden, fmt.Sprintf("cross-workspace mismatch: body workspace_id %q does not match X-Ukar-Workspace %q", bodyWS, headerWS))
+		return
+	}
+	wsID := headerWS
+	if wsID == "" {
+		wsID = bodyWS
+	}
 	opts, err := startOptions(req.Prompt, req.Model, req.Runtime, req.Pool, req.Sandbox, req.MaxTurns)
 	if err != nil {
 		httputil.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	if err := h.svc.StartWorkerWith(r.Context(), req.WorkerID, req.Branch, req.RunID, opts); err != nil {
+	opts.WorkspaceID = wsID
+	res, err := h.svc.StartWorkerWithResult(r.Context(), req.WorkerID, req.Branch, req.RunID, opts)
+	if err != nil {
 		httputil.WriteError(w, swarmErrStatus(err), err.Error())
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, map[string]string{"status": "started"})
+	out := map[string]any{
+		"status":       "started",
+		"workerId":     res.WorkerID,
+		"runId":        res.RunID,
+		"runtime":      string(res.Runtime),
+		"branch":       res.Branch,
+		"worktreePath": res.WorktreePath,
+	}
+	if res.WorkspaceID != "" {
+		out["workspaceId"] = res.WorkspaceID
+	}
+	if res.SessionID != "" {
+		out["sessionId"] = res.SessionID
+	}
+	if res.Runtime == swarm.RuntimeNative {
+		out["workerBrief"] = buildNativeWorkerBrief(h.workerContract, res, req.CardTaskID, req.AgentID)
+	}
+	httputil.WriteJSON(w, http.StatusOK, out)
+}
+
+func buildNativeWorkerBrief(contractHeader string, res swarmapp.StartResult, cardTaskID, agentID string) string {
+	var b strings.Builder
+	if contractHeader != "" {
+		b.WriteString(contractHeader)
+		b.WriteString("\n\n")
+	}
+	fmt.Fprintf(&b, "Worker: %s\nRun: %s\n", res.WorkerID, res.RunID)
+	if res.WorkspaceID != "" {
+		fmt.Fprintf(&b, "Workspace: %s\n", res.WorkspaceID)
+	}
+	if agentID != "" {
+		fmt.Fprintf(&b, "Agent Profile: %s\n", agentID)
+	}
+	if cardTaskID != "" {
+		fmt.Fprintf(&b, "CardTask: %s\n", cardTaskID)
+	}
+	fmt.Fprintf(&b, "Branch: %s\nWorktree: %s\n", res.Branch, res.WorktreePath)
+	fmt.Fprintf(&b, "\nWork strictly inside %s. Report completion via swarm.complete (workerId=%q, runId=%q) or failure via swarm.fail.\n", res.WorktreePath, res.WorkerID, res.RunID)
+	return b.String()
 }
 
 // startOptions builds the session options of a start. model is "providerID/modelID"
-// and needs a prompt; no prompt and no model give the old start.
+// and needs a prompt; omitted runtime without prompt stays empty so SwarmService selects RuntimeNative.
 func startOptions(prompt, model, runtime, pool, sandbox string, maxTurns int) (swarmapp.StartOptions, error) {
-	rt, err := swarm.NormalizeRuntimeKind(runtime)
-	if err != nil {
-		return swarmapp.StartOptions{}, err
+	var rt swarm.RuntimeKind
+	if strings.TrimSpace(runtime) != "" {
+		var err error
+		rt, err = swarm.NormalizeRuntimeKind(runtime)
+		if err != nil {
+			return swarmapp.StartOptions{}, err
+		}
+	} else if prompt == "" && strings.TrimSpace(pool) == "" {
+		rt = swarm.RuntimeNative
 	}
 	pk := swarm.PoolKind(strings.ToLower(strings.TrimSpace(pool)))
 	if pk != "" && !pk.Valid() {

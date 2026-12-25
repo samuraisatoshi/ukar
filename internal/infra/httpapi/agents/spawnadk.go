@@ -79,7 +79,12 @@ func (h *AgentSpawnADKHandlers) handleSpawnADK(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	httputil.WriteJSON(w, http.StatusOK, map[string]any{"ack": true, "instance_id": string(inst.ID)})
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{
+		"ack":                true,
+		"instance_id":        string(inst.ID),
+		"deprecated":         true,
+		"deprecation_notice": "agent.spawn-adk is deprecated (ADR-016). Use agent.spawn (mode=\"native\") or swarm.start.",
+	})
 }
 
 

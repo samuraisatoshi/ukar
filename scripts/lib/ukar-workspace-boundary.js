@@ -139,10 +139,20 @@ function defaultFetchJsonSync(url, body, method = "POST") {
   return JSON.parse(raw);
 }
 
+const ENV_VALUE_FLAGS = new Set(["-u", "--unset", "-C", "--chdir", "-S", "--split-string"]);
+const DEFAULT_ROOTS_CACHE_TTL_MS = 15_000;
+const allowedRootsCache = new Map();
+
+/** Clears the in-process allowed-roots TTL cache (intended for tests). */
+export function clearAllowedRootsCache() {
+  allowedRootsCache.clear();
+}
+
 /**
  * Resolves the canonical set of Git roots allowed for mutations from sessionCwd.
  * Includes the session repo plus workspaces sharing the same orchestrator/component group.
- * Fails safe to [sessionRoot] when ukar-core is unreachable or returns an error.
+ * Caches successful resolutions for a short TTL (15s by default) to avoid 1+1+N sync curls
+ * on every hook call. Fails safe to [sessionRoot] when ukar-core is unreachable or errors.
  */
 export function resolveAllowedRoots(sessionCwd, opts = {}) {
   if (Array.isArray(opts.allowedRoots)) {
@@ -154,6 +164,16 @@ export function resolveAllowedRoots(sessionCwd, opts = {}) {
   const roots = new Set([sessionRoot]);
   const ukarBase = opts.ukarBase ? normalizeUkarBase(opts.ukarBase) : defaultUkarBase();
   const fetchJson = opts.fetchJson || defaultFetchJsonSync;
+  const ttlMs = typeof opts.cacheTtlMs === "number" ? opts.cacheTtlMs : DEFAULT_ROOTS_CACHE_TTL_MS;
+  const useCache = !opts.fetchJson && ttlMs > 0 || opts.useCache === true;
+  const cacheKey = `${ukarBase}|${sessionRoot}`;
+
+  if (useCache) {
+    const hit = allowedRootsCache.get(cacheKey);
+    if (hit && Date.now() < hit.expiresAt) {
+      return [...hit.roots];
+    }
+  }
 
   try {
     const resolved = fetchJson(`${ukarBase}/tools/workspace.resolve-path`, { path: sessionRoot }, "POST");
@@ -189,7 +209,13 @@ export function resolveAllowedRoots(sessionCwd, opts = {}) {
         }
       }
     }
+    const result = [...roots];
+    if (useCache) {
+      allowedRootsCache.set(cacheKey, { roots: result, expiresAt: Date.now() + ttlMs });
+    }
+    return result;
   } catch {
+    allowedRootsCache.delete(cacheKey);
     /* fail-safe: strictly allow only the session repository */
   }
   return [...roots];
@@ -295,12 +321,17 @@ function splitShellSegments(cmd) {
     if (ch === ">") {
       const prev = i > 0 ? cmd[i - 1] : "";
       const isFdDup = next === "&" && (cmd[i + 2] === "1" || cmd[i + 2] === "2");
+      const isCombinedWrite = prev === "&"; // bash `&> file` or `&>> file`
       if (!isFdDup) {
         let j = next === ">" ? i + 2 : i + 1;
         while (j < cmd.length && (cmd[j] === " " || cmd[j] === "\t")) j++;
         if (!cmd.slice(j).startsWith("/dev/null")) {
-          if (prev !== "&") hasWriteRedirect = true;
+          hasWriteRedirect = true;
         }
+      }
+      if (isCombinedWrite && cur.endsWith("&")) {
+        cur = cur.slice(0, -1);
+        if (cur === "") hasCur = false;
       }
       flushToken();
       if (next === ">" || next === "&") i++;
@@ -317,8 +348,9 @@ function splitShellSegments(cmd) {
   return segments;
 }
 
-function stripWrappers(tokens) {
+function stripWrappersWithDir(tokens, activeDir) {
   let i = 0;
+  let dir = activeDir;
   while (i < tokens.length) {
     const t = tokens[i];
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) {
@@ -328,15 +360,35 @@ function stripWrappers(tokens) {
     const base = basename(t);
     if (WRAPPER_BINS.has(base)) {
       i++;
-      // Skip wrapper flags like `sudo -u root` or `env -i`.
+      // Skip wrapper flags; for `env -C/--chdir <dir>`, update activeDir instead of dropping it (MEDIUM-2).
       while (i < tokens.length && tokens[i].startsWith("-")) {
+        const flag = tokens[i];
         i++;
+        if (base === "env") {
+          if ((flag === "-C" || flag === "--chdir") && i < tokens.length) {
+            dir = resolvePath(dir, expandHome(tokens[i++]));
+            continue;
+          }
+          if (flag.startsWith("--chdir=")) {
+            dir = resolvePath(dir, expandHome(flag.slice("--chdir=".length)));
+            continue;
+          }
+          if (flag.startsWith("-C") && flag.length > 2) {
+            dir = resolvePath(dir, expandHome(flag.slice(2)));
+            continue;
+          }
+          if (ENV_VALUE_FLAGS.has(flag) && i < tokens.length) {
+            i++;
+          }
+        } else if (base === "sudo" && flag === "-u" && i < tokens.length) {
+          i++;
+        }
       }
       continue;
     }
     break;
   }
-  return tokens.slice(i);
+  return { tokens: tokens.slice(i), dir };
 }
 
 function analyzeGitSegment(tokens, activeDir) {
@@ -360,6 +412,14 @@ function analyzeGitSegment(tokens, activeDir) {
     }
     if (t.startsWith("--work-tree=")) {
       workTree = resolvePath(activeDir, expandHome(t.slice("--work-tree=".length)));
+      continue;
+    }
+    if (t === "--git-dir" && i + 1 < tokens.length) {
+      gitDir = resolvePath(activeDir, expandHome(tokens[++i]));
+      continue;
+    }
+    if (t.startsWith("--git-dir=")) {
+      gitDir = resolvePath(activeDir, expandHome(t.slice("--git-dir=".length)));
       continue;
     }
     if (GIT_VALUE_FLAGS.has(t) && i + 1 < tokens.length) {
@@ -443,10 +503,17 @@ function isMutatingBinSegment(tokens) {
     return sub !== "" && !CARGO_READONLY_SUBCMDS.has(sub);
   }
   if (INTERPRETER_BINS.has(bin)) {
-    if (rest.includes("--version") || rest.includes("-V") || (bin === "node" && (rest.includes("-v") || rest.includes("--test")))) {
+    const hasInlineCode = rest.some((a) =>
+      a === "-e" || a === "--eval" || a === "-p" || a === "--print" || a === "-c" ||
+      a.startsWith("-e") || a.startsWith("--eval=") || a.startsWith("-p") || a.startsWith("--print=") || a.startsWith("-c")
+    );
+    if (rest.includes("--version") || rest.includes("-V")) {
       return false;
     }
-    if (bin.startsWith("python") && rest[0] === "-m" && rest[1] === "pytest") {
+    if (bin === "node" && !hasInlineCode && (rest.includes("-v") || rest.includes("--test"))) {
+      return false;
+    }
+    if (bin.startsWith("python") && !hasInlineCode && rest[0] === "-m" && rest[1] === "pytest") {
       return false;
     }
     return true;
@@ -477,29 +544,29 @@ export function parseCrossRepoTargets(cmd, sessionCwd = process.cwd()) {
       activeDir = dirStack.pop() ?? sessionCwd;
       continue;
     }
-    const tokens = stripWrappers(seg.tokens);
+    const { tokens, dir: segDir } = stripWrappersWithDir(seg.tokens, activeDir);
     if (tokens.length === 0) {
-      if (seg.hasWriteRedirect) targetDirs.push(activeDir);
+      if (seg.hasWriteRedirect) targetDirs.push(segDir);
       continue;
     }
     const bin = basename(tokens[0]);
     if (bin === "cd") {
       const dest = tokens[1] ? expandHome(tokens[1]) : homedir();
-      activeDir = resolvePath(activeDir, dest);
+      activeDir = resolvePath(segDir, dest);
       continue;
     }
     if (bin === "git") {
-      targetDirs.push(...analyzeGitSegment(tokens, activeDir));
-      if (seg.hasWriteRedirect) targetDirs.push(activeDir);
+      targetDirs.push(...analyzeGitSegment(tokens, segDir));
+      if (seg.hasWriteRedirect) targetDirs.push(segDir);
       continue;
     }
     if (bin === "gh") {
       githubRepos.push(...analyzeGhSegment(tokens));
-      if (seg.hasWriteRedirect) targetDirs.push(activeDir);
+      if (seg.hasWriteRedirect) targetDirs.push(segDir);
       continue;
     }
     if (seg.hasWriteRedirect || isMutatingBinSegment(tokens)) {
-      targetDirs.push(activeDir);
+      targetDirs.push(segDir);
     }
   }
 

@@ -8,6 +8,7 @@ export type Route =
   | '/codebase'
   | '/ontology'
   | '/governance'
+  | '/providers'
   | '/workspaces'
   | '/agents'
   | '/deploy'
@@ -44,6 +45,7 @@ export const ROUTES: RouteConfig[] = [
   { path: '/codebase', label: 'Codebase', sub: 'architecture graph · domain map', icon: 'columns', section: 'operar' },
   { path: '/ontology', label: 'Ontology', sub: 'ontology graph · drift', icon: 'layers', section: 'operar' },
   { path: '/governance', label: 'Governance', sub: 'API keys · stack verify · decision trail · anti-loop', icon: 'shield', section: 'operar' },
+  { path: '/providers', label: 'Workers & Factories', sub: 'native · Grok · Gemini · keyring auth & routing', icon: 'bolt', section: 'operar' },
   { path: '/workspaces', label: 'Workspaces', sub: 'all projects + hierarchy', icon: 'stack', section: 'workspaces' },
   { path: '/agents', label: 'Agents', sub: 'roster + A2A ao vivo', icon: 'users', section: 'workspaces' },
   { path: '/deploy', label: 'Deploy', sub: 'pipeline + gates', icon: 'deploy', section: 'workspaces' },

@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os/exec"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -65,12 +66,15 @@ type Supervisor struct {
 var _ swarmapp.BackendSupervisor = (*Supervisor)(nil)
 
 // NewSupervisor creates an ACP Supervisor with safe defaults.
+// Defaults to TransportStdio (ADR-016) because grok 2.0.21 agent stdio and
+// agy 1.6.2 acp --stdio both support ACP JSON-RPC 2.0 protocolVersion 1 without
+// requiring a native agent-serve build.
 func NewSupervisor(cfg SupervisorConfig) *Supervisor {
 	if strings.TrimSpace(cfg.Binary) == "" {
 		cfg.Binary = defaultBinary
 	}
 	if strings.TrimSpace(cfg.Transport) == "" {
-		cfg.Transport = TransportHTTP
+		cfg.Transport = TransportStdio
 	}
 	if cfg.StartupTimeout <= 0 {
 		cfg.StartupTimeout = defaultStartupTimeout
@@ -197,8 +201,19 @@ func (s *Supervisor) startHTTP(ctx context.Context, runID string) (*managedProce
 	}, nil
 }
 
+func stdioArgsForBinary(binary string, extra []string) []string {
+	base := strings.ToLower(filepath.Base(binary))
+	var args []string
+	if strings.HasPrefix(base, "agy") || strings.HasPrefix(base, "antigravity") {
+		args = []string{"acp", "--stdio"}
+	} else {
+		args = []string{"agent", "stdio"}
+	}
+	return append(args, extra...)
+}
+
 func (s *Supervisor) startStdio(_ context.Context, runID string) (*managedProcess, error) {
-	args := append([]string{"agent", "stdio"}, s.cfg.ExtraArgs...)
+	args := stdioArgsForBinary(s.cfg.Binary, s.cfg.ExtraArgs)
 	cmd := exec.Command(s.cfg.Binary, args...)
 	stdin, err := cmd.StdinPipe()
 	if err != nil {

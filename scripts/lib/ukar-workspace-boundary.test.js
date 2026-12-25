@@ -4,7 +4,7 @@ import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, it } from "node:test";
-import { checkWorkspaceBoundary, findGitRoot, normalizeUkarBase, resolveAllowedRoots } from "./ukar-workspace-boundary.js";
+import { checkWorkspaceBoundary, clearAllowedRootsCache, findGitRoot, normalizeUkarBase, resolveAllowedRoots } from "./ukar-workspace-boundary.js";
 import { evaluatePolicy } from "./ukar-policy.js";
 
 const tmpRoots = [];
@@ -150,6 +150,42 @@ describe("ukar-workspace-boundary (CD-WSBND-01)", () => {
       if (prev === undefined) delete process.env.UKAR_ALLOWED_CROSS_REPOS;
       else process.env.UKAR_ALLOWED_CROSS_REPOS = prev;
     }
+  });
+
+  it("blocks v1.13.0 LOW edge cases (&>, node -e --test, env -u/-C, --git-dir=)", () => {
+    const allowedRoots = [repoA];
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && echo hi &> out.txt` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && node -e "require('fs').writeFileSync('x','y')" --test` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && node -e"x" --test` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && node --eval="x" --test` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && env -u FOO rm -rf x` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `env -C ${repoC} rm -rf x` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `env --chdir=${repoC} touch evil` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `git --git-dir=${join(repoC, ".git")} commit -m x` }, cwd: repoA, allowedRoots }));
+    // Read-only `node --test` remains allowed.
+    assert.equal(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && node --test` }, cwd: repoA, allowedRoots }), null);
+  });
+
+  it("caches resolved allowed roots with short TTL and invalidates on error", () => {
+    clearAllowedRootsCache();
+    let calls = 0;
+    let shouldFail = false;
+    const fakeFetch = (url, body) => {
+      calls++;
+      if (shouldFail) throw new Error("boom");
+      if (url.endsWith("/tools/workspace.resolve-path")) return { workspace: { ID: "a", Directory: repoA } };
+      if (url.endsWith("/tools/workspace.list")) return { workspaces: [{ id: "a" }] };
+      if (url.endsWith("/tools/workspace.info")) return { ID: body.id, Directory: repoA, GitRoot: repoA };
+      return {};
+    };
+    resolveAllowedRoots(repoA, { fetchJson: fakeFetch, useCache: true, cacheTtlMs: 5000 });
+    assert.equal(calls, 3);
+    resolveAllowedRoots(repoA, { fetchJson: fakeFetch, useCache: true, cacheTtlMs: 5000 });
+    assert.equal(calls, 3, "second call within TTL must hit cache");
+
+    clearAllowedRootsCache();
+    shouldFail = true;
+    assert.deepEqual(resolveAllowedRoots(repoA, { fetchJson: fakeFetch, useCache: true, cacheTtlMs: 5000 }), [repoA]);
   });
 
   it("wires workspace.block-cross-repo-mutation into evaluatePolicy", () => {

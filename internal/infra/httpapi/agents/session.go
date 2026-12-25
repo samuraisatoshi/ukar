@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -74,11 +75,18 @@ func (h *AgentSessionHandlers) Register(mux *http.ServeMux) {
 
 type agentSpawnReq struct {
 	AgentID string `json:"agent_id"`
+	Mode    string `json:"mode,omitempty"`
 }
 
 type agentSpawnResp struct {
-	InstanceID string `json:"instance_id"`
-	Health     string `json:"health"`
+	InstanceID   string   `json:"instance_id,omitempty"`
+	Health       string   `json:"health"`
+	Mode         string   `json:"mode,omitempty"`
+	AgentID      string   `json:"agent_id,omitempty"`
+	SystemPrompt string   `json:"system_prompt,omitempty"`
+	AllowedTools []string `json:"allowed_tools,omitempty"`
+	Capabilities []string `json:"capabilities,omitempty"`
+	WorkerBrief  string   `json:"worker_brief,omitempty"`
 }
 
 type agentSendReq struct {
@@ -128,12 +136,32 @@ func (h *AgentSessionHandlers) handleSpawn(w http.ResponseWriter, r *http.Reques
 	}
 
 	// Verify profile exists before spawning.
-	if _, err := h.registry.GetAgentProfile(r.Context(), domain.AgentProfileID(req.AgentID)); err != nil {
+	profile, err := h.registry.GetAgentProfile(r.Context(), domain.AgentProfileID(req.AgentID))
+	if err != nil {
 		if errors.Is(err, domain.ErrProfileNotFound) {
 			httputil.WriteError(w, http.StatusNotFound, "agent profile not found: "+req.AgentID)
 			return
 		}
 		httputil.WriteError(w, http.StatusInternalServerError, "internal error")
+		return
+	}
+
+	// ADR-016: default to native brief mode without creating phantom localhost:9000 rows.
+	mode := strings.ToLower(strings.TrimSpace(req.Mode))
+	if mode == "" || mode == "native" {
+		httputil.WriteJSON(w, http.StatusOK, agentSpawnResp{
+			Health:       "native",
+			Mode:         "native",
+			AgentID:      string(profile.ID),
+			SystemPrompt: profile.SystemPrompt,
+			AllowedTools: profile.AllowedTools,
+			Capabilities: profile.Capabilities,
+			WorkerBrief:  profile.SystemPrompt,
+		})
+		return
+	}
+	if mode != "external" {
+		httputil.WriteError(w, http.StatusBadRequest, "mode must be \"native\" or \"external\"")
 		return
 	}
 
@@ -145,6 +173,7 @@ func (h *AgentSessionHandlers) handleSpawn(w http.ResponseWriter, r *http.Reques
 	httputil.WriteJSON(w, http.StatusOK, agentSpawnResp{
 		InstanceID: string(inst.ID),
 		Health:     string(inst.Status),
+		Mode:       "external",
 	})
 }
 

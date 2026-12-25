@@ -27,6 +27,8 @@ func main() {
 		os.Exit(cmdRunbook(args[1:]))
 	case "plugin":
 		os.Exit(cmdPlugin(args[1:]))
+	case "provider":
+		os.Exit(cmdProvider(args[1:]))
 	case "tool":
 		os.Exit(cmdTool(args[1:]))
 	case "-h", "--help":
@@ -55,6 +57,7 @@ Usage:
   ukar-cli runbook run <id> [--yes] [--dry-run] [--from-step N] [--param k=v ...]
   ukar-cli runbook show-log <run-id> [--step N]   # log bruto dos steps (mascarado)
   ukar-cli plugin <list|status|doctor|sync> ...   # external plugin contract bridge
+  ukar-cli provider <list|configure|test|revoke>  # worker factories and keyring keys
   ukar-cli tool <name> [--json '{...}']
   ukar-cli help "texto"                  # consulta o oracle guide (rag.oracle-search)
 

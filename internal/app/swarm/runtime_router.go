@@ -195,6 +195,21 @@ func (r *RuntimeRouter) StopBackend(ctx context.Context, runID string, rt swarm.
 	return d.Supervisor.StopBackend(ctx, runID, d.Kind)
 }
 
+// ActiveRuntimes returns a snapshot of runID -> registered RuntimeKinds (ADR-016).
+func (r *RuntimeRouter) ActiveRuntimes() map[string][]swarm.RuntimeKind {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	out := make(map[string][]swarm.RuntimeKind, len(r.runRuntimes))
+	for runID, kinds := range r.runRuntimes {
+		list := make([]swarm.RuntimeKind, 0, len(kinds))
+		for k := range kinds {
+			list = append(list, k)
+		}
+		out[runID] = list
+	}
+	return out
+}
+
 // NotifyRunCompleted stops every backend started for runID and clears run state.
 func (r *RuntimeRouter) NotifyRunCompleted(ctx context.Context, runID string) error {
 	r.mu.Lock()

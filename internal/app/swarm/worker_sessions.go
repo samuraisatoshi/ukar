@@ -11,14 +11,26 @@ import (
 // StartOptions carries the optional session part of a worker start. An empty
 // Prompt keeps the old start: server and worktree only, no session.
 type StartOptions struct {
-	Prompt     string
-	ProviderID string
-	ModelID    string
-	Runtime    swarm.RuntimeKind
-	Pool       swarm.PoolKind
-	Sandbox    string
-	MaxTurns   int
-	Env        map[string]string
+	Prompt      string
+	ProviderID  string
+	ModelID     string
+	Runtime     swarm.RuntimeKind
+	Pool        swarm.PoolKind
+	Sandbox     string
+	MaxTurns    int
+	WorkspaceID string
+	Env         map[string]string
+}
+
+// StartResult carries the provisioned worktree metadata returned by swarm.start (ADR-016).
+type StartResult struct {
+	WorkerID     string
+	RunID        string
+	WorkspaceID  string
+	Branch       string
+	WorktreePath string
+	Runtime      swarm.RuntimeKind
+	SessionID    string
 }
 
 // SessionTag names the session of one worker so a lost create answer can be

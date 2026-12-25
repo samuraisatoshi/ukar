@@ -10,6 +10,7 @@ import (
 type RuntimeKind string
 
 const (
+	RuntimeNative   RuntimeKind = "native"
 	RuntimeOpenCode RuntimeKind = "opencode"
 	RuntimeACP      RuntimeKind = "acp"
 	RuntimeCLI      RuntimeKind = "cli"
@@ -36,17 +37,21 @@ var (
 // Valid reports whether k is a supported swarm runtime kind.
 func (k RuntimeKind) Valid() bool {
 	switch k {
-	case RuntimeOpenCode, RuntimeACP, RuntimeCLI, RuntimeRemote:
+	case RuntimeNative, RuntimeOpenCode, RuntimeACP, RuntimeCLI, RuntimeRemote:
 		return true
 	}
 	return false
 }
 
 // NormalizeRuntimeKind normalizes raw runtime text; empty maps to RuntimeOpenCode.
+// Aliases "native-subagent" and "native_subagent" map to RuntimeNative.
 func NormalizeRuntimeKind(raw string) (RuntimeKind, error) {
 	v := strings.ToLower(strings.TrimSpace(raw))
 	if v == "" {
 		return RuntimeOpenCode, nil
+	}
+	if v == "native-subagent" || v == "native_subagent" {
+		return RuntimeNative, nil
 	}
 	k := RuntimeKind(v)
 	if !k.Valid() {

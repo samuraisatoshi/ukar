@@ -14,6 +14,7 @@ import '../views/view-health'
 import '../views/view-codebase'
 import '../views/view-ontology'
 import '../views/view-governance'
+import '../views/view-providers'
 
 /**
  * Application shell — the console grid from the approved Mission Control mockup:
@@ -178,7 +179,7 @@ export class KbAppShell extends LitElement {
   }
 
   /** Routes whose views fetch workspace-scoped kanban data via X-Ukar-Workspace. */
-  private static readonly CONTEXT_GATED_ROUTES = new Set<Route>(['/', '/board', '/sprints', '/epics', '/roadmap', '/explorer', '/codebase', '/ontology', '/governance'])
+  private static readonly CONTEXT_GATED_ROUTES = new Set<Route>(['/', '/board', '/sprints', '/epics', '/roadmap', '/explorer', '/codebase', '/ontology', '/governance', '/providers'])
 
   private _renderView(): TemplateResult {
     if (KbAppShell.CONTEXT_GATED_ROUTES.has(this._route) && !hasActiveWorkspaceContext()) {
@@ -194,6 +195,7 @@ export class KbAppShell extends LitElement {
       case '/codebase':   return html`<view-codebase></view-codebase>`
       case '/ontology':   return html`<view-ontology></view-ontology>`
       case '/governance': return html`<view-governance></view-governance>`
+      case '/providers': return html`<view-providers></view-providers>`
       case '/workspaces': return this._stub('Workspaces', 'planned — Wave 4 · CD-WEB-028')
       case '/agents':     return this._stub('Agents', 'planned — Wave 4 · CD-WEB-029/030')
       case '/deploy':     return this._stub('Deploy', 'planned — post-W1 · EP-115 data')

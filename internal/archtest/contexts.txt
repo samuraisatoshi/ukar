@@ -117,6 +117,7 @@ technical vaultgit git adapter of the vault
 context vaultops
 context vector
 technical webui web UI server and assets
+context workerfactory
 context workspace
 technical workspacefs workspace file system helpers
 context workspacehealth

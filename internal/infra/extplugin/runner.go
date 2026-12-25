@@ -28,13 +28,14 @@ type LookPathFunc func(file string) (string, error)
 
 // ExecRunner implements domain.RunnerPort using direct argv exec calls with a minimal env.
 type ExecRunner struct {
-	lookPath LookPathFunc
+	lookPath    LookPathFunc
+	useFallback bool
 }
 
-// NewExecRunner builds an ExecRunner using lookPath (defaults to exec.LookPath).
+// NewExecRunner builds an ExecRunner using lookPath (defaults to workerfactory.ResolveBinary).
 func NewExecRunner(lookPath LookPathFunc) *ExecRunner {
 	if lookPath == nil {
-		lookPath = exec.LookPath
+		return &ExecRunner{lookPath: exec.LookPath, useFallback: true}
 	}
 	return &ExecRunner{lookPath: lookPath}
 }
@@ -182,10 +183,30 @@ func (r *ExecRunner) resolvePath(desc domain.PluginDescriptor) (string, error) {
 		}
 	}
 	path, err := r.lookPath(desc.Binary)
+	if err != nil && r.useFallback {
+		path, err = resolveStandardUserBin(desc.Binary)
+	}
 	if err != nil {
 		return "", fmt.Errorf("plugin binary %q not found on PATH: %w", desc.Binary, err)
 	}
 	return path, nil
+}
+
+func resolveStandardUserBin(name string) (string, error) {
+	home, _ := os.UserHomeDir()
+	candidates := []string{
+		filepath.Join("/opt/homebrew/bin", name),
+		filepath.Join("/usr/local/bin", name),
+	}
+	if home != "" {
+		candidates = append(candidates, filepath.Join(home, ".local", "bin", name))
+	}
+	for _, c := range candidates {
+		if fi, err := os.Stat(c); err == nil && !fi.IsDir() && fi.Mode()&0o111 != 0 {
+			return c, nil
+		}
+	}
+	return "", os.ErrNotExist
 }
 
 func probeCapabilities(ctx context.Context, path string) (domain.Capabilities, error) {
