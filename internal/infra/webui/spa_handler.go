@@ -30,6 +30,10 @@ func registerSPA(mux *http.ServeMux) {
 
 	index := mustIndex(sub)
 	mux.HandleFunc("GET /web/", serveSPAIndex(index))
+	// Redirect bare /web (no trailing slash) and / directly to /web/.
+	mux.HandleFunc("GET /web", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/web/", http.StatusFound)
+	})
 	// SPA is the front door; /ui/* legacy UI stays reachable directly.
 	mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/web/", http.StatusFound)

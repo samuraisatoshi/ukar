@@ -1,6 +1,6 @@
 # Roadmap
 
-Current release target: **Ukar v1.14.0 — Multi-Factory Native Swarm, Dual-Mode Providers, and Scoped Squads** (`v1.14.0`).
+Current release target: **Ukar v1.15.0 — Compact UAP/1 TSV A2A and Remote API-Key A2A** (`v1.15.0`).
 
 ## Epics
 
@@ -28,6 +28,7 @@ Current release target: **Ukar v1.14.0 — Multi-Factory Native Swarm, Dual-Mode
 | **EP-WS-BOUNDARY-01** | `v1.13` | Cross-workspace harness and Git pre-push boundary gate | ✅ done — Blocks cross-repo mutations outside session group, active-card pre-push gate. |
 | **EP-PLUGIN-CONTRACT-01** | `v1.13` | Generic external plugin interface and contract consumer | ✅ done — `extplugin` port, cached probe, `ukar-cli plugin`, `--with-plugin` registrar. |
 | **EP-MULTI-FACTORY-SWARM-01** | `v1.14` | Multi-factory native swarm and dual-mode providers (ADR-016) | ✅ done — `RuntimeNative` default, dynamic `GitRoot`, dual-mode Grok/Gemini `WorkerFactory`, OS Keyring + `/providers` panel, Postgres squads, boundary LOW fixes. |
+| **EP-A2A-COMPACT-REMOTE-01** | `v1.15` | Compact `UAP/1` TSV wire format and remote API-key A2A (ADR-017) | ✅ done — Escaped 10-column TSV codec (`-67.5%` tokens vs `ASD-STE100` prose in Parabok `H4`), remote scoped `mcp_api_keys` A2A auth under `enforce`, exact `/` and `/web` redirect fix. |
 
 ## Foundation Phases (`v1.0`) ✅
 

@@ -81,3 +81,23 @@ Note: `grok -p ... --output-format stream-json` was repeatedly canceled by the h
    - **API Key mode:** Pure-Go xAI Responses API (remote MCP) and Gemini API clients connected to `/mcp/v1/stream` with ephemeral `ukar_bot_*` bearer tokens scoped to one `(workspace_id, worker_id, card_task_id)`. Store API keys strictly in the OS keyring (`shared.MaskedValue` in UI/logs), preserving ADR-003 (`CGO_ENABLED=0`, no Python or Node embedded in `ukar-core`).
 4. Add a `Workers & Factories` panel in `ukar-web` and `ukar-cli provider <list|configure|test|revoke>`. They probe local auth status, store write-only API keys, and assign factories per workspace and role. This enables multi-factory `Author != Judge` audits.
 5. Persist `squad_*` in PostgreSQL scoped by `workspace_id`. Return a native profile brief from `agent.spawn` without phantom `localhost:9000` rows when no external executor is configured. Mark `agent.launch-domain` and `agent.spawn-adk` as deprecated. Keep `opencode`, `acp`, `cli`, and `remote` opt-in.
+
+## ADR-017 — Compact `UAP/1` escaped TSV wire format and remote API-key A2A authentication
+Large multi-bot squads generate high internal A2A token volume. Aggregate inspection of `156` real `agent_inbox` payloads (without reading content) showed `919` avg bytes (`p50=629`, `p95=2678`), with `6` messages containing `|` (`3.8%`), `44` containing `=` (`28.2%`), `54` containing `\n` (`34.6%`), and **`0` containing `\t` (`0.0%`)**. Additionally, remote Tailscale HTTPS bots cannot call `agent.credential-bootstrap` because it requires local UDS `peercred` or mTLS, causing `HTTP 403` under default `UKAR_A2A_ENFORCE=enforce`.
+
+A Parabok campaign (`a2a-compact-remote`) measured five hypotheses over a realistic coordination corpus including `|`, `=`, `\n`, `\t`, and spoofed sender fields:
+
+| Hypothesis | Description | `tokens_per_msg` (lower) | `bytes_per_msg` (lower) | `savings_pct_vs_h0` | `roundtrip_exact_pct` | `trust_spoof_blocked_pct` | `loc_complexity` (lower) | Status |
+|---|---|---:|---:|---:|---:|---:|---:|---|
+| `H0` (`ed303151ea99`) | Pretty JSON `MessageEnvelope` + `ASD-STE100` prose | 177.1 | 473.2 | 0.0% | 100.0% | 100.0% | 0 | frontier |
+| `H1` (`7143edcdf996`) | Raw pipe-delimited `RLP/1` (no escape, no `ws`, client `v=yes`) | 74.1 | 186.4 | 58.2% | 50.0% | 0.0% | 35 | **rejected** |
+| `H2` (`6d0db7d6e2f3`) | Minified JSON with short keys and server-stamped identity | 116.5 | 215.8 | 34.2% | 100.0% | 100.0% | 55 | frontier |
+| `H3` (`af221457c92b`) | Hardened `UAP/1` escaped pipe with server-stamped identity | 83.1 | 198.4 | 53.1% | 100.0% | 100.0% | 120 | dominated by `H4` |
+| `H4` (`7fe5d3b7b5a6`) | Hardened `UAP/1` escaped positional TSV with server-stamped identity | 57.5 | 167.8 | 67.5% | 100.0% | 100.0% | 65 | **winner (frontier)** |
+
+**Decision (`H4`):**
+1. Add a pure-domain `UAP/1` escaped positional TSV codec (`internal/domain/agentregistry/compact_wire.go`) with `10` fixed columns: `UAP/1\tTYPE\tws\tid\tfrom\tv\tref\tev\tblk\tnext`. Escape `\\`, `\t`, `\n`, and `\r`. Reject raw newlines, wrong column counts, invalid types, invalid flags, and unknown escape sequences.
+2. Stamp `ws`, `id`, `from`, and `v=0` (or `v=1` only when backed by server-verified HMAC/verdict) strictly on the server. Treat sender claims from other agents as unverified hypotheses. Keep `ASD-STE100` for human-facing messages.
+3. Add optional `compact` body input and `format: "compact"` output to `agent.send` and `agent.inbox-drain` with full backward compatibility for existing JSON/prose callers.
+4. For remote HTTPS callers authenticated with a scoped `mcp_api_key` (no UDS `peercred`), allow `announce`, `iam`, `send`, and `inbox-drain` when `claims.AllowsWorkspace(ws)` holds and bind each `(ws, alias)` to its owning `key_id`. Cross-workspace or cross-key alias claims return `HTTP 403` under `UKAR_A2A_ENFORCE=enforce`. Local UDS/mTLS enforcement stays unchanged.
+5. Note: `UAP/1` optimizes coordination traffic (`ACK`, `READY`, `BLOCK`, `HANDOFF`, `VERDICT`, `STATUS`). Long root-cause notes stay in `context.failed-attempt-record`, `cardtask`, or verdict records referenced through `ref`.

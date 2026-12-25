@@ -60,18 +60,20 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 	formalSpecHandlers.RegisterTLC(mux) // formal-spec.tlc-run/tlc-status (tlc-rs, async)
 
 	// Agent registry, config, session, card (EP-037)
+	apiKeyBinder := agentshttp.NewAPIKeyIdentityBinder()
 	agentshttp.NewAgentRegistryHandlers(deps.agentRegistrySvc).Register(mux)
 	agentshttp.NewAgentConfigHandlers(deps.agentConfigPath).Register(mux)
 	agentshttp.NewAgentSessionHandlers(
 		deps.agentSchedulerSvc, deps.agentRegistrySvc, deps.agentCB,
 		deps.agentCache, clock, deps.agentRoster, deps.brokerDelivery, deps.token).
 		WithIdentityGate(deps.identityGate). // CD-1273: send gate (off by default)
+		WithAPIKeyBinder(apiKeyBinder).      // ADR-017: remote API-key A2A binding
 		Register(mux)
 	agentshttp.NewAgentCardHandlers(deps.agentProfileRepo, os.Getenv("UKAR_BASE_URL")).Register(mux)
 	// CD-1278: wire the roster so the drain additively reads the durable identity
 	// inbox for fixed sessions (backlog survives restart) and inbox-status reports
 	// pending per identity.
-	agentshttp.NewAgentInboxHandlers(deps.agentInbox).WithIdentityResolver(deps.agentRoster).Register(mux)
+	agentshttp.NewAgentInboxHandlers(deps.agentInbox).WithIdentityResolver(deps.agentRoster).WithAPIKeyBinder(apiKeyBinder).Register(mux)
 	// CD-1272 (EP-123 W1): credential bootstrap — gated by peercred over the UDS
 	// channel (CD-1277). ownerUID = this process's UID is the local trust anchor.
 	agentshttp.NewCredentialHandlers(deps.identityCredSvc, os.Getuid()).Register(mux)
@@ -119,6 +121,7 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 		return res.WorkspaceID
 	}, resolveAlias).
 		WithIdentityGate(deps.identityGate). // CD-1273: announce/iam gate (off by default)
+		WithAPIKeyBinder(apiKeyBinder).      // ADR-017: remote API-key A2A binding
 		Register(mux)
 
 	// Credential store (EP-051)

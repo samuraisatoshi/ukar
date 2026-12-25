@@ -31,8 +31,9 @@ type pendingCounter interface {
 // resident identity the drain additively includes the durable identity-addressed
 // inbox, so a session restart still recovers its backlog.
 type AgentInboxHandlers struct {
-	inbox    agentregistry.InboxPort
-	identity inboxIdentityResolver // nil = identity-addressed drain disabled
+	inbox        agentregistry.InboxPort
+	identity     inboxIdentityResolver // nil = identity-addressed drain disabled
+	apiKeyBinder *APIKeyIdentityBinder    // nil = scoped API-key alias ownership disabled
 }
 
 // NewAgentInboxHandlers builds the handler over a durable inbox port.
@@ -45,6 +46,12 @@ func NewAgentInboxHandlers(inbox agentregistry.InboxPort) *AgentInboxHandlers {
 // chaining.
 func (h *AgentInboxHandlers) WithIdentityResolver(r inboxIdentityResolver) *AgentInboxHandlers {
 	h.identity = r
+	return h
+}
+
+// WithAPIKeyBinder enables scoped remote API-key checks on inbox drain (ADR-017).
+func (h *AgentInboxHandlers) WithAPIKeyBinder(b *APIKeyIdentityBinder) *AgentInboxHandlers {
+	h.apiKeyBinder = b
 	return h
 }
 
@@ -63,12 +70,16 @@ type agentInboxDrainReq struct {
 	// WorkspaceID+Alias address the durable identity inbox directly (CD-1278).
 	WorkspaceID string `json:"workspace_id"`
 	Alias       string `json:"alias"`
+	// Format selects optional "compact" UAP/1 TSV lines in CompactLines (ADR-017).
+	Format string `json:"format,omitempty"`
 }
 
 type agentInboxDrainResp struct {
-	InstanceID string                       `json:"instance_id"`
-	Messages   []agentregistry.InboxMessage `json:"messages"`
-	Count      int                          `json:"count"`
+	InstanceID   string                       `json:"instance_id"`
+	Messages     []agentregistry.InboxMessage `json:"messages"`
+	Format       string                       `json:"format,omitempty"`
+	CompactLines []string                     `json:"compact_lines,omitempty"`
+	Count        int                          `json:"count"`
 }
 
 func deriveInstance(agentID string) agentregistry.InstanceID {
@@ -111,6 +122,24 @@ func (h *AgentInboxHandlers) handleDrain(w http.ResponseWriter, r *http.Request)
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
+	reqWS, wsErr := resolveCheckedWS(r, req.WorkspaceID)
+	if wsErr != nil {
+		httputil.WriteError(w, http.StatusForbidden, wsErr.Error())
+		return
+	}
+	if claims, hasAPIKey := apiKeyFromReq(r); hasAPIKey {
+		if reqWS != "" && !claims.AllowsWorkspace(reqWS) {
+			httputil.WriteError(w, http.StatusForbidden, "api key scope denied for workspace")
+			return
+		}
+		if req.Alias != "" && h.apiKeyBinder != nil && h.apiKeyBinder.IsBoundToOther(reqWS, req.Alias, claims.KeyID) {
+			httputil.WriteError(w, http.StatusForbidden, "api key does not own this (workspace, alias) inbox")
+			return
+		}
+	}
+	if req.WorkspaceID == "" && reqWS != "" {
+		req.WorkspaceID = reqWS
+	}
 	targets := h.drainTargets(req)
 	if len(targets) == 0 {
 		httputil.WriteError(w, http.StatusBadRequest, "instance_id, agent_id, or workspace_id+alias is required")
@@ -127,11 +156,24 @@ func (h *AgentInboxHandlers) handleDrain(w http.ResponseWriter, r *http.Request)
 	}
 	// Merge in seq order across addresses so the reader sees a single stream.
 	sort.SliceStable(all, func(i, j int) bool { return all[i].Seq < all[j].Seq })
-	httputil.WriteJSON(w, http.StatusOK, agentInboxDrainResp{
+	resp := agentInboxDrainResp{
 		InstanceID: string(targets[0]),
 		Messages:   all,
 		Count:      len(all),
-	})
+	}
+	if req.Format == "compact" {
+		resp.Format = "compact"
+		resp.CompactLines = make([]string, 0, len(all))
+		for _, m := range all {
+			line, err := formatCompactFromMessage(m, reqWS, req.Alias)
+			if err != nil {
+				httputil.WriteError(w, http.StatusInternalServerError, err.Error())
+				return
+			}
+			resp.CompactLines = append(resp.CompactLines, line)
+		}
+	}
+	httputil.WriteJSON(w, http.StatusOK, resp)
 }
 
 type agentInboxStatusReq struct {
