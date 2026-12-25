@@ -41,6 +41,8 @@ export type {
 } from './governance'
 export type { CardTaskSummary, TaskContract, CardTaskStatus, UnitType } from './cardtasks'
 export { subscribeSwarmEvents, subscribeAgentMessages, createEventStream } from './sse'
+export { ProvidersAPI } from './providers'
+export type { FactoryProbeState, FactoryStatus, FactoryRoutingConfig, ProviderListResponse, ProviderConfigureRequest, ProviderTestResponse } from './providers'
 export type { CardFilter } from './kanban'
 export type {
   SSESubscription,

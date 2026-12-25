@@ -34,6 +34,15 @@ func (p *Prober) ProbeAll(ctx context.Context) []domain.FactoryStatus {
 	return out
 }
 
+// ProbeByID evaluates a single factory descriptor by ID.
+func (p *Prober) ProbeByID(ctx context.Context, id domain.FactoryID) (domain.FactoryStatus, error) {
+	d, ok := FindDescriptor(id)
+	if !ok {
+		return domain.FactoryStatus{}, domain.ErrFactoryNotFound
+	}
+	return p.ProbeOne(ctx, d), nil
+}
+
 // ProbeOne evaluates a single factory descriptor safely.
 func (p *Prober) ProbeOne(ctx context.Context, d domain.FactoryDescriptor) domain.FactoryStatus {
 	st := domain.FactoryStatus{

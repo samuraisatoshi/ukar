@@ -22,10 +22,12 @@ import (
 	iachttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/iac"
 	ontohttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/ontology"
 	vaulthttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/vault"
+	workerfactoryhttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/workerfactory"
 	infselect "github.com/samuraisatoshi/ukar/internal/infra/inference"
 	"github.com/samuraisatoshi/ukar/internal/infra/postgres"
 	"github.com/samuraisatoshi/ukar/internal/infra/tlcrs"
 	"github.com/samuraisatoshi/ukar/internal/infra/webui"
+	workerfactoryinfra "github.com/samuraisatoshi/ukar/internal/infra/workerfactory"
 	wsinfra "github.com/samuraisatoshi/ukar/internal/infra/workspace"
 	"github.com/google/uuid"
 )
@@ -78,6 +80,10 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 	agentshttp.NewAgentSpawnADKHandlers(deps.agentRegistrySvc, deps.agentSchedulerSvc).Register(mux)
 	agentshttp.NewAgentInstancesHandlers(deps.agentProcessSupervisor).Register(mux)
 	agentshttp.NewSquadHandlers().Register(mux)
+	wfSecrets := workerfactoryinfra.NewKeyringSecretStore()
+	wfProber := workerfactoryinfra.NewProber(wfSecrets)
+	wfRouting := postgres.NewPgWorkerFactoryRoutingRepo(pool)
+	workerfactoryhttp.NewHandlers(wfProber, wfSecrets, wfRouting).Register(mux)
 	agentshttp.NewAgentA2AHandlers(deps.agentTaskSvc, deps.agentSchedulerSvc, deps.brokerDelivery).Register(mux)
 	agentshttp.NewAgentReceiveHandlers(deps.brokerDelivery).Register(mux)
 	rosterWSResolver := wsinfra.NewFileWorkspaceResolver()
