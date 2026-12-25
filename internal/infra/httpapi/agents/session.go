@@ -103,7 +103,6 @@ type agentSendReq struct {
 	Message       string                       `json:"message,omitempty"`  // backward-compat
 	Envelope      *appregistry.MessageEnvelope `json:"envelope,omitempty"`
 	Compact       *domain.CompactBody          `json:"compact,omitempty"`       // ADR-017 UAP/1 TSV body
-	Format        string                       `json:"format,omitempty"`        // "compact" or ""
 	WorkspaceID   string                       `json:"workspace_id,omitempty"`
 	FromAlias     string                       `json:"from_alias,omitempty"`
 	SenderSession string                       `json:"sender_session,omitempty"` // CD-901: roster validation
@@ -198,7 +197,12 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Resolve authoritative workspace when supplied (reject header/body mismatch with 403).
+	// Resolve authoritative workspace and reject any mismatch across header/body/envelope (LOW-2).
+	if req.WorkspaceID != "" && req.Envelope != nil && req.Envelope.SenderWorkspace != "" &&
+		!strings.EqualFold(strings.TrimSpace(req.WorkspaceID), strings.TrimSpace(req.Envelope.SenderWorkspace)) {
+		httputil.WriteError(w, http.StatusForbidden, "workspace mismatch between workspace_id and envelope sender_workspace")
+		return
+	}
 	bodyWS := req.WorkspaceID
 	if bodyWS == "" && req.Envelope != nil {
 		bodyWS = req.Envelope.SenderWorkspace
@@ -208,10 +212,19 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 		httputil.WriteError(w, http.StatusForbidden, wsErr.Error())
 		return
 	}
-	claims, hasAPIKey := apiKeyFromReq(r)
+	claims, hasAPIKey, keyDenied := apiKeyFromReq(r)
+	if keyDenied {
+		httputil.WriteError(w, http.StatusForbidden, "api key missing id")
+		return
+	}
 	if hasAPIKey {
 		if reqWS == "" || !claims.AllowsWorkspace(reqWS) {
 			httputil.WriteError(w, http.StatusForbidden, "api key scope denied for workspace")
+			return
+		}
+		// Enforce recipient workspace isolation for scoped remote API keys (MEDIUM-2).
+		if targetWS, ok := targetWorkspaceFor(h.roster, req.AgentID); ok && !claims.AllowsWorkspace(targetWS) {
+			httputil.WriteError(w, http.StatusForbidden, "api key scope denied for recipient workspace")
 			return
 		}
 	}
@@ -253,22 +266,12 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 		if fromAlias == "" {
 			fromAlias = strings.TrimSpace(req.SenderSession)
 		}
-		encoded, err := domain.EncodeCompactWire(domain.CompactMessage{
-			CompactStamp: domain.CompactStamp{
-				WorkspaceID: reqWS,
-				MessageID:   generateUUID(),
-				FromAlias:   fromAlias,
-				Verified:    false, // server never trusts client-claimed verification
-			},
-			CompactBody: *req.Compact,
-		})
+		encoded, marker, err := encodeCompactPayload(reqWS, fromAlias, *req.Compact)
 		if err != nil {
 			httputil.WriteError(w, http.StatusBadRequest, err.Error())
 			return
 		}
-		payload = encoded
-		wireFormat = "compact"
-		wireLine = encoded
+		payload, wireFormat, wireLine, envelopeJSON = encoded, "compact", encoded, marker
 	} else {
 		if req.Message == "" {
 			httputil.WriteError(w, http.StatusBadRequest, "message, compact, or envelope is required")
@@ -299,6 +302,10 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 			httputil.WriteError(w, http.StatusForbidden, "sender not in roster — announce first")
 			return
 		}
+		if hasAPIKey && (h.apiKeyBinder == nil || !h.apiKeyBinder.OwnsSession(senderSession, claims.KeyID)) {
+			httputil.WriteError(w, http.StatusForbidden, "api key does not own sender_session")
+			return
+		}
 	}
 	// CD-A2A-SESSIONID-REPRO: no sender-resolution gate in non-HMAC (local, trusted)
 	// mode. The injected X-Ukar-Session-ID can drift from the id the session actually
@@ -318,15 +325,25 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 			senderAlias = req.Envelope.SenderAlias
 		}
 	}
-	if hasAPIKey && h.apiKeyBinder != nil && senderAlias != "" {
-		if !apiKeyCanClaimAlias(r.Context(), h.gate, h.apiKeyBinder, claims, senderWS, senderAlias, r.Header.Get(identitySecretHeader)) {
-			httputil.WriteError(w, http.StatusForbidden, "sender identity claim rejected: api key does not own this (workspace, alias)")
-			return
+	if hasAPIKey {
+		if senderAlias != "" {
+			if h.apiKeyBinder == nil || !apiKeyCanClaimAlias(r.Context(), h.gate, h.apiKeyBinder, claims, senderWS, senderAlias, r.Header.Get(identitySecretHeader)) {
+				httputil.WriteError(w, http.StatusForbidden, "sender identity claim rejected: api key does not own this (workspace, alias)")
+				return
+			}
 		}
-	} else if h.gate != nil && req.Envelope != nil && req.Envelope.SenderWorkspace != "" && req.Envelope.SenderAlias != "" {
-		if !h.gate.Authorize(r.Context(), req.Envelope.SenderWorkspace, req.Envelope.SenderAlias, r.Header.Get(identitySecretHeader), "send") {
-			httputil.WriteError(w, http.StatusForbidden, "sender identity claim rejected: present "+identitySecretHeader)
-			return
+	} else if h.gate != nil {
+		// Check identity credential for both envelope sends and non-API-key compact sends (MEDIUM-1).
+		if req.Compact != nil && senderWS != "" && senderAlias != "" {
+			if !h.gate.Authorize(r.Context(), senderWS, senderAlias, r.Header.Get(identitySecretHeader), "send") {
+				httputil.WriteError(w, http.StatusForbidden, "sender identity claim rejected: present "+identitySecretHeader)
+				return
+			}
+		} else if req.Envelope != nil && req.Envelope.SenderWorkspace != "" && req.Envelope.SenderAlias != "" {
+			if !h.gate.Authorize(r.Context(), req.Envelope.SenderWorkspace, req.Envelope.SenderAlias, r.Header.Get(identitySecretHeader), "send") {
+				httputil.WriteError(w, http.StatusForbidden, "sender identity claim rejected: present "+identitySecretHeader)
+				return
+			}
 		}
 	}
 

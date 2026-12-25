@@ -55,6 +55,13 @@ func isOpenPath(p string) bool {
 	return false
 }
 
+func isOpenRequest(method, p string) bool {
+	if (p == "/" || p == "/web") && method != http.MethodGet && method != http.MethodHead {
+		return false
+	}
+	return isOpenPath(p)
+}
+
 // RequireToken returns middleware that enforces a Bearer token on every request
 // except paths in unauthenticatedExact (exact match) or unauthenticatedPrefixes
 // (prefix match).
@@ -81,7 +88,7 @@ func RequireToken(token string, opts ...Option) func(http.Handler) http.Handler 
 		want := []byte(token)
 		hasStatic := token != ""
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if isOpenPath(r.URL.Path) {
+			if isOpenRequest(r.Method, r.URL.Path) {
 				next.ServeHTTP(w, r)
 				return
 			}

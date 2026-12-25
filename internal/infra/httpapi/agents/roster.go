@@ -103,10 +103,28 @@ func (h *AgentRosterHandlers) handleAnnounce(w http.ResponseWriter, r *http.Requ
 	if workspaceID == "" && req.Cwd != "" && h.resolveWS != nil {
 		workspaceID = h.resolveWS(req.Cwd)
 	}
-	claims, hasAPIKey := apiKeyFromReq(r)
+	claims, hasAPIKey, keyDenied := apiKeyFromReq(r)
+	if keyDenied {
+		httputil.WriteError(w, http.StatusForbidden, "api key missing id")
+		return
+	}
 	if hasAPIKey {
 		if workspaceID == "" || !claims.AllowsWorkspace(workspaceID) {
 			httputil.WriteError(w, http.StatusForbidden, "api key scope denied for workspace")
+			return
+		}
+		if h.apiKeyBinder == nil {
+			httputil.WriteError(w, http.StatusForbidden, "api key identity binder unavailable")
+			return
+		}
+		// Block overwriting an existing live session owned by local UDS or another key (BLOCKER-3).
+		if existingWS, exists := h.roster.WorkspaceForSession(req.SessionID); exists && !h.apiKeyBinder.OwnsSession(req.SessionID, claims.KeyID) {
+			_ = existingWS
+			httputil.WriteError(w, http.StatusForbidden, "session already owned by another identity")
+			return
+		}
+		if !h.apiKeyBinder.BindOrVerifySession(r.Context(), req.SessionID, claims.KeyID) {
+			httputil.WriteError(w, http.StatusForbidden, "session_id bound to another api key")
 			return
 		}
 	}
@@ -158,6 +176,17 @@ func (h *AgentRosterHandlers) handleAnnounce(w http.ResponseWriter, r *http.Requ
 		Model:       req.Model,
 		Alias:       req.Alias,
 	}, fallbackAlias)
+	if hasAPIKey && h.apiKeyBinder != nil {
+		// Bind implicit granted alias and deterministic instance ID (BLOCKER-2, LOW-5).
+		if req.Alias == "" && fallbackAlias != "" && entry.Alias != "" {
+			if !apiKeyCanClaimAlias(r.Context(), h.gate, h.apiKeyBinder, claims, workspaceID, entry.Alias, r.Header.Get(identitySecretHeader)) {
+				httputil.WriteError(w, http.StatusForbidden, "identity claim rejected: api key does not own this (workspace, alias)")
+				return
+			}
+		}
+		instAddr := string(appregistry.InstanceIDForSession(req.SessionID))
+		_ = h.apiKeyBinder.BindOrVerifyInstance(r.Context(), instAddr, claims.KeyID)
+	}
 	httputil.WriteJSON(w, http.StatusOK, rosterAnnounceResp{RosterEntry: entry, Notice: notice})
 }
 
@@ -183,9 +212,18 @@ func (h *AgentRosterHandlers) handleIam(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteError(w, http.StatusBadRequest, "session_id and alias are required")
 		return
 	}
-	// CD-1273 / ADR-017: gate the new-alias claim against the session's workspace.
+	// CD-1273 / ADR-017: gate session ownership and new-alias claim.
+	claims, hasAPIKey, keyDenied := apiKeyFromReq(r)
+	if keyDenied {
+		httputil.WriteError(w, http.StatusForbidden, "api key missing id")
+		return
+	}
 	if ws, ok := h.roster.WorkspaceForSession(req.SessionID); ok {
-		if claims, hasAPIKey := apiKeyFromReq(r); hasAPIKey && h.apiKeyBinder != nil {
+		if hasAPIKey {
+			if !claims.AllowsWorkspace(ws) || h.apiKeyBinder == nil || !h.apiKeyBinder.OwnsSession(req.SessionID, claims.KeyID) {
+				httputil.WriteError(w, http.StatusForbidden, "api key does not own this session")
+				return
+			}
 			if !apiKeyCanClaimAlias(r.Context(), h.gate, h.apiKeyBinder, claims, ws, req.Alias, r.Header.Get(identitySecretHeader)) {
 				httputil.WriteError(w, http.StatusForbidden, "identity claim rejected: api key does not own this (workspace, alias)")
 				return
@@ -197,6 +235,9 @@ func (h *AgentRosterHandlers) handleIam(w http.ResponseWriter, r *http.Request) 
 				return
 			}
 		}
+	} else if hasAPIKey {
+		httputil.WriteError(w, http.StatusForbidden, "session not owned by api key")
+		return
 	}
 	entry, err := h.roster.SetAlias(req.SessionID, req.Alias)
 	if errors.Is(err, appregistry.ErrSessionNotFound) {
@@ -224,6 +265,18 @@ func (h *AgentRosterHandlers) handleDeregister(w http.ResponseWriter, r *http.Re
 	if req.SessionID == "" {
 		httputil.WriteError(w, http.StatusBadRequest, "session_id is required")
 		return
+	}
+	claims, hasAPIKey, keyDenied := apiKeyFromReq(r)
+	if keyDenied {
+		httputil.WriteError(w, http.StatusForbidden, "api key missing id")
+		return
+	}
+	if hasAPIKey {
+		ws, ok := h.roster.WorkspaceForSession(req.SessionID)
+		if !ok || !claims.AllowsWorkspace(ws) || h.apiKeyBinder == nil || !h.apiKeyBinder.OwnsSession(req.SessionID, claims.KeyID) {
+			httputil.WriteError(w, http.StatusForbidden, "api key does not own this session")
+			return
+		}
 	}
 	h.roster.Deregister(req.SessionID)
 	httputil.WriteJSON(w, http.StatusOK, map[string]string{"status": "deregistered", "session_id": req.SessionID})

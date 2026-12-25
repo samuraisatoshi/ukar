@@ -63,11 +63,23 @@ export function registerAgentSessionTools(server: McpServer, client: CoreClient)
     "agent.send",
     {
       description:
-        "Send a message to an agent. Provide either agent_id (auto-spawns) or routing_token (from agent.route). Circuit breaker blocks if 3 consecutive failures occur.",
+        "Send a message to an agent. Provide either agent_id (auto-spawns) or routing_token (from agent.route), and either message or compact (UAP/1 TSV body stamped server-side). Circuit breaker blocks if 3 consecutive failures occur.",
       inputSchema: {
-        agent_id: z.string().optional().describe("Agent profile ID (auto-spawns instance)"),
+        agent_id: z.string().optional().describe("Agent profile ID, alias, or session_id"),
         routing_token: z.string().optional().describe("Single-use routing token from agent.route"),
-        message: z.string().min(1).describe("Message payload to deliver"),
+        message: z.string().min(1).optional().describe("Message payload to deliver"),
+        workspace_id: z.string().optional().describe("Sender workspace_id for attribution and scoped API-key checks"),
+        from_alias: z.string().optional().describe("Sender alias (verified against API-key binding or identity credential)"),
+        compact: z
+          .object({
+            type: z.enum(["ACK", "READY", "BLOCK", "HANDOFF", "VERDICT", "STATUS"]),
+            ref: z.string().optional(),
+            ev: z.string().optional(),
+            blk: z.string().optional(),
+            next: z.string().optional(),
+          })
+          .optional()
+          .describe("Structured UAP/1 coordination body (ADR-017); server stamps ws, id, from, and v=0"),
       },
     },
     fwd("agent.send"),
@@ -242,13 +254,14 @@ export function registerAgentSessionTools(server: McpServer, client: CoreClient)
     agent_id: z.string().optional().describe("Stable profile name / session_id — the instance ID is derived from it"),
     workspace_id: z.string().optional().describe("Durable identity inbox: workspace_id (pair with alias)"),
     alias: z.string().optional().describe("Durable identity inbox: alias (pair with workspace_id)"),
+    format: z.enum(["compact"]).optional().describe("Set 'compact' to return UAP/1 TSV lines in compact_lines and omit verbose messages"),
   };
 
   server.registerTool(
     "agent.inbox-drain",
     {
       description:
-        "Drain YOUR OWN session's pending durable A2A inbox — destructive: returned messages are marked acked and never redelivered. Address with agent_id (your own session_id) or instance_id. The instance is derived deterministically. Providing agent_id for a fixed resident session additively drains its durable identity inbox too. workspace_id+alias addresses a durable identity inbox directly, with NO authorization check on this endpoint today. Only pass it for your own established (workspace, alias) identity. Never pass it to inspect another agent's inbox. If you just called agent.send/agent.iam, a2a-receive.js may already have drained and surfaced new messages via additionalContext before this tool ran. An empty result here does not mean nothing arrived. Check your context first. Returns {instance_id, messages, count} merged in delivery order.",
+        "Drain YOUR OWN session's pending durable A2A inbox — destructive: returned messages are marked acked and never redelivered. Scoped remote mcp_api_keys must pass workspace_id and may drain only aliases, sessions, and instances they own. Returns {instance_id, messages, count}, or {instance_id, format:'compact', compact_lines, count} when format='compact'.",
       inputSchema: inboxAddressSchema,
     },
     fwd("agent.inbox-drain"),

@@ -33,7 +33,8 @@ type pendingCounter interface {
 type AgentInboxHandlers struct {
 	inbox        agentregistry.InboxPort
 	identity     inboxIdentityResolver // nil = identity-addressed drain disabled
-	apiKeyBinder *APIKeyIdentityBinder    // nil = scoped API-key alias ownership disabled
+	gate         *appregistry.IdentityGate
+	apiKeyBinder *APIKeyIdentityBinder // nil = scoped API-key alias ownership disabled
 }
 
 // NewAgentInboxHandlers builds the handler over a durable inbox port.
@@ -46,6 +47,12 @@ func NewAgentInboxHandlers(inbox agentregistry.InboxPort) *AgentInboxHandlers {
 // chaining.
 func (h *AgentInboxHandlers) WithIdentityResolver(r inboxIdentityResolver) *AgentInboxHandlers {
 	h.identity = r
+	return h
+}
+
+// WithIdentityGate wires the identity gate for local-UDS alias protection on drain (BLOCKER-2).
+func (h *AgentInboxHandlers) WithIdentityGate(g *appregistry.IdentityGate) *AgentInboxHandlers {
+	h.gate = g
 	return h
 }
 
@@ -76,7 +83,7 @@ type agentInboxDrainReq struct {
 
 type agentInboxDrainResp struct {
 	InstanceID   string                       `json:"instance_id"`
-	Messages     []agentregistry.InboxMessage `json:"messages"`
+	Messages     []agentregistry.InboxMessage `json:"messages,omitempty"`
 	Format       string                       `json:"format,omitempty"`
 	CompactLines []string                     `json:"compact_lines,omitempty"`
 	Count        int                          `json:"count"`
@@ -127,14 +134,42 @@ func (h *AgentInboxHandlers) handleDrain(w http.ResponseWriter, r *http.Request)
 		httputil.WriteError(w, http.StatusForbidden, wsErr.Error())
 		return
 	}
-	if claims, hasAPIKey := apiKeyFromReq(r); hasAPIKey {
-		if reqWS != "" && !claims.AllowsWorkspace(reqWS) {
+	claims, hasAPIKey, keyDenied := apiKeyFromReq(r)
+	if keyDenied {
+		httputil.WriteError(w, http.StatusForbidden, "api key missing id")
+		return
+	}
+	if hasAPIKey {
+		// Require explicit authorized workspace_id and verify ownership on every target (BLOCKER-2).
+		if reqWS == "" || !claims.AllowsWorkspace(reqWS) {
 			httputil.WriteError(w, http.StatusForbidden, "api key scope denied for workspace")
 			return
 		}
-		if req.Alias != "" && h.apiKeyBinder != nil && h.apiKeyBinder.IsBoundToOther(reqWS, req.Alias, claims.KeyID) {
+		if h.apiKeyBinder == nil {
+			httputil.WriteError(w, http.StatusForbidden, "api key identity binder unavailable")
+			return
+		}
+		if req.Alias != "" && !apiKeyCanAccessAlias(r.Context(), h.gate, h.apiKeyBinder, claims, reqWS, req.Alias) {
 			httputil.WriteError(w, http.StatusForbidden, "api key does not own this (workspace, alias) inbox")
 			return
+		}
+		if req.InstanceID != "" && !h.apiKeyBinder.OwnsInstance(req.InstanceID, claims.KeyID) {
+			httputil.WriteError(w, http.StatusForbidden, "api key does not own this instance_id inbox")
+			return
+		}
+		if req.AgentID != "" {
+			if !h.apiKeyBinder.OwnsSession(req.AgentID, claims.KeyID) {
+				httputil.WriteError(w, http.StatusForbidden, "api key does not own this agent_id inbox")
+				return
+			}
+			if h.identity != nil {
+				if ws, alias, ok := h.identity.IdentityForSession(req.AgentID); ok {
+					if !claims.AllowsWorkspace(ws) || !apiKeyCanAccessAlias(r.Context(), h.gate, h.apiKeyBinder, claims, ws, alias) {
+						httputil.WriteError(w, http.StatusForbidden, "api key does not own this resolved identity inbox")
+						return
+					}
+				}
+			}
 		}
 	}
 	if req.WorkspaceID == "" && reqWS != "" {
@@ -158,20 +193,22 @@ func (h *AgentInboxHandlers) handleDrain(w http.ResponseWriter, r *http.Request)
 	sort.SliceStable(all, func(i, j int) bool { return all[i].Seq < all[j].Seq })
 	resp := agentInboxDrainResp{
 		InstanceID: string(targets[0]),
-		Messages:   all,
 		Count:      len(all),
 	}
 	if req.Format == "compact" {
+		// Omit verbose messages in compact mode so wire output realizes UAP/1 token savings (LOW-4).
 		resp.Format = "compact"
 		resp.CompactLines = make([]string, 0, len(all))
 		for _, m := range all {
-			line, err := formatCompactFromMessage(m, reqWS, req.Alias)
+			line, err := formatCompactFromMessage(m, reqWS)
 			if err != nil {
 				httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 				return
 			}
 			resp.CompactLines = append(resp.CompactLines, line)
 		}
+	} else {
+		resp.Messages = all
 	}
 	httputil.WriteJSON(w, http.StatusOK, resp)
 }

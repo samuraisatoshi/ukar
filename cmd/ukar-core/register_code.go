@@ -60,7 +60,13 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 	formalSpecHandlers.RegisterTLC(mux) // formal-spec.tlc-run/tlc-status (tlc-rs, async)
 
 	// Agent registry, config, session, card (EP-037)
-	apiKeyBinder := agentshttp.NewAPIKeyIdentityBinder()
+	bindingRepo := postgres.NewPgA2ABindingRepo(pool)
+	apiKeyBinder := agentshttp.NewAPIKeyIdentityBinder().WithStore(bindingRepo)
+	if recs, bErr := bindingRepo.LoadAll(context.Background()); bErr == nil {
+		for _, rec := range recs {
+			apiKeyBinder.Hydrate(rec.Scope, rec.WSLower, rec.SubjectLower, rec.KeyID)
+		}
+	}
 	agentshttp.NewAgentRegistryHandlers(deps.agentRegistrySvc).Register(mux)
 	agentshttp.NewAgentConfigHandlers(deps.agentConfigPath).Register(mux)
 	agentshttp.NewAgentSessionHandlers(
@@ -73,7 +79,7 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 	// CD-1278: wire the roster so the drain additively reads the durable identity
 	// inbox for fixed sessions (backlog survives restart) and inbox-status reports
 	// pending per identity.
-	agentshttp.NewAgentInboxHandlers(deps.agentInbox).WithIdentityResolver(deps.agentRoster).WithAPIKeyBinder(apiKeyBinder).Register(mux)
+	agentshttp.NewAgentInboxHandlers(deps.agentInbox).WithIdentityResolver(deps.agentRoster).WithIdentityGate(deps.identityGate).WithAPIKeyBinder(apiKeyBinder).Register(mux)
 	// CD-1272 (EP-123 W1): credential bootstrap — gated by peercred over the UDS
 	// channel (CD-1277). ownerUID = this process's UID is the local trust anchor.
 	agentshttp.NewCredentialHandlers(deps.identityCredSvc, os.Getuid()).Register(mux)
