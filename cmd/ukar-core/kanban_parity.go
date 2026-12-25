@@ -2,8 +2,11 @@ package main
 
 import (
 	"context"
+	"net/http"
+	"strings"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	arapp "github.com/samuraisatoshi/ukar/internal/app/agentregistry"
 	kbapp "github.com/samuraisatoshi/ukar/internal/app/kanban"
 	"github.com/samuraisatoshi/ukar/internal/domain/kanban"
 	"github.com/samuraisatoshi/ukar/internal/domain/rbac"
@@ -102,9 +105,28 @@ func (c pgVerdictChecker) HasIndependentVerdict(ctx context.Context, workspaceID
 	return ok, err
 }
 
-func verifiedActorFromContext(ctx context.Context) string {
-	if claims, ok := rbac.APIKeyClaimsFromContext(ctx); ok {
-		return claims.KeyID
+type agentRosterLister interface {
+	List() []arapp.RosterEntry
+}
+
+func newVerifiedActorResolver(roster agentRosterLister) func(*http.Request) string {
+	return func(r *http.Request) string {
+		if claims, ok := rbac.APIKeyClaimsFromContext(r.Context()); ok && strings.TrimSpace(claims.KeyID) != "" {
+			return strings.TrimSpace(claims.KeyID)
+		}
+		sid := strings.TrimSpace(r.Header.Get("X-Ukar-Session-ID"))
+		if sid == "" || roster == nil {
+			return ""
+		}
+		for _, e := range roster.List() {
+			if !e.Online || e.SessionID != sid {
+				continue
+			}
+			if a := strings.TrimSpace(e.Alias); a != "" {
+				return a
+			}
+			return e.SessionID
+		}
+		return ""
 	}
-	return ""
 }

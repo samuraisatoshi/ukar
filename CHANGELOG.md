@@ -2,6 +2,18 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.16.1] - 2026-12-25
+
+Patch release closing the non-blocking follow-ups from the `v1.16.0` independent audit and curating all `42` quarantined ontology nodes in `ukar` (`CD-ONTO-WF-07`).
+
+### Added
+- Expose `kanban.card-waive-formal-drift` and optional `actor` on `kanban.gate-skip` in `ukar-mcp/src/tools/kanban.ts` with synced embedded catalog (`1.16.1`).
+- Add migration `0170_ontology_mine_hashes` and `internal/infra/postgres/pg_ontology_mine_hash_store.go`, wired into `MiningService` in `cmd/ukar-core/register_code.go` so module content hashes survive restarts without polluting ontology capability nodes.
+
+### Changed
+- Harden `KanbanHandlers.resolveVerifiedActor` (`cmd/ukar-core/kanban_parity.go`, `internal/infra/httpapi/kanban/lifecycle.go`) to resolve actors strictly from authenticated API-key claims or live roster session entries with zero unverified header or body fallback in production.
+- Curate all `42` `proposed` ontology nodes in workspace `ukar` (`41` promoted, `1` rejected: `CAP-MOD-UKAR-MCP-STUBS`, `0` remaining in quarantine).
+
 ## [1.16.0] - 2026-12-25
 
 Minor release implementing **ADR-018** (`EP-ONTO-WORKFLOW-01`): ontology-enforced deterministic workflow across all workspaces, zero opt-in diff-driven ontology checks, anti-self-waive `Author != Judge` enforcement, server-side `doing`-card file write gates, and Go interface-dispatch `orphan-entity` resolution.

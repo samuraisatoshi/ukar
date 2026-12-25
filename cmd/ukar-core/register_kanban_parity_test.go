@@ -2,8 +2,10 @@ package main
 
 import (
 	"context"
+	"net/http/httptest"
 	"testing"
 
+	arapp "github.com/samuraisatoshi/ukar/internal/app/agentregistry"
 	dmapp "github.com/samuraisatoshi/ukar/internal/app/domainmap"
 	kbapp "github.com/samuraisatoshi/ukar/internal/app/kanban"
 	ontoapp "github.com/samuraisatoshi/ukar/internal/app/ontology"
@@ -11,6 +13,7 @@ import (
 	"github.com/samuraisatoshi/ukar/internal/domain/domainmap"
 	"github.com/samuraisatoshi/ukar/internal/domain/kanban"
 	ontodomain "github.com/samuraisatoshi/ukar/internal/domain/ontology"
+	"github.com/samuraisatoshi/ukar/internal/domain/rbac"
 )
 
 type stubToolIntegrityPort struct {
@@ -102,5 +105,44 @@ func TestVerdictPassConstantMatchesStackVerdictStatus(t *testing.T) {
 	}
 	if !kanban.VerdictPass.Valid() {
 		t.Fatal("expected VerdictPass to be valid")
+	}
+}
+
+type fakeRosterLister struct{ entries []arapp.RosterEntry }
+
+func (f fakeRosterLister) List() []arapp.RosterEntry { return f.entries }
+
+func TestNewVerifiedActorResolver_APIKeyAndLiveRosterOnly(t *testing.T) {
+	roster := fakeRosterLister{entries: []arapp.RosterEntry{
+		{SessionID: "sess-live", Alias: "judge-bot", Online: true},
+		{SessionID: "sess-offline", Alias: "stale-bot", Online: false},
+	}}
+	resolve := newVerifiedActorResolver(roster)
+
+	// 1. Authenticated API key takes precedence over session header.
+	reqKey := httptest.NewRequest("POST", "/", nil)
+	reqKey.Header.Set("X-Ukar-Session-ID", "sess-live")
+	ctx := rbac.WithAPIKeyClaims(reqKey.Context(), rbac.APIKeyClaims{KeyID: "key-123"})
+	if got := resolve(reqKey.WithContext(ctx)); got != "key-123" {
+		t.Fatalf("expected key-123, got %q", got)
+	}
+
+	// 2. Live roster session resolves to its alias.
+	reqLive := httptest.NewRequest("POST", "/", nil)
+	reqLive.Header.Set("X-Ukar-Session-ID", "sess-live")
+	if got := resolve(reqLive); got != "judge-bot" {
+		t.Fatalf("expected judge-bot, got %q", got)
+	}
+
+	// 3. Offline or unknown sessions fail closed to "".
+	reqOffline := httptest.NewRequest("POST", "/", nil)
+	reqOffline.Header.Set("X-Ukar-Session-ID", "sess-offline")
+	if got := resolve(reqOffline); got != "" {
+		t.Fatalf("expected empty actor for offline session, got %q", got)
+	}
+	reqSpoof := httptest.NewRequest("POST", "/", nil)
+	reqSpoof.Header.Set("X-Ukar-Agent", "spoofed")
+	if got := resolve(reqSpoof); got != "" {
+		t.Fatalf("expected empty actor for unverified header, got %q", got)
 	}
 }

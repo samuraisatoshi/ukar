@@ -1614,6 +1614,10 @@
       "class": "mutation",
       "tokens": 60
     },
+    "kanban_card-waive-formal-drift": {
+      "class": "exec",
+      "tokens": 1500
+    },
     "kanban_epic-approve": {
       "class": "other",
       "tokens": 1500

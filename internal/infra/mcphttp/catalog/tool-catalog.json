@@ -1749,6 +1749,7 @@
       "kanban.card-transpile",
       "kanban.card-unblock",
       "kanban.card-update",
+      "kanban.card-waive-formal-drift",
       "kanban.epic-approve",
       "kanban.epic-artifact-list",
       "kanban.epic-complete",
@@ -2171,7 +2172,7 @@
     "system": "ukar-system",
     "workspace": "ukar-workspace"
   },
-  "server_version": "1.16.0",
+  "server_version": "1.16.1",
   "static_resources": [
     {
       "description": "Canonical UKAR governance, MCP topology, kanban lifecycle and guardrails (on-demand depth).",
@@ -14541,6 +14542,37 @@
       },
       "name": "kanban.card-update"
     },
+    "kanban.card-waive-formal-drift": {
+      "description": "Waive formal drift on a card as an independent judge or human actor (Author != Judge enforced server-side).",
+      "dispatch": {
+        "endpoint": "kanban.card-waive-formal-drift",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "type": "string"
+          },
+          "card_id": {
+            "type": "string"
+          },
+          "reason": {
+            "minLength": 1,
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id",
+          "reason"
+        ],
+        "type": "object"
+      },
+      "name": "kanban.card-waive-formal-drift"
+    },
     "kanban.epic-approve": {
       "description": "Approve an epic, optionally flagging human sign-off.",
       "dispatch": {
@@ -14953,7 +14985,7 @@
       "name": "kanban.gate-run"
     },
     "kanban.gate-skip": {
-      "description": "Skip a gate with a written justification (evidence field).",
+      "description": "Skip a gate with a written justification (evidence field). Server enforces Author != Judge.",
       "dispatch": {
         "endpoint": "kanban.gate-skip",
         "kind": "post"
@@ -14961,6 +14993,9 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
+          "actor": {
+            "type": "string"
+          },
           "card_id": {
             "type": "string"
           },
