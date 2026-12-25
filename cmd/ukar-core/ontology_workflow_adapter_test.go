@@ -19,9 +19,12 @@ func TestFilterHighPrecisionConformance_SkipsOrphanEntityAndScopesOntoRules(t *t
 			Violations: []domainmap.Violation{{FQN: "ontologyBridge.EmitCardOntology", Message: "false positive"}},
 		},
 		{
-			Rule:       "ddd-layering",
-			Passed:     false,
-			Violations: []domainmap.Violation{{FQN: "internal/domain/foo", Message: "imports infra"}},
+			Rule:   "ddd-layering",
+			Passed: false,
+			Violations: []domainmap.Violation{
+				{FQN: "internal/domain/foo", Message: "imports infra"},
+				{FQN: "internal/domain/unrelated", Message: "legacy violation"},
+			},
 		},
 		{
 			Rule:   "onto-rules-enforced-and-verified",
@@ -45,12 +48,13 @@ func TestFilterHighPrecisionConformance_SkipsOrphanEntityAndScopesOntoRules(t *t
 		results,
 		map[string]struct{}{"BR-TOUCHED": {}},
 		[]string{"pkg.TouchedHandler"},
+		[]string{"internal/domain/foo/service.go"},
 	)
 	joined := strings.Join(got, "\n")
 	if strings.Contains(joined, "orphan-entity") {
 		t.Fatalf("expected orphan-entity skipped until go/types fix, got %s", joined)
 	}
-	if strings.Contains(joined, "BR-UNRELATED") || strings.Contains(joined, "pkg.UnrelatedHandler") {
+	if strings.Contains(joined, "BR-UNRELATED") || strings.Contains(joined, "pkg.UnrelatedHandler") || strings.Contains(joined, "internal/domain/unrelated") {
 		t.Fatalf("expected unrelated violations filtered out, got %s", joined)
 	}
 	if len(got) != 3 {

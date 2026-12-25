@@ -25,6 +25,30 @@ func buildCriteriaWithRules(descriptions []string) []kanban.Criterion {
 	return crit
 }
 
+type ontologyMetaWriter interface {
+	SetOntologyMetadata(ctx context.Context, id, metaKey, value string) error
+}
+
+func writeMergedOntoRefs(ctx context.Context, svc CardSvc, cardID, metaKey string, additions []string) {
+	cleanAdd := cleanRefList(additions)
+	if len(cleanAdd) == 0 {
+		return
+	}
+	var merged []string
+	if raw, err := svc.FieldGet(ctx, cardID, "metadata."+metaKey); err == nil {
+		if s, ok := raw.(string); ok && s != "" {
+			merged = append(merged, strings.Split(s, ",")...)
+		}
+	}
+	merged = append(merged, cleanAdd...)
+	val := strings.Join(cleanRefList(merged), ",")
+	if ow, ok := svc.(ontologyMetaWriter); ok {
+		_ = ow.SetOntologyMetadata(ctx, cardID, metaKey, val)
+		return
+	}
+	_ = svc.FieldSet(ctx, cardID, "metadata."+metaKey, val)
+}
+
 func (h *KanbanHandlers) applyCardOntologyRefs(ctx context.Context, svc CardSvc, cardID string, refs cardOntologyReq) {
 	if refs.ProblemRef != "" {
 		_ = svc.FieldSet(ctx, cardID, "metadata."+kanban.MetaProblemRef, strings.TrimSpace(refs.ProblemRef))
@@ -33,10 +57,10 @@ func (h *KanbanHandlers) applyCardOntologyRefs(ctx context.Context, svc CardSvc,
 		_ = svc.FieldSet(ctx, cardID, "metadata."+kanban.MetaObjectiveRef, strings.TrimSpace(refs.ObjectiveRef))
 	}
 	if len(refs.RuleRefs) > 0 {
-		_ = svc.FieldSet(ctx, cardID, "metadata."+kanban.MetaRuleRefs, strings.Join(cleanRefList(refs.RuleRefs), ","))
+		writeMergedOntoRefs(ctx, svc, cardID, kanban.MetaRuleRefs, refs.RuleRefs)
 	}
 	if len(refs.InvariantRefs) > 0 {
-		_ = svc.FieldSet(ctx, cardID, "metadata."+kanban.MetaInvariantRefs, strings.Join(cleanRefList(refs.InvariantRefs), ","))
+		writeMergedOntoRefs(ctx, svc, cardID, kanban.MetaInvariantRefs, refs.InvariantRefs)
 	}
 }
 
@@ -45,19 +69,7 @@ func (h *KanbanHandlers) applyCriterionRuleRef(ctx context.Context, svc CardSvc,
 	if ruleID == "" {
 		return
 	}
-	raw, err := svc.FieldGet(ctx, cardID, "metadata."+kanban.MetaRuleRefs)
-	existing := ""
-	if err == nil {
-		if s, ok := raw.(string); ok {
-			existing = s
-		}
-	}
-	var merged []string
-	if existing != "" {
-		merged = append(merged, strings.Split(existing, ",")...)
-	}
-	merged = append(merged, ruleID)
-	_ = svc.FieldSet(ctx, cardID, "metadata."+kanban.MetaRuleRefs, strings.Join(cleanRefList(merged), ","))
+	writeMergedOntoRefs(ctx, svc, cardID, kanban.MetaRuleRefs, []string{ruleID})
 }
 
 func cleanRefList(vals []string) []string {

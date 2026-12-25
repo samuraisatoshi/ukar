@@ -6,6 +6,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	kbapp "github.com/samuraisatoshi/ukar/internal/app/kanban"
 	"github.com/samuraisatoshi/ukar/internal/domain/kanban"
+	"github.com/samuraisatoshi/ukar/internal/domain/rbac"
 	cardtaskinfra "github.com/samuraisatoshi/ukar/internal/infra/cardtask"
 	kbinfra "github.com/samuraisatoshi/ukar/internal/infra/kanban"
 	"github.com/samuraisatoshi/ukar/internal/infra/postgres"
@@ -52,6 +53,7 @@ func buildCardPortsForWS(
 		Ontology:          ontoBridge,
 		OntologyGate:      newOntologySprint6Adapter(pool, deps.ontologySvc, deps.wsRepo),
 		OntologyWorkflow:  newOntologyWorkflowAdapter(pool, deps.wsRepo, dd.entityRepo, dd.dmOntoAdapter, dd.conformanceSvc, deps.ontologySvc),
+		VerdictChecker:    pgVerdictChecker{pool: pool},
 		FormalDrift:       formalDrift,
 	}
 }
@@ -76,4 +78,33 @@ func (c pgDoingCardChecker) HasDoingCard(ctx context.Context, workspaceID string
 		return false, err
 	}
 	return len(cards) > 0, nil
+}
+
+type pgVerdictChecker struct {
+	pool *pgxpool.Pool
+}
+
+func (c pgVerdictChecker) HasIndependentVerdict(ctx context.Context, workspaceID, cardID, author string) (bool, error) {
+	if c.pool == nil {
+		return false, nil
+	}
+	var ok bool
+	err := c.pool.QueryRow(ctx, `
+		SELECT EXISTS (
+			SELECT 1 FROM kanban_stack_verdicts
+			WHERE workspace_id = $1
+			  AND card_id = $2
+			  AND verdict = 'verified'
+			  AND TRIM(judge_id) <> ''
+			  AND LOWER(TRIM(judge_id)) <> LOWER(TRIM($3))
+			  AND LOWER(TRIM(judge_id)) <> LOWER(TRIM(author_id))
+		)`, workspaceID, cardID, author).Scan(&ok)
+	return ok, err
+}
+
+func verifiedActorFromContext(ctx context.Context) string {
+	if claims, ok := rbac.APIKeyClaimsFromContext(ctx); ok {
+		return claims.KeyID
+	}
+	return ""
 }

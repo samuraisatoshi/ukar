@@ -72,7 +72,9 @@ func (r *run) processTypeCheck(pkgs []*packages.Package) error {
 				// Emit method-level implements edges so interface-dispatched methods are not flagged as orphans.
 				for i := 0; i < ifaceType.NumMethods(); i++ {
 					m := ifaceType.Method(i)
-					_ = r.addRelationWithMetadata(sFQN+"."+m.Name(), iFQN+"."+m.Name(), domainmap.RelationKindImplements, domainmap.ConfidenceExtracted, verified)
+					if err := r.addRelationWithMetadata(sFQN+"."+m.Name(), iFQN+"."+m.Name(), domainmap.RelationKindImplements, domainmap.ConfidenceExtracted, verified); err != nil {
+						return fmt.Errorf("go extractor: method implements: %w", err)
+					}
 				}
 			}
 		}

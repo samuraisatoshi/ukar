@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync"
 
 	domain "github.com/samuraisatoshi/ukar/internal/domain/ontology"
 )
@@ -34,6 +35,34 @@ type UnmappedModule struct {
 // UnmappedModuleReader returns modules containing symbols with no ontology links.
 type UnmappedModuleReader interface {
 	ListUnmappedModules(ctx context.Context, workspaceID, moduleFilter string, maxModules int) ([]UnmappedModule, error)
+}
+
+// ModuleHashStore tracks last mined symbol-content hashes per module without
+// polluting ontology capability nodes.
+type ModuleHashStore interface {
+	GetModuleHash(ctx context.Context, workspaceID, moduleName string) string
+	SetModuleHash(ctx context.Context, workspaceID, moduleName, hash string)
+}
+
+type memModuleHashStore struct {
+	mu     sync.RWMutex
+	hashes map[string]string
+}
+
+func newMemModuleHashStore() *memModuleHashStore {
+	return &memModuleHashStore{hashes: make(map[string]string)}
+}
+
+func (m *memModuleHashStore) GetModuleHash(_ context.Context, ws, mod string) string {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	return m.hashes[ws+":"+mod]
+}
+
+func (m *memModuleHashStore) SetModuleHash(_ context.Context, ws, mod, hash string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.hashes[ws+":"+mod] = hash
 }
 
 // MineInput configures a semantic ontology mining run.
@@ -66,17 +95,30 @@ type MineReport struct {
 
 // MiningService runs quarantined LLM semantic mining over unmapped DomainMap modules.
 type MiningService struct {
-	worker *LLMProposalWorker
-	reader UnmappedModuleReader
+	worker    *LLMProposalWorker
+	reader    UnmappedModuleReader
+	hashStore ModuleHashStore
 }
 
 // NewMiningService builds a MiningService backed by worker and reader.
 func NewMiningService(worker *LLMProposalWorker, reader UnmappedModuleReader) *MiningService {
-	return &MiningService{worker: worker, reader: reader}
+	return &MiningService{
+		worker:    worker,
+		reader:    reader,
+		hashStore: newMemModuleHashStore(),
+	}
+}
+
+// WithHashStore overrides the default in-memory module hash cache.
+func (s *MiningService) WithHashStore(store ModuleHashStore) *MiningService {
+	if store != nil {
+		s.hashStore = store
+	}
+	return s
 }
 
 // Run mines up to MaxModules unmapped modules and stores accepted proposals strictly in quarantine.
-// Modules whose deterministic symbol content hash matches metadata.mined_hash are skipped at zero LLM cost.
+// Modules whose deterministic symbol content hash matches the cached hash are skipped at zero LLM cost.
 func (s *MiningService) Run(ctx context.Context, in MineInput) (MineReport, error) {
 	ws := strings.TrimSpace(in.WorkspaceID)
 	if ws == "" {
@@ -119,14 +161,16 @@ func (s *MiningService) Run(ctx context.Context, in MineInput) (MineReport, erro
 			continue
 		}
 		modHash := computeModuleHash(mod.Symbols)
-		if existing := s.worker.GetModuleMinedHash(ctx, ws, mod.ModuleName); existing != "" && existing == modHash {
-			rep.ModulesSkippedUnchanged++
-			rep.Modules = append(rep.Modules, ModuleMineResult{
-				Module:           mod.ModuleName,
-				Symbols:          len(syms),
-				SkippedUnchanged: true,
-			})
-			continue
+		if s.hashStore != nil {
+			if existing := s.hashStore.GetModuleHash(ctx, ws, mod.ModuleName); existing != "" && existing == modHash {
+				rep.ModulesSkippedUnchanged++
+				rep.Modules = append(rep.Modules, ModuleMineResult{
+					Module:           mod.ModuleName,
+					Symbols:          len(syms),
+					SkippedUnchanged: true,
+				})
+				continue
+			}
 		}
 		acc, rej, perr := s.worker.ProposeModule(ctx, ws, mod.ModuleName, syms)
 		mr := ModuleMineResult{
@@ -137,8 +181,8 @@ func (s *MiningService) Run(ctx context.Context, in MineInput) (MineReport, erro
 		}
 		if perr != nil {
 			mr.Error = perr.Error()
-		} else {
-			s.worker.RecordModuleMinedHash(ctx, ws, mod.ModuleName, modHash)
+		} else if s.hashStore != nil {
+			s.hashStore.SetModuleHash(ctx, ws, mod.ModuleName, modHash)
 		}
 		rep.ModulesScanned++
 		rep.Accepted += acc
@@ -154,7 +198,12 @@ func computeModuleHash(symbols []UnmappedSymbol) string {
 		if strings.TrimSpace(sym.FQN) == "" {
 			continue
 		}
-		lines = append(lines, fmt.Sprintf("%s|%s|%d|%s", sym.FQN, sym.File, sym.Line, sym.ContentHash))
+		if h := strings.TrimSpace(sym.ContentHash); h != "" {
+			// Omit Line when ContentHash is present so comment/whitespace shifts do not re-mine.
+			lines = append(lines, fmt.Sprintf("%s|%s|%s", sym.FQN, sym.File, h))
+		} else {
+			lines = append(lines, fmt.Sprintf("%s|%s|%d", sym.FQN, sym.File, sym.Line))
+		}
 	}
 	sort.Strings(lines)
 	sum := sha256.Sum256([]byte(strings.Join(lines, "\n")))

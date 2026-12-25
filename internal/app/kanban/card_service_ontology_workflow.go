@@ -31,7 +31,7 @@ func (s *CardService) checkDiffOntologyGate(ctx context.Context, c *kanban.Card)
 	}
 	impact, err := s.ports.OntologyWorkflow.AnalyzeDiffGate(ctx, s.workspace, *c)
 	if err != nil {
-		return nil
+		return fmt.Errorf("%w: diff ontology analysis failed: %v", ErrOntologyGateBlocked, err)
 	}
 	s.persistDerivedImpact(ctx, c, impact)
 	var blockers []string
@@ -124,6 +124,19 @@ func (s *CardService) WaiveFormalDrift(ctx context.Context, cardID, actor, reaso
 		return kanban.ErrGateNotMet
 	}
 	return s.ports.Metadata.SetMetadata(ctx, c.ID, "formal_drift_waived", actor+": "+reason)
+}
+
+// SetOntologyMetadata writes server-controlled ontology ref metadata without
+// relaxing the external IsWritablePath block on card-field-set (ADR-018).
+func (s *CardService) SetOntologyMetadata(ctx context.Context, id, metaKey, value string) error {
+	if s.ports.Metadata == nil {
+		return nil
+	}
+	if err := s.ports.Metadata.SetMetadata(ctx, id, metaKey, value); err != nil {
+		return err
+	}
+	s.emitCardOntologyByID(ctx, id)
+	return nil
 }
 
 func mergeCSVRefs(existing string, additions []string) string {

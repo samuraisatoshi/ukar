@@ -2,7 +2,10 @@ package main
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -17,10 +20,10 @@ import (
 	ontodomain "github.com/samuraisatoshi/ukar/internal/domain/ontology"
 )
 
-const maxWorkflowMatchedEntities = 200
+const maxScopeMatchedEntities = 200
 
 var (
-	rePathHint = regexp.MustCompile(`(?i)\b(?:internal|cmd|spec|docs|ukar-mcp|ukar-web|scripts)/[a-z0-9._/-]+`)
+	rePathHint     = regexp.MustCompile(`(?i)\b(?:internal|cmd|spec|docs|ukar-mcp|ukar-web|scripts)/[a-z0-9._/-]+`)
 	highRiskTokens = []string{"spec/", "fsm", "isolation", "auth", "security", "secret", "tenant", "boundary", "rbac"}
 )
 
@@ -66,11 +69,15 @@ func (a *ontologyWorkflowAdapter) AnalyzeScopeImpact(ctx context.Context, ws str
 		return impact, nil
 	}
 	roots := resolveWorkspaceRoots(ctx, a.wsRepo, ws)
-	fqns := a.matchEntityFQNs(ctx, ws, roots, hints)
+	fqns := a.matchEntityFQNs(ctx, ws, roots, hints, maxScopeMatchedEntities)
 	if len(fqns) == 0 {
 		return impact, nil
 	}
-	if bi, err := a.dmOnto.ResolveBusinessImpact(ctx, ws, fqns); err == nil && bi != nil {
+	bi, err := a.dmOnto.ResolveBusinessImpact(ctx, ws, fqns)
+	if err != nil {
+		return impact, fmt.Errorf("resolve scope business impact: %w", err)
+	}
+	if bi != nil {
 		populateImpactRefs(&impact, bi)
 	}
 	if !impact.HighRisk && a.hasCriticalSecurityRole(ctx, ws, fqns) {
@@ -87,17 +94,22 @@ func (a *ontologyWorkflowAdapter) AnalyzeDiffGate(ctx context.Context, ws string
 	if len(roots) == 0 {
 		return kbapp.DerivedOntologyImpact{}, nil
 	}
-	changed := collectGitChangedFiles(ctx, roots[0])
+	changed := collectGitChangedFilesAcrossRoots(ctx, roots)
 	if len(changed) == 0 {
 		return kbapp.DerivedOntologyImpact{}, nil
 	}
 	var impact kbapp.DerivedOntologyImpact
 	var fqns []string
 	if a.entities != nil {
-		fqns = a.matchEntityFQNs(ctx, ws, roots, changed)
+		// No arbitrary entity cap for diffs so critical symbols are never dropped.
+		fqns = a.matchEntityFQNs(ctx, ws, roots, changed, 0)
 	}
 	if len(fqns) > 0 && a.dmOnto != nil {
-		if bi, berr := a.dmOnto.ResolveBusinessImpact(ctx, ws, fqns); berr == nil && bi != nil {
+		bi, berr := a.dmOnto.ResolveBusinessImpact(ctx, ws, fqns)
+		if berr != nil {
+			return impact, fmt.Errorf("resolve diff business impact: %w", berr)
+		}
+		if bi != nil {
 			populateImpactRefs(&impact, bi)
 		}
 		if a.hasCriticalSecurityRole(ctx, ws, fqns) {
@@ -108,10 +120,13 @@ func (a *ontologyWorkflowAdapter) AnalyzeDiffGate(ctx context.Context, ws string
 	for _, id := range impact.CriticalRuleIDs {
 		impactedIDs[id] = struct{}{}
 		if a.ontoSvc != nil {
-			if node, nerr := a.ontoSvc.GetNode(ctx, ws, id); nerr == nil {
-				if node.Status == ontodomain.StatusDrifted || node.Status == ontodomain.StatusPlanned {
-					impact.DriftedIDs = append(impact.DriftedIDs, node.ID)
-				}
+			node, nerr := a.ontoSvc.GetNode(ctx, ws, id)
+			if nerr != nil {
+				slog.WarnContext(ctx, "ontology diff gate: critical rule lookup failed", "workspace", ws, "rule", id, "err", nerr)
+				continue
+			}
+			if node.Status == ontodomain.StatusDrifted || node.Status == ontodomain.StatusPlanned {
+				impact.DriftedIDs = append(impact.DriftedIDs, node.ID)
 			}
 		}
 	}
@@ -122,21 +137,56 @@ func (a *ontologyWorkflowAdapter) AnalyzeDiffGate(ctx context.Context, ws string
 		impactedIDs[id] = struct{}{}
 	}
 	if a.conformanceSvc != nil {
-		if results, cerr := a.conformanceSvc.Check(ctx, ws); cerr == nil {
-			impact.ConformanceErrors = filterHighPrecisionConformance(results, impactedIDs, fqns)
+		results, cerr := a.conformanceSvc.Check(ctx, ws)
+		if cerr != nil {
+			return impact, fmt.Errorf("conformance check failed: %w", cerr)
 		}
+		impact.ConformanceErrors = filterHighPrecisionConformance(results, impactedIDs, fqns, changed)
 	}
 	return impact, nil
 }
 
-// filterHighPrecisionConformance blocks only high-precision structural rules and
-// ontology rules scoped to the impacted entities, skipping orphan-entity until Go
-// interface-dispatch resolution lands (CD-ONTO-WF-05).
-func filterHighPrecisionConformance(results []domainmap.ConformanceResult, impactedIDs map[string]struct{}, touchedFQNs []string) []string {
+// filterHighPrecisionConformance blocks only high-precision structural and ontology
+// rules scoped to the diff's changed files, packages, and FQNs (ADR-018).
+func filterHighPrecisionConformance(
+	results []domainmap.ConformanceResult,
+	impactedIDs map[string]struct{},
+	touchedFQNs []string,
+	changedFiles []string,
+) []string {
 	fqnSet := make(map[string]struct{}, len(touchedFQNs))
 	for _, f := range touchedFQNs {
 		fqnSet[f] = struct{}{}
 	}
+	changedDirs := make(map[string]struct{}, len(changedFiles))
+	changedFileSet := make(map[string]struct{}, len(changedFiles))
+	for _, f := range changedFiles {
+		norm := strings.TrimPrefix(filepath.ToSlash(strings.TrimSpace(f)), "./")
+		if norm == "" {
+			continue
+		}
+		changedFileSet[norm] = struct{}{}
+		dir := path.Dir(norm)
+		if dir != "." && dir != "" {
+			changedDirs[dir] = struct{}{}
+		}
+	}
+	matchesScope := func(target string) bool {
+		if _, ok := fqnSet[target]; ok {
+			return true
+		}
+		norm := strings.TrimPrefix(filepath.ToSlash(strings.TrimSpace(target)), "./")
+		if _, ok := changedFileSet[norm]; ok {
+			return true
+		}
+		for dir := range changedDirs {
+			if norm == dir || strings.HasPrefix(norm, dir+"/") || strings.Contains(norm, dir) {
+				return true
+			}
+		}
+		return false
+	}
+
 	var errs []string
 	for _, res := range results {
 		if res.Passed {
@@ -145,7 +195,9 @@ func filterHighPrecisionConformance(results []domainmap.ConformanceResult, impac
 		switch res.Rule {
 		case "ddd-layering", "contract-has-implementor":
 			for _, v := range res.Violations {
-				errs = append(errs, res.Rule+": "+v.FQN+" ("+v.Message+")")
+				if matchesScope(v.FQN) {
+					errs = append(errs, res.Rule+": "+v.FQN+" ("+v.Message+")")
+				}
 			}
 		case "onto-rules-enforced-and-verified":
 			for _, v := range res.Violations {
@@ -182,7 +234,7 @@ func populateImpactRefs(out *kbapp.DerivedOntologyImpact, bi *dmapp.BusinessImpa
 	out.VerificationTargets = append(out.VerificationTargets, bi.VerificationTargets...)
 }
 
-func (a *ontologyWorkflowAdapter) matchEntityFQNs(ctx context.Context, ws string, roots, hints []string) []string {
+func (a *ontologyWorkflowAdapter) matchEntityFQNs(ctx context.Context, ws string, roots, hints []string, limit int) []string {
 	ents, err := a.entities.List(ctx, ws)
 	if err != nil || len(ents) == 0 {
 		return nil
@@ -216,7 +268,7 @@ func (a *ontologyWorkflowAdapter) matchEntityFQNs(ctx context.Context, ws string
 		}
 		seen[ent.FQN] = struct{}{}
 		fqns = append(fqns, ent.FQN)
-		if len(fqns) >= maxWorkflowMatchedEntities {
+		if limit > 0 && len(fqns) >= limit {
 			break
 		}
 	}
@@ -269,6 +321,36 @@ func containsHighRiskHint(text string) bool {
 	return false
 }
 
+func collectGitChangedFilesAcrossRoots(ctx context.Context, roots []string) []string {
+	seen := make(map[string]struct{})
+	var all []string
+	for _, root := range roots {
+		for _, f := range collectGitChangedFiles(ctx, root) {
+			if _, ok := seen[f]; ok {
+				continue
+			}
+			seen[f] = struct{}{}
+			all = append(all, f)
+		}
+	}
+	return all
+}
+
+func detectGitBaseBranch(ctx context.Context, root string) string {
+	if out, err := exec.CommandContext(ctx, "git", "-C", root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD").Output(); err == nil {
+		ref := strings.TrimPrefix(strings.TrimSpace(string(out)), "origin/")
+		if ref != "" {
+			return ref
+		}
+	}
+	for _, candidate := range []string{"main", "master"} {
+		if exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--verify", candidate).Run() == nil {
+			return candidate
+		}
+	}
+	return ""
+}
+
 func collectGitChangedFiles(ctx context.Context, root string) []string {
 	seen := make(map[string]struct{})
 	var files []string
@@ -292,6 +374,11 @@ func collectGitChangedFiles(ctx context.Context, root string) []string {
 	}
 	addLines("diff", "--name-only", "HEAD")
 	addLines("diff", "--name-only", "--cached")
-	addLines("diff", "--name-only", "main...HEAD")
+	if base := detectGitBaseBranch(ctx, root); base != "" {
+		headOut, err := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--abbrev-ref", "HEAD").Output()
+		if err == nil && strings.TrimSpace(string(headOut)) != base {
+			addLines("diff", "--name-only", base+"...HEAD")
+		}
+	}
 	return files
 }

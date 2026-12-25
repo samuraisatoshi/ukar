@@ -502,6 +502,7 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 	})
 
 	// Register
+	kanbanHandlers.WithActorResolver(verifiedActorFromContext)
 	kanbanHandlers.RegisterRoutes(mux)
 	cardTaskHandlers.Register(mux)
 	cardTaskDecomposeHandlers.Register(mux)

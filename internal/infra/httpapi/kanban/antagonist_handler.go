@@ -64,9 +64,15 @@ func (h *AntagonistHandlers) handleChallenge(w http.ResponseWriter, r *http.Requ
 	// return a structured fail-closed indeterminate JSON instead of an empty drop.
 	ctx, cancel := context.WithTimeout(r.Context(), 50*time.Second)
 	defer cancel()
-	ws := strings.TrimSpace(req.WorkspaceID)
+	headerWS := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+	bodyWS := strings.TrimSpace(req.WorkspaceID)
+	if headerWS != "" && bodyWS != "" && !strings.EqualFold(headerWS, bodyWS) {
+		httputil.WriteError(w, http.StatusForbidden, "workspace_id does not match X-Ukar-Workspace")
+		return
+	}
+	ws := headerWS
 	if ws == "" {
-		ws = strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+		ws = bodyWS
 	}
 	baseReq := kbapp.AntagonistRequest{
 		ProblemContext:     req.ProblemContext,

@@ -84,10 +84,20 @@ func (c *countingProposalInf) ProposeForModule(context.Context, string, string, 
 	return c.items, nil
 }
 
+type mapHashStore map[string]string
+
+func (m mapHashStore) GetModuleHash(_ context.Context, ws, mod string) string {
+	return m[ws+":"+mod]
+}
+func (m mapHashStore) SetModuleHash(_ context.Context, ws, mod, hash string) {
+	m[ws+":"+mod] = hash
+}
+
 func TestMiningService_ShortCircuitsUnchangedModuleHash(t *testing.T) {
 	tb, _ := tboxloader.LoadDomainTBox()
 	repo := newMemOntoRepo()
 	svc := apponto.NewService(repo, repo, tb)
+	store := mapHashStore{}
 	inf := &countingProposalInf{items: []apponto.ProposedBinding{
 		{NodeID: "BR-HASH-1", Kind: domonto.NodeBusinessRule, Title: "Rule", SymbolFQN: "pkg.Fn", EvidenceRef: "pkg/fn.go:10"},
 	}}
@@ -95,20 +105,29 @@ func TestMiningService_ShortCircuitsUnchangedModuleHash(t *testing.T) {
 		mods: []apponto.UnmappedModule{
 			{ModuleName: "pkg/hashmod", Symbols: []apponto.UnmappedSymbol{{FQN: "pkg.Fn", File: "pkg/fn.go", Line: 10, ContentHash: "h1"}}},
 		},
-	})
+	}).WithHashStore(store)
 	rep1, err := ms.Run(context.Background(), apponto.MineInput{WorkspaceID: "ws1"})
 	if err != nil || rep1.ModulesScanned != 1 || inf.calls != 1 {
 		t.Fatalf("run1 unexpected: rep=%+v calls=%d err=%v", rep1, inf.calls, err)
 	}
-	rep2, err := ms.Run(context.Background(), apponto.MineInput{WorkspaceID: "ws1"})
+	if _, err := svc.GetNode(context.Background(), "ws1", "mod:pkg/hashmod"); err == nil {
+		t.Fatal("expected no synthetic mod:pkg/hashmod capability node in ontology")
+	}
+	// Shifting Line with identical ContentHash must still short-circuit.
+	msLineShift := apponto.NewMiningService(apponto.NewLLMProposalWorker(svc, inf), fakeUnmappedReader{
+		mods: []apponto.UnmappedModule{
+			{ModuleName: "pkg/hashmod", Symbols: []apponto.UnmappedSymbol{{FQN: "pkg.Fn", File: "pkg/fn.go", Line: 99, ContentHash: "h1"}}},
+		},
+	}).WithHashStore(store)
+	rep2, err := msLineShift.Run(context.Background(), apponto.MineInput{WorkspaceID: "ws1"})
 	if err != nil || rep2.ModulesSkippedUnchanged != 1 || inf.calls != 1 {
-		t.Fatalf("run2 should skip unchanged hash: rep=%+v calls=%d err=%v", rep2, inf.calls, err)
+		t.Fatalf("run2 should skip unchanged ContentHash despite line shift: rep=%+v calls=%d err=%v", rep2, inf.calls, err)
 	}
 	msChanged := apponto.NewMiningService(apponto.NewLLMProposalWorker(svc, inf), fakeUnmappedReader{
 		mods: []apponto.UnmappedModule{
 			{ModuleName: "pkg/hashmod", Symbols: []apponto.UnmappedSymbol{{FQN: "pkg.Fn", File: "pkg/fn.go", Line: 10, ContentHash: "h2"}}},
 		},
-	})
+	}).WithHashStore(store)
 	rep3, err := msChanged.Run(context.Background(), apponto.MineInput{WorkspaceID: "ws1"})
 	if err != nil || rep3.ModulesScanned != 1 || inf.calls != 2 {
 		t.Fatalf("run3 should re-mine changed hash: rep=%+v calls=%d err=%v", rep3, inf.calls, err)

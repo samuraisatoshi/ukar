@@ -63,3 +63,21 @@ func TestAntagonistHandler_EnrichesPromptWithOntologyConstraints(t *testing.T) {
 		t.Fatalf("expected INV-WS-01 in prompt, got %s", inf.lastPrompt)
 	}
 }
+
+func TestAntagonistHandler_RejectsWorkspaceMismatch(t *testing.T) {
+	inf := &spyAntagonistInf{}
+	onto := &spyOntoGatePort{text: "- [invariant] INV-WS-01"}
+	h := NewAntagonistHandlersWithService(kbapp.NewAntagonistService(inf)).WithOntologyGate(onto)
+	mux := http.NewServeMux()
+	h.Register(mux)
+
+	body := `{"problem_context":"Check ws","resolution_premise":"Enforce ws","produced_resolution":"diff","workspace_id":"other-ws","symbols":["pkg.Save"]}`
+	req := httptest.NewRequest(http.MethodPost, "/tools/kanban.antagonist-challenge", bytes.NewBufferString(body))
+	req.Header.Set("X-Ukar-Workspace", "ukar")
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 on mismatched workspace_id, got %d body=%s", rec.Code, rec.Body.String())
+	}
+}

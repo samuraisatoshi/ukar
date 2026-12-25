@@ -4,7 +4,6 @@ import (
 	"github.com/samuraisatoshi/ukar/internal/infra/httputil"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/samuraisatoshi/ukar/internal/domain/fileformat"
@@ -14,8 +13,29 @@ import (
 // FileFormatXPHandlers dispatches POST /tools/xml.* and plist.* requests.
 // Reuses FILE_BASE_PATH set by FileFormatJYTHandlers; fails fast if absent.
 type FileFormatXPHandlers struct {
-	basePath  string
-	RAGSyncer filemanager.RAGSyncer
+	basePath      string
+	wsResolver    WorkspaceRootResolver
+	groupResolver GroupRootsResolver
+	doingChecker  DoingCardChecker
+	RAGSyncer     filemanager.RAGSyncer
+}
+
+// WithWorkspaceRoots wires workspace-scoped root resolution for XP handlers (ADR-018).
+func (h *FileFormatXPHandlers) WithWorkspaceRoots(r WorkspaceRootResolver) *FileFormatXPHandlers {
+	h.wsResolver = r
+	return h
+}
+
+// WithGroupRoots wires group-aware root resolution for XP handlers (ADR-018).
+func (h *FileFormatXPHandlers) WithGroupRoots(g GroupRootsResolver) *FileFormatXPHandlers {
+	h.groupResolver = g
+	return h
+}
+
+// WithDoingCardGate enforces a card in doing on mutating XP endpoints (ADR-018).
+func (h *FileFormatXPHandlers) WithDoingCardGate(c DoingCardChecker) *FileFormatXPHandlers {
+	h.doingChecker = c
+	return h
 }
 
 // NewFileFormatXPHandlers fails fast when FILE_BASE_PATH is not set.
@@ -53,21 +73,15 @@ func (h *FileFormatXPHandlers) Register(mux *http.ServeMux) {
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-func (h *FileFormatXPHandlers) safeXP(w http.ResponseWriter, raw string) (string, bool) {
-	if strings.TrimSpace(raw) == "" {
-		httputil.WriteError(w, http.StatusBadRequest, "file_path is required")
+func (h *FileFormatXPHandlers) safeXP(w http.ResponseWriter, r *http.Request, raw string, mutate bool) (string, bool) {
+	abs, roots, ok := resolveFormatPath(w, r, h.basePath, h.wsResolver, h.groupResolver, raw)
+	if !ok {
 		return "", false
 	}
-	if strings.Contains(raw, "..") {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid file_path")
+	if mutate && !enforceDoingCardGate(w, r, h.doingChecker, roots, abs) {
 		return "", false
 	}
-	full := filepath.Join(h.basePath, raw)
-	if !strings.HasPrefix(full, h.basePath+string(filepath.Separator)) && full != h.basePath {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid file_path")
-		return "", false
-	}
-	return full, true
+	return abs, true
 }
 
 // ── XML handlers ──────────────────────────────────────────────────────────────
@@ -77,7 +91,7 @@ func (h *FileFormatXPHandlers) handleXMLGet(w http.ResponseWriter, r *http.Reque
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -97,7 +111,7 @@ func (h *FileFormatXPHandlers) handleXMLSet(w http.ResponseWriter, r *http.Reque
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, true)
 	if !ok {
 		return
 	}
@@ -117,7 +131,7 @@ func (h *FileFormatXPHandlers) handleXMLDeleteKey(w http.ResponseWriter, r *http
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, true)
 	if !ok {
 		return
 	}
@@ -137,7 +151,7 @@ func (h *FileFormatXPHandlers) handleXMLListKeys(w http.ResponseWriter, r *http.
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -154,7 +168,7 @@ func (h *FileFormatXPHandlers) handleXMLSchema(w http.ResponseWriter, r *http.Re
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -171,7 +185,7 @@ func (h *FileFormatXPHandlers) handleXMLSearch(w http.ResponseWriter, r *http.Re
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -190,7 +204,7 @@ func (h *FileFormatXPHandlers) handlePlistGet(w http.ResponseWriter, r *http.Req
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -210,7 +224,7 @@ func (h *FileFormatXPHandlers) handlePlistSet(w http.ResponseWriter, r *http.Req
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, true)
 	if !ok {
 		return
 	}
@@ -230,7 +244,7 @@ func (h *FileFormatXPHandlers) handlePlistDeleteKey(w http.ResponseWriter, r *ht
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, true)
 	if !ok {
 		return
 	}
@@ -250,7 +264,7 @@ func (h *FileFormatXPHandlers) handlePlistListKeys(w http.ResponseWriter, r *htt
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -267,7 +281,7 @@ func (h *FileFormatXPHandlers) handlePlistSchema(w http.ResponseWriter, r *http.
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -284,7 +298,7 @@ func (h *FileFormatXPHandlers) handlePlistSearch(w http.ResponseWriter, r *http.
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeXP(w, req.FilePath)
+	fp, ok := h.safeXP(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}

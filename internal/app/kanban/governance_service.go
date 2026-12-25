@@ -266,20 +266,21 @@ func (s *GovernanceService) FailGate(ctx context.Context, cardID, phase, name, e
 
 // SkipGate waives a gate with a justification recorded as evidence.
 func (s *GovernanceService) SkipGate(ctx context.Context, cardID, phase, name, justification string) error {
-	return s.SkipGateWithActor(ctx, cardID, phase, name, "", justification)
+	return s.resolveGate(ctx, cardID, phase, name, kanban.GateSkipped, justification)
 }
 
-// SkipGateWithActor waives a gate while rejecting self-waives by the card author (ADR-018).
+// SkipGateWithActor waives a gate while requiring a non-empty actor distinct from the card author (ADR-018).
 func (s *GovernanceService) SkipGateWithActor(ctx context.Context, cardID, phase, name, actor, justification string) error {
 	actor = strings.TrimSpace(actor)
-	if actor != "" {
-		c, err := s.cards.GetCard(ctx, cardID)
-		if err != nil {
-			return err
-		}
-		if strings.TrimSpace(c.Agent) != "" && strings.EqualFold(actor, strings.TrimSpace(c.Agent)) {
-			return kanban.ErrSelfWaiveForbidden
-		}
+	if actor == "" {
+		return kanban.ErrSelfWaiveForbidden
+	}
+	c, err := s.cards.GetCard(ctx, cardID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(c.Agent) != "" && strings.EqualFold(actor, strings.TrimSpace(c.Agent)) {
+		return kanban.ErrSelfWaiveForbidden
 	}
 	return s.resolveGate(ctx, cardID, phase, name, kanban.GateSkipped, justification)
 }

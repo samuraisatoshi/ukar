@@ -25,7 +25,7 @@ func (s *CardService) checkOntologyCompletenessGate(ctx context.Context, c kanba
 }
 
 func (s *CardService) clearCardOntologyDrift(ctx context.Context, c kanban.Card) {
-	if s.ports.OntologyGate == nil {
+	if s.ports.OntologyGate == nil || s.ports.VerdictChecker == nil {
 		return
 	}
 	if c.Metadata != nil {
@@ -33,11 +33,9 @@ func (s *CardService) clearCardOntologyDrift(ctx context.Context, c kanban.Card)
 			return
 		}
 	}
-	if s.ports.VerdictChecker != nil {
-		ok, err := s.ports.VerdictChecker.HasIndependentVerdict(ctx, s.workspace, c.ID, c.Agent)
-		if err != nil || !ok {
-			return
-		}
+	ok, err := s.ports.VerdictChecker.HasIndependentVerdict(ctx, s.workspace, c.ID, c.Agent)
+	if err != nil || !ok {
+		return
 	}
 	_, _ = s.ports.OntologyGate.ClearCardDrift(ctx, s.workspace, c)
 }

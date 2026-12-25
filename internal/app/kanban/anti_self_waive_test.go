@@ -25,6 +25,9 @@ func TestIsWritablePath_BlocksReservedGovernanceMetadata(t *testing.T) {
 		"metadata.playbook_strict",
 		"metadata.risk_tier",
 		"metadata.derived_rule_refs",
+		"metadata.judge_verified_by",
+		"metadata.ontology.rule_refs",
+		"metadata.ontology.invariant_refs",
 		"metadata.FORMAL_DRIFT_WAIVED",
 	} {
 		if kanban.IsWritablePath(key) {
@@ -79,6 +82,9 @@ func TestSkipGateAndFormalDriftWaiver_BlockAuthorSelfWaive(t *testing.T) {
 	})
 	gates := newFakeGateRepo()
 	gov := NewGovernanceService(repo, gates, newClock(), nil, nil, nil)
+	if err := gov.SkipGateWithActor(context.Background(), "CD-SW-1", "review", "tests", "", "no actor"); !errors.Is(err, kanban.ErrSelfWaiveForbidden) {
+		t.Fatalf("expected ErrSelfWaiveForbidden for empty-actor gate-skip, got %v", err)
+	}
 	if err := gov.SkipGateWithActor(context.Background(), "CD-SW-1", "review", "tests", "author-bot", "skip"); !errors.Is(err, kanban.ErrSelfWaiveForbidden) {
 		t.Fatalf("expected ErrSelfWaiveForbidden for author gate-skip, got %v", err)
 	}
@@ -106,6 +112,12 @@ func TestClearCardOntologyDrift_RequiresIndependentVerdict(t *testing.T) {
 		VerdictChecker: vc,
 	}, newClock(), "ukar")
 
+	// Blocked when VerdictChecker is nil (fail-closed).
+	nilSvc := NewCardService(CardPorts{OntologyGate: ontoGate}, newClock(), "ukar")
+	nilSvc.clearCardOntologyDrift(context.Background(), kanban.Card{ID: "CD-1", Agent: "author"})
+	if ontoGate.cleared != 0 {
+		t.Fatalf("expected drift not cleared when VerdictChecker is nil, got %d", ontoGate.cleared)
+	}
 	// Blocked by VerdictChecker == false.
 	svc.clearCardOntologyDrift(context.Background(), kanban.Card{ID: "CD-1", Agent: "author"})
 	if ontoGate.cleared != 0 {

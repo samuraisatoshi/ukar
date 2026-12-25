@@ -66,10 +66,13 @@ var writableScalarPaths = map[string]bool{
 var metadataPath = regexp.MustCompile(`^metadata\.[A-Za-z0-9_.\-]+$`)
 
 var reservedGovernanceMetadata = map[string]bool{
-	"formal_drift_waived": true,
-	"playbook_strict":     true,
-	"risk_tier":           true,
-	"derived_rule_refs":   true,
+	"formal_drift_waived":     true,
+	"playbook_strict":         true,
+	"risk_tier":               true,
+	"derived_rule_refs":       true,
+	"judge_verified_by":       true,
+	"ontology.rule_refs":      true,
+	"ontology.invariant_refs": true,
 }
 
 // IsReservedMetadataKey reports whether a metadata key is controlled strictly

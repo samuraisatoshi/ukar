@@ -58,8 +58,6 @@ func (h *FileManagerWriteHandlers) WithDomainMapLookup(fn filemanager.DomainMapL
 }
 
 // NewFileManagerWriteHandlers fails fast when FILE_BASE_PATH is not set.
-// Injects lsp.DocumentSymbols as the symbol lookup implementation.
-// resolver may be nil (static FILE_BASE_PATH only).
 func NewFileManagerWriteHandlers(resolver WorkspaceRootResolver) *FileManagerWriteHandlers {
 	base := os.Getenv("FILE_BASE_PATH")
 	if strings.TrimSpace(base) == "" {
@@ -516,4 +514,26 @@ func (h *FileManagerWriteHandlers) moveReceipt(w http.ResponseWriter, r *http.Re
 		rc.ReceiptPartial = true
 	}
 	wire.Write(w, http.StatusOK, rc, req.Fields)
+}
+
+func resolveFormatPath(w http.ResponseWriter, r *http.Request, basePath string, wsResolver WorkspaceRootResolver, groupResolver GroupRootsResolver, raw string) (string, []string, bool) {
+	if strings.TrimSpace(raw) == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "file_path is required")
+		return "", nil, false
+	}
+	roots := resolveFormatRoots(r, basePath, wsResolver, groupResolver)
+	if groupResolver != nil || wsResolver != nil {
+		abs, err := fsconfine.Resolve(roots, raw)
+		if err != nil {
+			httputil.WriteError(w, http.StatusForbidden, "path traversal or unsafe path rejected")
+			return "", roots, false
+		}
+		return abs, roots, true
+	}
+	full, cleanBase := filepath.Join(basePath, raw), filepath.Clean(basePath)
+	if strings.Contains(raw, "..") || (!strings.HasPrefix(full, cleanBase+string(filepath.Separator)) && full != cleanBase) {
+		httputil.WriteError(w, http.StatusBadRequest, "invalid file_path")
+		return "", roots, false
+	}
+	return full, roots, true
 }
