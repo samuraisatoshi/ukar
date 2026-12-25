@@ -156,6 +156,8 @@ func startOptions(prompt, model, runtime, pool, sandbox string, maxTurns int) (s
 		if err != nil {
 			return swarmapp.StartOptions{}, err
 		}
+	} else if prompt == "" && strings.TrimSpace(pool) == "" {
+		rt = swarm.RuntimeNative
 	}
 	pk := swarm.PoolKind(strings.ToLower(strings.TrimSpace(pool)))
 	if pk != "" && !pk.Valid() {

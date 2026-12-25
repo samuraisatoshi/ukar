@@ -2,6 +2,29 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.14.0] - 2026-12-25
+
+Minor release implementing **ADR-016** (`EP-MULTI-FACTORY-SWARM-01`): native-subagent default swarm, dynamic workspace isolation, dual-mode Grok and Gemini worker factories, OS keyring provider console, PostgreSQL-backed squads, and boundary LOW fixes.
+
+### Added
+- Add `RuntimeNative` (`native` / `native-subagent`) as default when `swarm.start` omits `runtime`, `prompt`, `providerId`, and `pool`, returning `worktreePath`, `branch`, `workspaceId`, `runtime`, and `workerBrief` (`CD-SWARM-MF-01`).
+- Add dynamic per-request `workspace_id` -> `GitRoot` resolution for swarm worktrees (fail-closed; no boot-CWD fallback) and route `SwarmObservabilityHandlers` through `swarmRouter` (`CD-SWARM-MF-01`).
+- Add `workerfactory` bounded context (`internal/domain/workerfactory`, `internal/infra/workerfactory`) with dual-mode routing (`native`, `grok`, `gemini`), `ResolveBinary` scanning `PATH` plus `/opt/homebrew/bin`, `/usr/local/bin`, and `~/.local/bin`, and pure-Go (`CGO_ENABLED=0`) xAI Responses and Gemini API clients for `/mcp/v1/stream` (`CD-SWARM-MF-02`).
+- Add OS keyring API key store (`workerfactory:<id>:api_key`, write-only, masked with last-4 fingerprint), `provider.list|configure|test|revoke` HTTP endpoints, `ukar-cli provider` CLI (`--api-key-stdin`), and **`Workers & Factories`** view (`/providers`) in `ukar-web` (`CD-SWARM-MF-03`).
+- Add migration `0168_worker_factory_and_squads` creating `worker_factory_routing` and `agent_squads`, wire `PgSquadRepo` with strict `workspace_id` isolation, and default `agent.spawn` to `mode: "native"` returning profile briefs without phantom `localhost:9000` rows (`CD-SWARM-MF-04`).
+
+### Changed
+- Default `swarmacp.Supervisor` to `TransportStdio` (`grok agent stdio` and `agy acp --stdio`) verified live in ADR-016 (`CD-SWARM-MF-02`).
+- Mark `agent.launch-domain` and `agent.spawn-adk` responses with `deprecated: true` and migration guidance (`CD-SWARM-MF-04`).
+- Update Oracle guides (`swarm-multi-runtime.md`, `domain-agents.md`), harness trees, and version metadata to `1.14.0` (`CD-SWARM-MF-06`).
+
+### Fixed
+- Close all 5 informational `LOW` items from the `v1.13.0` boundary re-audit in `scripts/lib/ukar-workspace-boundary.js`: bash `&>`/`&>>` redirects, `node -e --test`, `env -u/-C/-S` value flags, `--git-dir`, and a 15-second TTL cache for `resolveAllowedRoots` (`CD-SWARM-MF-05`).
+- Fall back to standard user bin directories in `internal/infra/extplugin/runner.go` when LaunchAgent `PATH` omits installed plugins (`CD-SWARM-MF-02`).
+
+### Compatibility and Rollback
+- Adds migration `0168_worker_factory_and_squads` (additive, reversible via `.down.sql`). Roll back binary by re-pointing `bin/ukar-core` to `v1.13.0`.
+
 ## [1.13.0] - 2026-12-24
 
 Minor release that enforces cross-workspace harness/Git boundaries (`EP-WS-BOUNDARY-01`) and introduces a generic external plugin contract consumer (`EP-PLUGIN-CONTRACT-01`).

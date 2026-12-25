@@ -1,6 +1,6 @@
 # Roadmap
 
-Current release target: **Ukar v1.13.0 — Cross-Workspace Boundary Gate and Generic External Plugin Contract** (`v1.13.0`).
+Current release target: **Ukar v1.14.0 — Multi-Factory Native Swarm, Dual-Mode Providers, and Scoped Squads** (`v1.14.0`).
 
 ## Epics
 
@@ -24,6 +24,10 @@ Current release target: **Ukar v1.13.0 — Cross-Workspace Boundary Gate and Gen
 | **EP-WEB-CONSOLE-01** | `v1.9` | Web console governance parity | ✅ done — `/governance` UI for API keys, stack verify, TSV trail, anti-loop resume. |
 | **EP-PUBLIC-BREW-01** | `v1.10` | Public repository hardening, defensive `.gitignore`, and Homebrew tap | ✅ done — Defensive `.gitignore`, GitHub Releases packaging templates, public repo hardening, `Formula/ukar.rb`. |
 | **EP-ONTO-KNOWLEDGE-01** | `v1.11` | Ontology as living source of knowledge | ✅ done — Real ADR/spec/DomainMap miners, quarantined `ontology.mine`, `ontology.brief`, and proactive agent injection. |
+| **EP-WS-ISOLATION-01** | `v1.12` | Zero-trust strict workspace isolation | ✅ done — Fail-closed `workspace_id` schemas, isolated PTY/refs, admin key guards, adversarial E2E. |
+| **EP-WS-BOUNDARY-01** | `v1.13` | Cross-workspace harness and Git pre-push boundary gate | ✅ done — Blocks cross-repo mutations outside session group, active-card pre-push gate. |
+| **EP-PLUGIN-CONTRACT-01** | `v1.13` | Generic external plugin interface and contract consumer | ✅ done — `extplugin` port, cached probe, `ukar-cli plugin`, `--with-plugin` registrar. |
+| **EP-MULTI-FACTORY-SWARM-01** | `v1.14` | Multi-factory native swarm and dual-mode providers (ADR-016) | ✅ done — `RuntimeNative` default, dynamic `GitRoot`, dual-mode Grok/Gemini `WorkerFactory`, OS Keyring + `/providers` panel, Postgres squads, boundary LOW fixes. |
 
 ## Foundation Phases (`v1.0`) ✅
 

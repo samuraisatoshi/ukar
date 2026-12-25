@@ -42,8 +42,9 @@ Build each profile deterministically from five parts:
   - `capabilities`: max 20 tags.
   - `allowedTools`: 1:1 restricted glob list per profile (omitted means unrestricted).
 - Profiles start with `status=draft`. Use `agent_activate{id}` and `agent_deactivate{id}` to change status.
-- `agent_spawn{agent_id}` checks the profile before creating or reusing an instance.
-- `agent_launch-domain{agent_name, model_override}` is a stub that never starts a real process. Allowed `model_override` values are `anthropic/claude-sonnet-4-6`, `anthropic/claude-opus-4-8`, and `anthropic/claude-haiku-4-5`. Max concurrent launches is 5 (SEC-031).
+- `agent_spawn{agent_id, mode?}` defaults to `mode: "native"` (ADR-016), returning `{ health: "native", mode: "native", agent_id, system_prompt, allowed_tools, capabilities, worker_brief }` without creating phantom `localhost:9000` rows in `agent_instances`. Pass `mode: "external"` only for legacy scheduler behavior.
+- `agent_launch-domain{agent_name, model_override}` and `agent_spawn-adk` are **deprecated** (ADR-016) and return `deprecated: true` with migration guidance to `swarm.start (runtime="native")` or `agent.spawn (mode="native")`. Max concurrent launches on `agent_launch-domain` is 5 (SEC-031).
+- `squad.create`, `squad.route`, and `squad.status` persist in PostgreSQL (`agent_squads`, migration `0168`) strictly scoped by `workspace_id`.
 - `agent_instances-list` is read-only and requires no auth.
 - `agent_instances-kill{instance_id, registration_token}` is destructive and requires `registration_token` matching `UKAR_AGENT_TOKEN`.
 

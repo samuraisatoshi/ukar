@@ -10,10 +10,18 @@ search_phrases:
   - "Streamable HTTP MCP gateway /mcp/v1/stream scoped bot token RBAC"
 
 ## swarm-multi-runtime
+### native-default-and-dual-mode-factories (ADR-016, v1.14.0)
+**swarm.start** (`POST /tools/swarm.start`) defaults to `runtime: "native"` (alias `"native-subagent"`) when `runtime`, `prompt`, `providerId`, and `pool` are omitted. It requires zero external daemon and returns `{ status, workerId, runId, runtime, workspaceId, branch, worktreePath, workerBrief }`.
+- Worktrees resolve dynamically from `workspace_id` / `X-Ukar-Workspace` (fail-closed; no daemon boot-CWD fallback).
+- `SwarmObservabilityHandlers` (`swarm.run-status`, `swarm.run-teardown`) tracks and tears down runs across all runtimes via `swarmRouter`.
+- External dual-mode factories (`grok`, `gemini`, extensible to `claude`, `codex`, `opencode`) are managed via `GET /tools/provider.list`, `POST /tools/provider.configure`, `POST /tools/provider.test`, `POST /tools/provider.revoke`, `ukar-cli provider`, and the **`Workers & Factories`** view (`/providers`) in `ukar-web`:
+  - **Local Auth mode:** ACP `stdio` (`grok agent stdio` or `agy acp --stdio`) reusing signed-in local CLI sessions. `swarmacp.Supervisor` now defaults to `stdio`.
+  - **API Key mode:** Pure-Go (`CGO_ENABLED=0`) xAI Responses API and Gemini `generateContent` clients connected to `/mcp/v1/stream` with ephemeral `ukar_bot_*` bearer tokens. API keys are write-only in the OS keyring (`***` + last-4 fingerprint).
+
 ### multi-runtime-swarm
-**swarm.start** (`POST /tools/swarm.start`) routes workers through `RuntimeRouter` behind one `WorkerSessions` port.
-- `runtime`: `"opencode"` (default), `"acp"`, `"cli"`, or `"remote"`.
-  - `"acp"` runs Grok Build ACP over authenticated loopback HTTP or stdio JSON-RPC.
+**swarm.start** (`POST /tools/swarm.start`) routes external workers through `RuntimeRouter` behind one `WorkerSessions` port.
+- `runtime`: `"native"` (default without prompt), `"opencode"`, `"acp"`, `"cli"`, or `"remote"`.
+  - `"acp"` runs ACP `stdio` by default (`grok agent stdio` or `agy acp --stdio`). HTTP loopback remains opt-in for native builds.
   - `"cli"` runs headless streaming Claude Code, Grok Build, or OpenCode.
   - `"remote"` runs Grok Cloud agents and declarative automations.
 - `pool`: `"local"` or `"cloud"`.

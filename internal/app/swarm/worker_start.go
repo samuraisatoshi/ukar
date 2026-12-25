@@ -27,7 +27,7 @@ func (s *SwarmService) StartWorkerWithResult(ctx context.Context, workerID, bran
 		return StartResult{}, fmt.Errorf("swarm start: runID is required")
 	}
 	rt := opts.Runtime
-	if rt == "" && opts.Prompt == "" && opts.ProviderID == "" && opts.Pool == "" {
+	if rt == "" && opts.Prompt == "" && opts.ProviderID == "" && opts.Pool == "" && s.opencode == nil {
 		rt = swarm.RuntimeNative
 	} else {
 		rt, err = swarm.NormalizeRuntimeKind(string(rt))
