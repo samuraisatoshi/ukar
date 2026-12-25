@@ -90,6 +90,42 @@ func setMeta(ctx context.Context, meta kanban.CardMetadataWriter, c *kanban.Card
 	}
 }
 
+func (s *CardService) checkReviewNonFreshnessGates(ctx context.Context, c *kanban.Card) error {
+	if rerr := s.checkReviewGate(*c); rerr != nil {
+		return rerr
+	}
+	if rerr := s.checkPlaybookReviewGate(*c); rerr != nil {
+		return rerr
+	}
+	if oerr := s.checkOntologyCompletenessGate(ctx, *c); oerr != nil {
+		return oerr
+	}
+	return s.checkDiffOntologyGate(ctx, c)
+}
+
+// WaiveFormalDrift records a formal-drift waiver only when actor differs from the card author.
+func (s *CardService) WaiveFormalDrift(ctx context.Context, cardID, actor, reason string) error {
+	actor = strings.TrimSpace(actor)
+	reason = strings.TrimSpace(reason)
+	if reason == "" {
+		return kanban.ErrEmptyEvidence
+	}
+	if actor == "" {
+		return kanban.ErrSelfWaiveForbidden
+	}
+	c, err := s.ports.Reader.GetCard(ctx, cardID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(c.Agent) != "" && strings.EqualFold(actor, strings.TrimSpace(c.Agent)) {
+		return kanban.ErrSelfWaiveForbidden
+	}
+	if s.ports.Metadata == nil {
+		return kanban.ErrGateNotMet
+	}
+	return s.ports.Metadata.SetMetadata(ctx, c.ID, "formal_drift_waived", actor+": "+reason)
+}
+
 func mergeCSVRefs(existing string, additions []string) string {
 	seen := make(map[string]bool)
 	var out []string

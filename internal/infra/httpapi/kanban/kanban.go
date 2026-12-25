@@ -405,7 +405,8 @@ func kanbanErr(err error) int {
 		errors.Is(err, kanban.ErrCardAlreadyExists),
 		errors.Is(err, kanban.ErrSprintAlreadyExists):
 		return http.StatusConflict
-	case errors.Is(err, workspace.ErrUnauthorized):
+	case errors.Is(err, workspace.ErrUnauthorized),
+		errors.Is(err, kanban.ErrSelfWaiveForbidden):
 		return http.StatusForbidden
 	default:
 		return http.StatusInternalServerError

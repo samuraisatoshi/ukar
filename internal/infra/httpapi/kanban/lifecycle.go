@@ -1,6 +1,7 @@
 package kbhttp
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -246,6 +247,7 @@ type gateReq struct {
 	Phase    string `json:"phase"`
 	Name     string `json:"name"`
 	Evidence string `json:"evidence"`
+	Actor    string `json:"actor,omitempty"`
 }
 
 func (h *KanbanHandlers) handleNextStep(w http.ResponseWriter, r *http.Request) {
@@ -399,6 +401,10 @@ func (h *KanbanHandlers) handleGateFail(w http.ResponseWriter, r *http.Request) 
 	h.finishGate(w, h.govSvc(r).FailGate(r.Context(), req.CardID, req.Phase, req.Name, req.Evidence))
 }
 
+type skipGateWithActorSvc interface {
+	SkipGateWithActor(ctx context.Context, cardID, phase, name, actor, justification string) error
+}
+
 func (h *KanbanHandlers) handleGateSkip(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeGate(w, r)
 	if !ok {
@@ -407,7 +413,19 @@ func (h *KanbanHandlers) handleGateSkip(w http.ResponseWriter, r *http.Request) 
 	if !auditGroomingOverride(w, r, "skip", req) {
 		return
 	}
-	h.finishGate(w, h.govSvc(r).SkipGate(r.Context(), req.CardID, req.Phase, req.Name, req.Evidence))
+	actor := strings.TrimSpace(req.Actor)
+	if actor == "" {
+		actor = strings.TrimSpace(r.Header.Get("X-Ukar-Agent"))
+	}
+	if actor == "" {
+		actor = strings.TrimSpace(r.Header.Get("X-Ukar-Session-ID"))
+	}
+	gov := h.govSvc(r)
+	if sa, ok := gov.(skipGateWithActorSvc); ok {
+		h.finishGate(w, sa.SkipGateWithActor(r.Context(), req.CardID, req.Phase, req.Name, actor, req.Evidence))
+		return
+	}
+	h.finishGate(w, gov.SkipGate(r.Context(), req.CardID, req.Phase, req.Name, req.Evidence))
 }
 
 func auditGroomingOverride(w http.ResponseWriter, r *http.Request, action string, req gateReq) bool {

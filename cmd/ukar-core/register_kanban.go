@@ -187,7 +187,8 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 	epicGateSvcFor := func(ws string) *kbapp.EpicAdversarialGateService {
 		return kbapp.NewEpicAdversarialGateService(
 			postgres.NewPgEpicRepo(pool, ws), postgres.NewPgCardRepo(pool, ws), postgres.NewPgSprintRepo(pool, ws),
-			ledgerSvcFor(ws), epicAntagonist)
+			ledgerSvcFor(ws), epicAntagonist).
+			WithOntologyGate(ws, newOntologySprint6Adapter(pool, deps.ontologySvc, deps.wsRepo))
 	}
 
 	// CD-SPRINT-ORPHAN-SENTINEL: kb_cards.sprint_id has no FK — a card whose
@@ -523,7 +524,9 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 	kanbanIntelHandlers.Register(mux)
 	kbhttp.NewSideTaskHandler(postgres.NewPgSideTaskRepo(pool)).Register(mux)
 	kbhttp.NewDDRHandlers(kbapp.NewDDRService(postgres.NewPgDDRRepo(pool))).Register(mux)
-	kbhttp.NewAntagonistHandlersWithService(buildAntagonistService()).Register(mux)
+	kbhttp.NewAntagonistHandlersWithService(buildAntagonistService()).
+		WithOntologyGate(newOntologySprint6Adapter(pool, deps.ontologySvc, deps.wsRepo)).
+		Register(mux)
 	kbhttp.NewStackVerdictHandlers(kbapp.NewStackVerdictService(postgres.NewPgStackVerdictRepo(pool), nil)).Register(mux)
 
 	// CT-CONSULT-3: expose govSvc (the SAME GovernanceService instance

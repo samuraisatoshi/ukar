@@ -28,5 +28,16 @@ func (s *CardService) clearCardOntologyDrift(ctx context.Context, c kanban.Card)
 	if s.ports.OntologyGate == nil {
 		return
 	}
+	if c.Metadata != nil {
+		if j := strings.TrimSpace(c.Metadata["judge_verified_by"]); j != "" && strings.EqualFold(j, strings.TrimSpace(c.Agent)) {
+			return
+		}
+	}
+	if s.ports.VerdictChecker != nil {
+		ok, err := s.ports.VerdictChecker.HasIndependentVerdict(ctx, s.workspace, c.ID, c.Agent)
+		if err != nil || !ok {
+			return
+		}
+	}
 	_, _ = s.ports.OntologyGate.ClearCardDrift(ctx, s.workspace, c)
 }

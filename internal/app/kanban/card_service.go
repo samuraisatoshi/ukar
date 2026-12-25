@@ -48,6 +48,7 @@ type CardPorts struct {
 	Ontology OntologyEmitter
 	OntologyGate     OntologyGatePort
 	OntologyWorkflow OntologyWorkflowPort
+	VerdictChecker   VerdictChecker
 	FormalDrift      FormalDriftChecker
 }
 
@@ -151,20 +152,11 @@ func (s *CardService) Move(ctx context.Context, id string, to kanban.CardStatus)
 		return nil
 	}
 	if to == kanban.StatusReview {
-		if rerr := s.checkReviewGate(c); rerr != nil {
-			return rerr
-		}
-		if rerr := s.checkPlaybookReviewGate(c); rerr != nil {
+		if rerr := s.checkReviewNonFreshnessGates(ctx, &c); rerr != nil {
 			return rerr
 		}
 		if rerr := s.checkReviewFreshnessGate(ctx, c); rerr != nil {
 			return rerr
-		}
-		if oerr := s.checkOntologyCompletenessGate(ctx, c); oerr != nil {
-			return oerr
-		}
-		if oerr := s.checkDiffOntologyGate(ctx, &c); oerr != nil {
-			return oerr
 		}
 	}
 	if to == kanban.StatusDone {
@@ -219,7 +211,7 @@ func (s *CardService) MoveForced(ctx context.Context, id string) error {
 	if werr := s.checkWIP(ctx, kanban.StatusReview); werr != nil {
 		return werr
 	}
-	if rerr := s.checkReviewGate(c); rerr != nil {
+	if rerr := s.checkReviewNonFreshnessGates(ctx, &c); rerr != nil {
 		return rerr
 	}
 	return s.ports.Writer.MoveCard(ctx, id, kanban.StatusReview)

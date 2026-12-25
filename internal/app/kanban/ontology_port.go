@@ -56,3 +56,8 @@ type OntologyWorkflowPort interface {
 	AnalyzeScopeImpact(ctx context.Context, workspaceID string, card kanban.Card) (DerivedOntologyImpact, error)
 	AnalyzeDiffGate(ctx context.Context, workspaceID string, card kanban.Card) (DerivedOntologyImpact, error)
 }
+
+// VerdictChecker verifies whether an independent judge (not author) has cleared a card.
+type VerdictChecker interface {
+	HasIndependentVerdict(ctx context.Context, workspaceID, cardID, author string) (bool, error)
+}
