@@ -410,7 +410,9 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 		WithRuntimeRouter(swarmRouter).
 		WithLocalSemaphore(swarmLocalSem).
 		WithWorkerSessions(deps.swarmCtx, swarmRouter, swarmRegistry, deps.swarmWorkerTimeout)
-	swarmJSONHandlers := kbhttp.NewSwarmJSONHandlers(swarmSvc, deps.swarmProj, deps.token).WithRunFinisher(swarmFinisher)
+	swarmJSONHandlers := kbhttp.NewSwarmJSONHandlers(swarmSvc, deps.swarmProj, deps.token).
+		WithRunFinisher(swarmFinisher).
+		WithWorkerContract(cardtaskdomain.WorkerContractHeader)
 	// ADR-016: route observability and forced teardown through swarmRouter so all
 	// runtimes (opencode, acp, cli, remote, native) are visible and cleanly torn down.
 	swarmObservabilityHandlers := kbhttp.NewSwarmObservabilityHandlers(opencodeSupervisor, deps.swarmProj, swarmRouter).WithRouter(swarmRouter)

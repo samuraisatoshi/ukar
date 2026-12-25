@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	swarmapp "github.com/samuraisatoshi/ukar/internal/app/swarm"
-	cardtaskdomain "github.com/samuraisatoshi/ukar/internal/domain/cardtask"
 	"github.com/samuraisatoshi/ukar/internal/domain/swarm"
 	"github.com/samuraisatoshi/ukar/internal/infra/httputil"
 )
@@ -19,14 +18,21 @@ import (
 // server level by RequireToken (app.NewServer); the token parameter is
 // accepted for constructor-signature symmetry with other handler types.
 type SwarmJSONHandlers struct {
-	svc      *swarmapp.SwarmService
-	proj     *swarmapp.SwarmProjection
-	finisher *swarmapp.RunFinisher
+	svc            *swarmapp.SwarmService
+	proj           *swarmapp.SwarmProjection
+	finisher       *swarmapp.RunFinisher
+	workerContract string
 }
 
 // NewSwarmJSONHandlers wires the handlers to their service and projection.
 func NewSwarmJSONHandlers(svc *swarmapp.SwarmService, proj *swarmapp.SwarmProjection, _ string) *SwarmJSONHandlers {
 	return &SwarmJSONHandlers{svc: svc, proj: proj}
+}
+
+// WithWorkerContract injects the immutable worker contract header prepended to native worker briefs.
+func (h *SwarmJSONHandlers) WithWorkerContract(header string) *SwarmJSONHandlers {
+	h.workerContract = header
+	return h
 }
 
 // WithRunFinisher makes swarm.run-seal finish the run when its last worker
@@ -114,15 +120,17 @@ func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) 
 		out["sessionId"] = res.SessionID
 	}
 	if res.Runtime == swarm.RuntimeNative {
-		out["workerBrief"] = buildNativeWorkerBrief(res, req.CardTaskID, req.AgentID)
+		out["workerBrief"] = buildNativeWorkerBrief(h.workerContract, res, req.CardTaskID, req.AgentID)
 	}
 	httputil.WriteJSON(w, http.StatusOK, out)
 }
 
-func buildNativeWorkerBrief(res swarmapp.StartResult, cardTaskID, agentID string) string {
+func buildNativeWorkerBrief(contractHeader string, res swarmapp.StartResult, cardTaskID, agentID string) string {
 	var b strings.Builder
-	b.WriteString(cardtaskdomain.WorkerContractHeader)
-	b.WriteString("\n\n")
+	if contractHeader != "" {
+		b.WriteString(contractHeader)
+		b.WriteString("\n\n")
+	}
 	fmt.Fprintf(&b, "Worker: %s\nRun: %s\n", res.WorkerID, res.RunID)
 	if res.WorkspaceID != "" {
 		fmt.Fprintf(&b, "Workspace: %s\n", res.WorkspaceID)
