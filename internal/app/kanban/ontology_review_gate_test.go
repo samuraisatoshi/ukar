@@ -41,6 +41,7 @@ func TestOntologyReviewGate_BlocksAndClearsDrift(t *testing.T) {
 	svc := NewCardService(CardPorts{
 		Reader: store, Writer: store, Criteria: store, Links: store,
 		Board: &fakeBoardRepo{}, Gates: newFakeGateRepo(), OntologyGate: gate,
+		VerdictChecker: &stubVerdictChecker{allow: true},
 	}, newClock(), "ws-1")
 
 	err := svc.Move(context.Background(), "CD-G1", kanban.StatusReview)

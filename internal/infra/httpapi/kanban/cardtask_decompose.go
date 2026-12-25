@@ -85,6 +85,15 @@ type CardTaskDecomposeHandlers struct {
 	docs            kbapp.DocTextReader
 	docsFactory     func(workspaceID string) kbapp.DocTextReader
 	onto            ctapp.OntologyEmitter
+	ontoWF          kbapp.OntologyWorkflowPort
+	metaFactory     func(workspaceID string) kanban.CardMetadataWriter
+}
+
+// WithOntologyWorkflow attaches automatic scope ontology derivation on decompose (ADR-018).
+func (h *CardTaskDecomposeHandlers) WithOntologyWorkflow(wf kbapp.OntologyWorkflowPort, metaFactory func(string) kanban.CardMetadataWriter) *CardTaskDecomposeHandlers {
+	h.ontoWF = wf
+	h.metaFactory = metaFactory
+	return h
 }
 
 // NewCardTaskDecomposeHandlers constructs handlers.
@@ -277,6 +286,17 @@ func (h *CardTaskDecomposeHandlers) handleDecompose(w http.ResponseWriter, r *ht
 		svc = svc.WithDeliveries(docDeliveries{docs: docs})
 	}
 
+	if h.ontoWF != nil {
+		if card, gerr := cards.GetCard(r.Context(), req.CardID); gerr == nil {
+			if impact, ierr := h.ontoWF.AnalyzeScopeImpact(r.Context(), target, card); ierr == nil {
+				var meta kanban.CardMetadataWriter
+				if h.metaFactory != nil {
+					meta = h.metaFactory(target)
+				}
+				kbapp.PersistDerivedOntologyImpact(r.Context(), meta, &card, impact)
+			}
+		}
+	}
 	tasks, err := svc.Decompose(r.Context(), ctapp.DecomposeRequest{
 		CardID: req.CardID,
 		Units:  hints,

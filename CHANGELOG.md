@@ -2,6 +2,28 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.16.0] - 2026-12-25
+
+Minor release implementing **ADR-018** (`EP-ONTO-WORKFLOW-01`): ontology-enforced deterministic workflow across all workspaces, zero opt-in diff-driven ontology checks, anti-self-waive `Author != Judge` enforcement, server-side `doing`-card file write gates, and Go interface-dispatch `orphan-entity` resolution.
+
+### Added
+- Add formal model `spec/ontology_workflow_enforcement.spock` (`7/7` models passed; `safe_all_ws` verified `6,984` distinct states at depth `14` with zero deadlock) and **ADR-018** in `docs/Decisions.md` (`CD-ONTO-WF-01`).
+- Add `cmd/ukar-core/kanban_parity.go` wiring `ScopeDocFreshness`, `ReviewFreshness`, `OntologyGate`, `OntologyWorkflow`, and `WithToolIntegrity` equally for every workspace (`CD-ONTO-WF-02`).
+- Expose `sender_session` on `ukar-mcp` `agent.send` and regenerate `internal/infra/mcphttp/catalog/tool-catalog.json` (`CD-ONTO-WF-02`).
+- Add `OntologyWorkflowPort` (`internal/app/kanban/card_service_ontology_workflow.go` and `cmd/ukar-core/ontology_workflow_adapter.go`) running automatic scope impact on `grooming -> ready` and `cardtask_decompose`, and diff-scoped ontology and high-precision conformance checks on `doing -> review` without manual `[RULE:...]` opt-in (`CD-ONTO-WF-03`).
+- Add SHA-256 content-hash short-circuiting in `ontology.mine` (`internal/app/ontology/miner_service.go`, `llm_proposal_worker.go`, `cmd/ukar-core/ontology_llm_adapter.go`) to skip LLM calls for unchanged modules (`CD-ONTO-WF-03`).
+- Add `doing_card_gate.go` in `FileManagerWriteHandlers` enforcing a server-side card in `doing` on `file.*` code writes while keeping workspace governance and vault documentation paths writable (`CD-ONTO-WF-05`).
+
+### Changed
+- Wire `EnrichAntagonistRequest` into `AntagonistHandlers` and `EpicAdversarialGateService` so active business rules, invariants, and constraints enrich adversarial reviews (`CD-ONTO-WF-04`).
+- Protect reserved governance metadata keys (`formal_drift_waived`, `playbook_strict`, `risk_tier`, `derived_rule_refs`) in `kanban.IsWritablePath` (`CD-ONTO-WF-04`).
+- Bound `MoveForced` to skip only `ReviewFreshness` while enforcing playbook, ontology completeness, and diff ontology gates (`CD-ONTO-WF-04`).
+- Enforce `Author != Judge` (`kanban.ErrSelfWaiveForbidden`) in `GovernanceService.SkipGateWithActor`, `CardService.WaiveFormalDrift`, and `clearCardOntologyDrift` (`CD-ONTO-WF-04`).
+- Extend `CheckCardCompleteness` and `ClearCardDrift` to evaluate `derived_rule_refs` and `rule_refs` alongside criterion tags (`CD-ONTO-WF-03`).
+
+### Fixed
+- Emit `go/types`-verified method-level `implements` relations in `internal/infra/extractor/typecheck_pass.go` and exclude methods on implementing receivers from `orphan-entity` in `internal/infra/postgres/pg_conformance_checker.go` (`CD-ONTO-WF-05`).
+
 ## [1.15.1] - 2026-12-25
 
 Patch release embedding recurring methodology, Spock formal specs, and workspace KB/tips guidance directly into every MCP session, compiled harness, and `kanban.next-step` response (`CD-METHOD-KERNEL-01`).

@@ -4,7 +4,6 @@ import (
 	"github.com/samuraisatoshi/ukar/internal/infra/httputil"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"github.com/samuraisatoshi/ukar/internal/domain/fileformat"
@@ -14,8 +13,29 @@ import (
 // FileFormatJYTHandlers dispatches POST /tools/json.*, yaml.*, toml.* requests.
 // All file operations are bounded to basePath; FILE_BASE_PATH is required at startup.
 type FileFormatJYTHandlers struct {
-	basePath  string
-	RAGSyncer filemanager.RAGSyncer
+	basePath      string
+	wsResolver    WorkspaceRootResolver
+	groupResolver GroupRootsResolver
+	doingChecker  DoingCardChecker
+	RAGSyncer     filemanager.RAGSyncer
+}
+
+// WithWorkspaceRoots wires workspace-scoped root resolution for JYT handlers (ADR-018).
+func (h *FileFormatJYTHandlers) WithWorkspaceRoots(r WorkspaceRootResolver) *FileFormatJYTHandlers {
+	h.wsResolver = r
+	return h
+}
+
+// WithGroupRoots wires group-aware root resolution for JYT handlers (ADR-018).
+func (h *FileFormatJYTHandlers) WithGroupRoots(g GroupRootsResolver) *FileFormatJYTHandlers {
+	h.groupResolver = g
+	return h
+}
+
+// WithDoingCardGate enforces a card in doing on mutating JYT endpoints (ADR-018).
+func (h *FileFormatJYTHandlers) WithDoingCardGate(c DoingCardChecker) *FileFormatJYTHandlers {
+	h.doingChecker = c
+	return h
 }
 
 // NewFileFormatJYTHandlers fails fast when FILE_BASE_PATH is not set.
@@ -91,23 +111,16 @@ type ffCommentReq struct {
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
-// safeFF resolves the requested path relative to basePath and rejects traversal.
-func (h *FileFormatJYTHandlers) safeFF(w http.ResponseWriter, raw string) (string, bool) {
-	if strings.TrimSpace(raw) == "" {
-		httputil.WriteError(w, http.StatusBadRequest, "file_path is required")
+// safeFF resolves the requested path within workspace/group roots and rejects traversal.
+func (h *FileFormatJYTHandlers) safeFF(w http.ResponseWriter, r *http.Request, raw string, mutate bool) (string, bool) {
+	abs, roots, ok := resolveFormatPath(w, r, h.basePath, h.wsResolver, h.groupResolver, raw)
+	if !ok {
 		return "", false
 	}
-	if strings.Contains(raw, "..") {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid file_path")
+	if mutate && !enforceDoingCardGate(w, r, h.doingChecker, roots, abs) {
 		return "", false
 	}
-	full := filepath.Join(h.basePath, raw)
-	// extra guard: resolved path must still be under basePath
-	if !strings.HasPrefix(full, h.basePath+string(filepath.Separator)) && full != h.basePath {
-		httputil.WriteError(w, http.StatusBadRequest, "invalid file_path")
-		return "", false
-	}
-	return full, true
+	return abs, true
 }
 
 func requireKey(w http.ResponseWriter, key string) bool {
@@ -125,7 +138,7 @@ func (h *FileFormatJYTHandlers) handleJSONArrayPush(w http.ResponseWriter, r *ht
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, true)
 	if !ok {
 		return
 	}
@@ -145,7 +158,7 @@ func (h *FileFormatJYTHandlers) handleJSONDeleteKey(w http.ResponseWriter, r *ht
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, true)
 	if !ok {
 		return
 	}
@@ -165,7 +178,7 @@ func (h *FileFormatJYTHandlers) handleJSONListKeys(w http.ResponseWriter, r *htt
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -182,7 +195,7 @@ func (h *FileFormatJYTHandlers) handleJSONSchema(w http.ResponseWriter, r *http.
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -201,7 +214,7 @@ func (h *FileFormatJYTHandlers) handleYAMLAddComment(w http.ResponseWriter, r *h
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, true)
 	if !ok {
 		return
 	}
@@ -221,7 +234,7 @@ func (h *FileFormatJYTHandlers) handleYAMLDeleteKey(w http.ResponseWriter, r *ht
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, true)
 	if !ok {
 		return
 	}
@@ -241,7 +254,7 @@ func (h *FileFormatJYTHandlers) handleYAMLListKeys(w http.ResponseWriter, r *htt
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -258,7 +271,7 @@ func (h *FileFormatJYTHandlers) handleYAMLSchema(w http.ResponseWriter, r *http.
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -275,7 +288,7 @@ func (h *FileFormatJYTHandlers) handleYAMLSearch(w http.ResponseWriter, r *http.
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -294,7 +307,7 @@ func (h *FileFormatJYTHandlers) handleTOMLGet(w http.ResponseWriter, r *http.Req
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -314,7 +327,7 @@ func (h *FileFormatJYTHandlers) handleTOMLSet(w http.ResponseWriter, r *http.Req
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, true)
 	if !ok {
 		return
 	}
@@ -334,7 +347,7 @@ func (h *FileFormatJYTHandlers) handleTOMLDeleteKey(w http.ResponseWriter, r *ht
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, true)
 	if !ok {
 		return
 	}
@@ -354,7 +367,7 @@ func (h *FileFormatJYTHandlers) handleTOMLListKeys(w http.ResponseWriter, r *htt
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -371,7 +384,7 @@ func (h *FileFormatJYTHandlers) handleTOMLSchema(w http.ResponseWriter, r *http.
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}
@@ -388,7 +401,7 @@ func (h *FileFormatJYTHandlers) handleTOMLSearch(w http.ResponseWriter, r *http.
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	fp, ok := h.safeFF(w, req.FilePath)
+	fp, ok := h.safeFF(w, r, req.FilePath, false)
 	if !ok {
 		return
 	}

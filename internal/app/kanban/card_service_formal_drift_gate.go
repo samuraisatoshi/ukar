@@ -18,12 +18,34 @@ func (s *CardService) checkFormalDriftGate(ctx context.Context, c kanban.Card) e
 	if s.ports.FormalDrift == nil {
 		return nil
 	}
-	if c.Metadata != nil && strings.TrimSpace(c.Metadata["formal_drift_waived"]) != "" {
-		return nil
+	if c.Metadata != nil {
+		if isValidFormalDriftWaiver(c.Metadata["formal_drift_waived"], c.Agent) {
+			return nil
+		}
 	}
 	issues, err := s.ports.FormalDrift.CheckCardFormalDrift(ctx, s.workspace, c.ID)
 	if err != nil || len(issues) == 0 {
 		return nil // fail-open on infrastructure error
 	}
 	return fmt.Errorf("%w: formal drift gate blocked review->tested: %s", kanban.ErrInvalidTransition, strings.Join(issues, "; "))
+}
+
+func isValidFormalDriftWaiver(raw, author string) bool {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return false
+	}
+	actor, reason, ok := strings.Cut(raw, ":")
+	if !ok {
+		return false
+	}
+	actor = strings.TrimSpace(actor)
+	reason = strings.TrimSpace(reason)
+	if actor == "" || reason == "" {
+		return false
+	}
+	if strings.TrimSpace(author) != "" && strings.EqualFold(actor, strings.TrimSpace(author)) {
+		return false
+	}
+	return true
 }

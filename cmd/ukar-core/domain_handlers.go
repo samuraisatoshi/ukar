@@ -106,13 +106,21 @@ func buildDomainHandlers(deps coreDeps) domainHandlerSet {
 	logger.Info("file tools: scratch roots", "roots", scratchRoots)
 	fileRoots := wsapp.NewGroupRootsResolver(wsRepo).WithScratchRoots(scratchRoots)
 
-	fmWrite := vaulthttp.NewFileManagerWriteHandlers(postgres.NewWorkspaceRootResolver(wsRepo)).
+	wsRootResolver := postgres.NewWorkspaceRootResolver(wsRepo)
+	fmWrite := vaulthttp.NewFileManagerWriteHandlers(wsRootResolver).
 		WithGroupRoots(fileRoots).
-		WithDomainMapLookup(domainMapLookup)
+		WithDomainMapLookup(domainMapLookup).
+		WithDoingCardGate(pgDoingCardChecker{pool: deps.pool})
 	fmWrite.RAGSyncer = ragSyncer
-	fmJYT := vaulthttp.NewFileFormatJYTHandlers()
+	fmJYT := vaulthttp.NewFileFormatJYTHandlers().
+		WithWorkspaceRoots(wsRootResolver).
+		WithGroupRoots(fileRoots).
+		WithDoingCardGate(pgDoingCardChecker{pool: deps.pool})
 	fmJYT.RAGSyncer = ragSyncer
-	fmXP := vaulthttp.NewFileFormatXPHandlers()
+	fmXP := vaulthttp.NewFileFormatXPHandlers().
+		WithWorkspaceRoots(wsRootResolver).
+		WithGroupRoots(fileRoots).
+		WithDoingCardGate(pgDoingCardChecker{pool: deps.pool})
 	fmXP.RAGSyncer = ragSyncer
 
 	handoffHandlers := vaulthttp.NewHandoffHandlers(handoffdom.NewService(handoffRepo), workspaceID)

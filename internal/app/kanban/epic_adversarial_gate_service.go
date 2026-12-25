@@ -18,11 +18,20 @@ import (
 // (CD-CARD-ARTIFACT-LEDGER's LedgerService.ListByEpic) — never a diff or a
 // summary, the same "real artefact only" contract Challenge already enforces.
 type EpicAdversarialGateService struct {
-	epics      kanban.EpicRepo
-	cards      kanban.CardReader
-	sprints    kanban.SprintRepo
-	ledger     *acapp.LedgerService
-	antagonist *AntagonistService
+	epics       kanban.EpicRepo
+	cards       kanban.CardReader
+	sprints     kanban.SprintRepo
+	ledger      *acapp.LedgerService
+	antagonist  *AntagonistService
+	workspaceID string
+	ontoGate    OntologyGatePort
+}
+
+// WithOntologyGate attaches active ontology rule enrichment to epic evaluations (ADR-018).
+func (s *EpicAdversarialGateService) WithOntologyGate(workspaceID string, port OntologyGatePort) *EpicAdversarialGateService {
+	s.workspaceID = workspaceID
+	s.ontoGate = port
+	return s
 }
 
 // NewEpicAdversarialGateService wires an EpicAdversarialGateService.
@@ -63,11 +72,13 @@ func (s *EpicAdversarialGateService) Evaluate(ctx context.Context, epicID string
 		return AntagonistVerdict{Outcome: AntagonistNotRefuted, Refuted: &cleared, Findings: []string{}, Confidence: 1}, nil
 	}
 
-	return s.antagonist.Challenge(ctx, AntagonistRequest{
+	req := AntagonistRequest{
 		ProblemContext:     fmt.Sprintf("Epic %s: %s\n%s", epic.ID, epic.Title, epic.Description),
 		ResolutionPremise:  strings.Join(invariants, "\n"),
 		ProducedResolution: strings.Join(artifacts, "\n"),
-	}), nil
+	}
+	req = EnrichAntagonistRequest(ctx, s.workspaceID, artifacts, req, s.ontoGate)
+	return s.antagonist.Challenge(ctx, req), nil
 }
 
 // collectInvariants gathers the deduplicated Sprint.Invariants of every

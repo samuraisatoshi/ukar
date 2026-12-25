@@ -37,3 +37,27 @@ type OntologyGatePort interface {
 	ClearCardDrift(ctx context.Context, workspaceID string, card kanban.Card) (int, error)
 	AntagonistContext(ctx context.Context, workspaceID string, symbols []string) (string, error)
 }
+
+// DerivedOntologyImpact summarizes ontology rules, invariants, drift, and
+// high-precision conformance findings derived automatically from card scope or diff.
+type DerivedOntologyImpact struct {
+	RuleIDs             []string
+	InvariantIDs        []string
+	CriticalRuleIDs     []string
+	VerificationTargets []string
+	DriftedIDs          []string
+	ConformanceErrors   []string
+	HighRisk            bool
+}
+
+// OntologyWorkflowPort runs automatic scope and diff ontology analysis without
+// requiring agents to opt in with manual rule metadata or criterion tags (ADR-018).
+type OntologyWorkflowPort interface {
+	AnalyzeScopeImpact(ctx context.Context, workspaceID string, card kanban.Card) (DerivedOntologyImpact, error)
+	AnalyzeDiffGate(ctx context.Context, workspaceID string, card kanban.Card) (DerivedOntologyImpact, error)
+}
+
+// VerdictChecker verifies whether an independent judge (not author) has cleared a card.
+type VerdictChecker interface {
+	HasIndependentVerdict(ctx context.Context, workspaceID, cardID, author string) (bool, error)
+}

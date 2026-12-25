@@ -65,13 +65,35 @@ var writableScalarPaths = map[string]bool{
 // metadataPath matches "metadata.<key>" read/write paths (flat string values).
 var metadataPath = regexp.MustCompile(`^metadata\.[A-Za-z0-9_.\-]+$`)
 
+var reservedGovernanceMetadata = map[string]bool{
+	"formal_drift_waived":     true,
+	"playbook_strict":         true,
+	"risk_tier":               true,
+	"derived_rule_refs":       true,
+	"judge_verified_by":       true,
+	"ontology.rule_refs":      true,
+	"ontology.invariant_refs": true,
+}
+
+// IsReservedMetadataKey reports whether a metadata key is controlled strictly
+// by server-side governance gates or independent human/judge flows (ADR-018).
+func IsReservedMetadataKey(key string) bool {
+	return reservedGovernanceMetadata[strings.ToLower(strings.TrimSpace(key))]
+}
+
 // IsWritablePath reports whether key is in the complete write allowlist
-// (scalars + ac[N].met + gates[N].evidence + metadata.*).
+// (scalars + ac[N].met + gates[N].evidence + non-reserved metadata.*).
 func IsWritablePath(key string) bool {
 	if writableScalarPaths[key] {
 		return true
 	}
-	return acMetPath.MatchString(key) || GatesEvidencePath.MatchString(key) || metadataPath.MatchString(key)
+	if acMetPath.MatchString(key) || GatesEvidencePath.MatchString(key) {
+		return true
+	}
+	if metadataPath.MatchString(key) {
+		return !IsReservedMetadataKey(MetadataKey(key))
+	}
+	return false
 }
 
 // IsMetadataPath reports whether key is a metadata.* path.

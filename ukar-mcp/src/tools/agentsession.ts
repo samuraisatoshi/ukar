@@ -70,6 +70,10 @@ export function registerAgentSessionTools(server: McpServer, client: CoreClient)
         message: z.string().min(1).optional().describe("Message payload to deliver"),
         workspace_id: z.string().optional().describe("Sender workspace_id for attribution and scoped API-key checks"),
         from_alias: z.string().optional().describe("Sender alias (verified against API-key binding or identity credential)"),
+        sender_session: z
+          .string()
+          .optional()
+          .describe("Announced A2A session_id of the sender (takes precedence over X-Ukar-Session-ID under HMAC enforcement)"),
         compact: z
           .object({
             type: z.enum(["ACK", "READY", "BLOCK", "HANDOFF", "VERDICT", "STATUS"]),

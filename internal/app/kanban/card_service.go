@@ -46,10 +46,10 @@ type CardPorts struct {
 	CardTaskChecker CardTaskCheckerPort
 	// Ontology is the optional top-down ontology emitter (CD-ONTO-05).
 	Ontology OntologyEmitter
-	// OntologyGate enforces completeness at review/done and clears card drift (CD-ONTO-17).
-	OntologyGate OntologyGatePort
-	// FormalDrift blocks review->tested when verification specs are stale or lack caught mutations (CD-SWARM-14).
-	FormalDrift FormalDriftChecker
+	OntologyGate     OntologyGatePort
+	OntologyWorkflow OntologyWorkflowPort
+	VerdictChecker   VerdictChecker
+	FormalDrift      FormalDriftChecker
 }
 
 // SprintHooks is the auto sprint-lifecycle side-effect port (CD-728), satisfied by
@@ -125,6 +125,7 @@ func (s *CardService) Move(ctx context.Context, id string, to kanban.CardStatus)
 		if derr := s.checkSprintDependenciesClosed(ctx, c); derr != nil {
 			return derr
 		}
+		s.autoAttachScopeOntology(ctx, &c)
 	}
 	if to == kanban.StatusDoing {
 		if ok, perr := c.ReadyForDoing(); !ok {
@@ -151,17 +152,11 @@ func (s *CardService) Move(ctx context.Context, id string, to kanban.CardStatus)
 		return nil
 	}
 	if to == kanban.StatusReview {
-		if rerr := s.checkReviewGate(c); rerr != nil {
-			return rerr
-		}
-		if rerr := s.checkPlaybookReviewGate(c); rerr != nil {
+		if rerr := s.checkReviewNonFreshnessGates(ctx, &c); rerr != nil {
 			return rerr
 		}
 		if rerr := s.checkReviewFreshnessGate(ctx, c); rerr != nil {
 			return rerr
-		}
-		if oerr := s.checkOntologyCompletenessGate(ctx, c); oerr != nil {
-			return oerr
 		}
 	}
 	if to == kanban.StatusDone {
@@ -216,7 +211,7 @@ func (s *CardService) MoveForced(ctx context.Context, id string) error {
 	if werr := s.checkWIP(ctx, kanban.StatusReview); werr != nil {
 		return werr
 	}
-	if rerr := s.checkReviewGate(c); rerr != nil {
+	if rerr := s.checkReviewNonFreshnessGates(ctx, &c); rerr != nil {
 		return rerr
 	}
 	return s.ports.Writer.MoveCard(ctx, id, kanban.StatusReview)

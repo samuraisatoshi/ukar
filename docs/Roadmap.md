@@ -65,6 +65,7 @@ Current release target: **Ukar v1.15.0 — Compact UAP/1 TSV A2A and Remote API-
 - **`v1.9` (`EP-WEB-CONSOLE-01`) ✅**: Added `/governance` view in `ukar-web` for scoped MCP API keys, `Author != Judge` stack verification, one-click TSV decision trail export, and anti-loop compact resume, with CI build/test checks in `ci.yml` and `release.yml`.
 - **`v1.10` (`EP-PUBLIC-BREW-01`) ✅**: Hardened `.gitignore` defensively and aligned Homebrew and winget templates with GitHub Releases. Added `packaging/render_test.sh` to CI. Switched `samuraisatoshi/ukar` to public with rulesets and secret scanning, and published `Formula/ukar.rb` to `samuraisatoshi/homebrew-tap`.
 - **`v1.11` (`EP-ONTO-KNOWLEDGE-01`) ✅**: Implemented real ADR, formal spec, and DomainMap brownfield miners with TBox edges. Wired quarantined LLM mining (`ontology.mine`) and proactive `ontology.brief` injection in `kanban.next-step` and `context.compact-resume`.
+- **`v1.16` (`EP-ONTO-WORKFLOW-01`) ✅**: Verified `spec/ontology_workflow_enforcement.spock` (`7/7` models) and adopted **ADR-018**. Enforced multi-workspace gate parity, zero opt-in scope/diff ontology gates with hash short-circuiting, ontology-enriched antagonist reviews, anti-self-waive `Author != Judge` rules, server-side `doing`-card `file.*` gates, and Go `go/types` interface-dispatch `orphan-entity` resolution.
 
 > The kanban board is the authoritative source for active card status.
 > `scripts/check-docs-roadmap.sh` blocks domain-map roadmap-versus-code drift in CI.

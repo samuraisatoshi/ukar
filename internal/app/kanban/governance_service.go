@@ -269,6 +269,22 @@ func (s *GovernanceService) SkipGate(ctx context.Context, cardID, phase, name, j
 	return s.resolveGate(ctx, cardID, phase, name, kanban.GateSkipped, justification)
 }
 
+// SkipGateWithActor waives a gate while requiring a non-empty actor distinct from the card author (ADR-018).
+func (s *GovernanceService) SkipGateWithActor(ctx context.Context, cardID, phase, name, actor, justification string) error {
+	actor = strings.TrimSpace(actor)
+	if actor == "" {
+		return kanban.ErrSelfWaiveForbidden
+	}
+	c, err := s.cards.GetCard(ctx, cardID)
+	if err != nil {
+		return err
+	}
+	if strings.TrimSpace(c.Agent) != "" && strings.EqualFold(actor, strings.TrimSpace(c.Agent)) {
+		return kanban.ErrSelfWaiveForbidden
+	}
+	return s.resolveGate(ctx, cardID, phase, name, kanban.GateSkipped, justification)
+}
+
 // resolveGate sets a gate's terminal status + evidence + resolution time.
 // Evidence must be non-empty — a gate resolution without a rationale provides
 // no audit value and is therefore rejected with ErrEmptyEvidence. The card's

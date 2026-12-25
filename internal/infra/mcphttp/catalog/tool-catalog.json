@@ -2171,7 +2171,7 @@
     "system": "ukar-system",
     "workspace": "ukar-workspace"
   },
-  "server_version": "1.15.1",
+  "server_version": "1.16.0",
   "static_resources": [
     {
       "description": "Canonical UKAR governance, MCP topology, kanban lifecycle and guardrails (on-demand depth).",
@@ -2865,6 +2865,10 @@
           },
           "routing_token": {
             "description": "Single-use routing token from agent.route",
+            "type": "string"
+          },
+          "sender_session": {
+            "description": "Announced A2A session_id of the sender (takes precedence over X-Ukar-Session-ID under HMAC enforcement)",
             "type": "string"
           },
           "workspace_id": {

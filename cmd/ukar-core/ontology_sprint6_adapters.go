@@ -108,15 +108,12 @@ func (a *ontologySprint6Adapter) CheckSemanticConformance(ctx context.Context, w
 }
 
 // CheckCardCompleteness implements kbapp.OntologyGatePort.
-// Blocks review/done only when the card declares critical rules via criteria RuleID
+// Checks declared criteria RuleIDs plus scope/diff-derived rule metadata
 // that remain drifted or planned with criticality=critical.
 func (a *ontologySprint6Adapter) CheckCardCompleteness(ctx context.Context, workspaceID string, card kanban.Card) ([]string, error) {
 	var missing []string
-	for _, cr := range card.Criteria {
-		if strings.TrimSpace(cr.RuleID) == "" {
-			continue
-		}
-		node, err := a.ontoSvc.GetNode(ctx, workspaceID, cr.RuleID)
+	for _, ruleID := range cardRuleIDsForGate(card) {
+		node, err := a.ontoSvc.GetNode(ctx, workspaceID, ruleID)
 		if err != nil {
 			continue
 		}
@@ -129,16 +126,15 @@ func (a *ontologySprint6Adapter) CheckCardCompleteness(ctx context.Context, work
 	return missing, nil
 }
 
-// ClearCardDrift transitions drifted edges referencing card criteria rules to verified.
+// ClearCardDrift transitions drifted edges referencing card criteria or derived rules to verified.
 func (a *ontologySprint6Adapter) ClearCardDrift(ctx context.Context, workspaceID string, card kanban.Card) (int, error) {
-	ruleSet := make(map[string]struct{})
-	for _, cr := range card.Criteria {
-		if strings.TrimSpace(cr.RuleID) != "" {
-			ruleSet[cr.RuleID] = struct{}{}
-		}
-	}
-	if len(ruleSet) == 0 {
+	ids := cardRuleIDsForGate(card)
+	if len(ids) == 0 {
 		return 0, nil
+	}
+	ruleSet := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		ruleSet[id] = struct{}{}
 	}
 	drifted, err := a.ontoSvc.ListDrifted(ctx, workspaceID)
 	if err != nil {
@@ -153,6 +149,33 @@ func (a *ontologySprint6Adapter) ClearCardDrift(ctx context.Context, workspaceID
 		}
 	}
 	return cleared, nil
+}
+
+func cardRuleIDsForGate(card kanban.Card) []string {
+	seen := make(map[string]struct{})
+	var out []string
+	add := func(raw string) {
+		id := strings.TrimSpace(raw)
+		if id == "" {
+			return
+		}
+		if _, ok := seen[id]; ok {
+			return
+		}
+		seen[id] = struct{}{}
+		out = append(out, id)
+	}
+	for _, cr := range card.Criteria {
+		add(cr.RuleID)
+	}
+	if card.Metadata != nil {
+		for _, key := range []string{"derived_rule_refs", kanban.MetaRuleRefs} {
+			for _, id := range strings.Split(card.Metadata[key], ",") {
+				add(id)
+			}
+		}
+	}
+	return out
 }
 
 // AntagonistContext collects active rules, invariants, and constraints for symbols.

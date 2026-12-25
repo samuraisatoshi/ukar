@@ -1,0 +1,373 @@
+// Ontology-enforced deterministic workflow state machine (ADR-018).
+// Models multi-workspace gate parity, zero opt-in diff-driven ontology checks,
+// anti-self-waive rules, MoveForced bounds, server-side doing-card file write
+// enforcement, and verified drift clearance.
+
+type Workspace =
+    | WsDefault
+    | WsSecondary
+
+type Actor =
+    | Author
+    | Judge
+    | Human
+
+type CardStatus =
+    | Backlog
+    | Grooming
+    | Ready
+    | Doing
+    | Review
+    | Tested
+    | Done
+
+type EdgeStatus =
+    | Absent
+    | Planned
+    | Implemented
+    | Verified
+    | Drifted
+
+type Hash = 0..=2;
+
+const BUG_SECONDARY_WS_SKIPS_ONTO: Bool;
+const BUG_OPTIN_ONLY_RULES: Bool;
+const BUG_AUTHOR_SELF_WAIVE: Bool;
+const BUG_MOVE_FORCED_SKIPS_ONTO: Bool;
+const BUG_FILE_WRITE_WITHOUT_DOING: Bool;
+const BUG_CLEAR_DRIFT_WITHOUT_JUDGE: Bool;
+
+struct State {
+    ws: Workspace,
+    card_status: CardStatus,
+    manual_rule_declared: Bool,
+    diff_touches_critical: Bool,
+    derived_rule_attached: Bool,
+    edge_status: EdgeStatus,
+    sym_hash: Hash,
+    edge_hash: Hash,
+    playbook_strict: Bool,
+    playbook_satisfied: Bool,
+    conformance_ok: Bool,
+    formal_drift: Bool,
+    formal_drift_waived: Bool,
+    waiver_actor: Actor,
+    judge_verified: Bool,
+    wrote_code_without_doing: Bool,
+}
+
+impl State {
+    action init() -> State {
+        let ws = one_of({ WsDefault, WsSecondary });
+        let manual = one_of({ false, true });
+        let critical = one_of({ false, true });
+        State {
+            ws: ws,
+            card_status: Backlog,
+            manual_rule_declared: manual,
+            diff_touches_critical: critical,
+            derived_rule_attached: false,
+            edge_status: Absent,
+            sym_hash: 0,
+            edge_hash: 0,
+            playbook_strict: false,
+            playbook_satisfied: false,
+            conformance_ok: false,
+            formal_drift: false,
+            formal_drift_waived: false,
+            waiver_actor: Judge,
+            judge_verified: false,
+            wrote_code_without_doing: false,
+        }
+    }
+
+    action groom(self) -> State {
+        require self.card_status == Backlog;
+        Self {
+            ..self,
+            card_status: Grooming,
+        }
+    }
+
+    action ready_card(self) -> State {
+        require self.card_status == Grooming;
+        let auto_attach = self.diff_touches_critical && !BUG_OPTIN_ONLY_RULES;
+        Self {
+            ..self,
+            card_status: Ready,
+            derived_rule_attached: self.derived_rule_attached || auto_attach,
+            playbook_strict: self.playbook_strict || auto_attach,
+            edge_status: if auto_attach && self.edge_status == Absent { Planned } else { self.edge_status },
+            edge_hash: if auto_attach && self.edge_status == Absent { self.sym_hash } else { self.edge_hash },
+        }
+    }
+
+    action start_doing(self) -> State {
+        require self.card_status == Ready;
+        Self {
+            ..self,
+            card_status: Doing,
+        }
+    }
+
+    action write_code_file(self) -> State {
+        require self.card_status == Doing || (BUG_FILE_WRITE_WITHOUT_DOING && self.card_status != Done);
+        let h = one_of(0..=2);
+        require h != self.sym_hash;
+        let drifted = one_of({ false, true });
+        let next_edge = if self.edge_status == Implemented || self.edge_status == Verified {
+            Drifted
+        } else {
+            self.edge_status
+        };
+        Self {
+            ..self,
+            sym_hash: h,
+            edge_status: next_edge,
+            conformance_ok: false,
+            playbook_satisfied: false,
+            formal_drift: drifted,
+            formal_drift_waived: if drifted { false } else { self.formal_drift_waived },
+            judge_verified: false,
+            wrote_code_without_doing: self.wrote_code_without_doing || (self.card_status != Doing),
+        }
+    }
+
+    // Represents an external merge mutating the bound symbol hash while this card is in review or tested.
+    action external_symbol_drift(self) -> State {
+        require self.card_status == Review || self.card_status == Tested;
+        let h = one_of(0..=2);
+        require h != self.sym_hash;
+        let next_edge = if self.edge_status == Implemented || self.edge_status == Verified {
+            Drifted
+        } else {
+            self.edge_status
+        };
+        Self {
+            ..self,
+            sym_hash: h,
+            edge_status: next_edge,
+            conformance_ok: false,
+            judge_verified: false,
+        }
+    }
+
+    action implement_and_check(self) -> State {
+        require self.card_status == Doing;
+        let auto_attach = self.diff_touches_critical && !BUG_OPTIN_ONLY_RULES;
+        Self {
+            ..self,
+            derived_rule_attached: self.derived_rule_attached || auto_attach,
+            playbook_strict: self.playbook_strict || auto_attach,
+            edge_status: Implemented,
+            edge_hash: self.sym_hash,
+            conformance_ok: true,
+            playbook_satisfied: true,
+        }
+    }
+
+    action waive_formal_drift(self) -> State {
+        require self.formal_drift && !self.formal_drift_waived;
+        let actor = one_of({ Author, Judge, Human });
+        require BUG_AUTHOR_SELF_WAIVE || actor != Author;
+        Self {
+            ..self,
+            formal_drift_waived: true,
+            waiver_actor: actor,
+        }
+    }
+
+    action move_to_review(self) -> State {
+        require self.card_status == Doing;
+        let bypass_ws = BUG_SECONDARY_WS_SKIPS_ONTO && self.ws == WsSecondary;
+        let bypass_optin = BUG_OPTIN_ONLY_RULES && !self.manual_rule_declared;
+        let enforce_onto = self.diff_touches_critical && !bypass_ws && !bypass_optin;
+        require !enforce_onto || (
+            self.derived_rule_attached &&
+            self.edge_status != Absent &&
+            self.edge_status != Planned &&
+            self.edge_status != Drifted &&
+            self.conformance_ok &&
+            (!self.playbook_strict || self.playbook_satisfied)
+        );
+        Self {
+            ..self,
+            card_status: Review,
+        }
+    }
+
+    // MoveForced skips only ReviewFreshness; ontology, conformance, and playbook stay enforced.
+    action move_forced_to_review(self) -> State {
+        require self.card_status == Doing;
+        let bypass_ws = BUG_SECONDARY_WS_SKIPS_ONTO && self.ws == WsSecondary;
+        let bypass_optin = BUG_OPTIN_ONLY_RULES && !self.manual_rule_declared;
+        let enforce_onto = self.diff_touches_critical && !bypass_ws && !bypass_optin && !BUG_MOVE_FORCED_SKIPS_ONTO;
+        require !enforce_onto || (
+            self.derived_rule_attached &&
+            self.edge_status != Absent &&
+            self.edge_status != Planned &&
+            self.edge_status != Drifted &&
+            self.conformance_ok &&
+            (!self.playbook_strict || self.playbook_satisfied)
+        );
+        Self {
+            ..self,
+            card_status: Review,
+        }
+    }
+
+    action judge_verify(self) -> State {
+        require self.card_status == Review;
+        let actor = one_of({ Judge, Human });
+        let fresh_impl = self.edge_status == Implemented && self.edge_hash == self.sym_hash;
+        Self {
+            ..self,
+            judge_verified: true,
+            waiver_actor: if self.formal_drift_waived { self.waiver_actor } else { actor },
+            edge_status: if fresh_impl { Verified } else { self.edge_status },
+        }
+    }
+
+    action move_to_tested(self) -> State {
+        require self.card_status == Review;
+        require self.judge_verified;
+        require !self.formal_drift || (self.formal_drift_waived && (BUG_AUTHOR_SELF_WAIVE || self.waiver_actor != Author));
+        Self {
+            ..self,
+            card_status: Tested,
+        }
+    }
+
+    action reopen_to_doing(self) -> State {
+        require self.card_status == Review || self.card_status == Tested;
+        Self {
+            ..self,
+            card_status: Doing,
+            judge_verified: false,
+        }
+    }
+
+    action clear_drift_and_done(self) -> State {
+        require self.card_status == Tested;
+        let bypass_ws = BUG_SECONDARY_WS_SKIPS_ONTO && self.ws == WsSecondary;
+        let bypass_optin = BUG_OPTIN_ONLY_RULES && !self.manual_rule_declared;
+        let enforce_onto = self.diff_touches_critical && !bypass_ws && !bypass_optin && !BUG_CLEAR_DRIFT_WITHOUT_JUDGE;
+        require !enforce_onto || (
+            self.judge_verified &&
+            self.edge_status == Verified &&
+            self.edge_hash == self.sym_hash
+        );
+        Self {
+            ..self,
+            card_status: Done,
+        }
+    }
+
+    action done_idle(self) -> State {
+        require self.card_status == Done;
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            self.groom(),
+            self.ready_card(),
+            self.start_doing(),
+            self.write_code_file(),
+            self.external_symbol_drift(),
+            self.implement_and_check(),
+            self.waive_formal_drift(),
+            self.move_to_review(),
+            self.move_forced_to_review(),
+            self.judge_verify(),
+            self.move_to_tested(),
+            self.reopen_to_doing(),
+            self.clear_drift_and_done(),
+            self.done_idle(),
+        }
+    }
+
+    fn no_code_write_without_doing(self) -> Bool {
+        !self.wrote_code_without_doing
+    }
+
+    fn no_author_self_waive(self) -> Bool {
+        self.formal_drift_waived ==> self.waiver_actor != Author
+    }
+
+    fn review_gate_enforced(self, next: State) -> Bool {
+        (self.card_status != Review && next.card_status == Review && self.diff_touches_critical) ==> (
+            self.derived_rule_attached &&
+            self.edge_status != Absent &&
+            self.edge_status != Planned &&
+            self.edge_status != Drifted &&
+            self.conformance_ok &&
+            (!self.playbook_strict || self.playbook_satisfied)
+        )
+    }
+
+    fn tested_gate_enforced(self, next: State) -> Bool {
+        (self.card_status != Tested && next.card_status == Tested) ==> (
+            self.judge_verified &&
+            (!self.formal_drift || (self.formal_drift_waived && self.waiver_actor != Author))
+        )
+    }
+
+    fn done_gate_enforced(self, next: State) -> Bool {
+        (self.card_status != Done && next.card_status == Done && self.diff_touches_critical) ==> (
+            self.judge_verified &&
+            self.edge_status == Verified &&
+            self.edge_hash == self.sym_hash
+        )
+    }
+}
+
+model safe_all_ws {
+    const BUG_SECONDARY_WS_SKIPS_ONTO = false;
+    const BUG_OPTIN_ONLY_RULES = false;
+    const BUG_AUTHOR_SELF_WAIVE = false;
+    const BUG_MOVE_FORCED_SKIPS_ONTO = false;
+    const BUG_FILE_WRITE_WITHOUT_DOING = false;
+    const BUG_CLEAR_DRIFT_WITHOUT_JUDGE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [State::no_code_write_without_doing, State::no_author_self_waive];
+    step_properties = [State::review_gate_enforced, State::tested_gate_enforced, State::done_gate_enforced];
+    deadlock = false;
+}
+
+model bug_secondary_ws {
+    ..safe_all_ws;
+    const BUG_SECONDARY_WS_SKIPS_ONTO = true;
+    expect = step_property(State::review_gate_enforced);
+}
+
+model bug_optin_only {
+    ..safe_all_ws;
+    const BUG_OPTIN_ONLY_RULES = true;
+    expect = step_property(State::review_gate_enforced);
+}
+
+model bug_author_self_waive {
+    ..safe_all_ws;
+    const BUG_AUTHOR_SELF_WAIVE = true;
+    expect = invariant(State::no_author_self_waive);
+}
+
+model bug_move_forced {
+    ..safe_all_ws;
+    const BUG_MOVE_FORCED_SKIPS_ONTO = true;
+    expect = step_property(State::review_gate_enforced);
+}
+
+model bug_file_write_no_doing {
+    ..safe_all_ws;
+    const BUG_FILE_WRITE_WITHOUT_DOING = true;
+    expect = invariant(State::no_code_write_without_doing);
+}
+
+model bug_clear_drift_blind {
+    ..safe_all_ws;
+    const BUG_CLEAR_DRIFT_WITHOUT_JUDGE = true;
+    expect = step_property(State::done_gate_enforced);
+}

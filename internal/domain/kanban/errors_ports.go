@@ -43,6 +43,10 @@ var (
 	// an explicit human actor; agents must not self-approve epics.
 	ErrApprovalRequired = errors.New("kanban: epic approval requires an explicit human actor")
 
+	// ErrSelfWaiveForbidden is returned when the author agent tries to self-waive
+	// a gate, waive formal drift, or clear ontology drift on its own card.
+	ErrSelfWaiveForbidden = errors.New("kanban: author cannot self-waive or self-verify own card")
+
 	// ErrDependencyOpen is returned when a card is started while one of its
 	// declared dependencies has not yet reached done.
 	ErrDependencyOpen = errors.New("kanban: card has unresolved dependencies")

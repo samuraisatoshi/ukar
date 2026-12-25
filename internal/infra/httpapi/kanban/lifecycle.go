@@ -1,6 +1,7 @@
 package kbhttp
 
 import (
+	"context"
 	"fmt"
 	"log/slog"
 	"net/http"
@@ -34,6 +35,7 @@ func (h *KanbanHandlers) registerLifecycle(mux *http.ServeMux) {
 	mux.HandleFunc("POST /tools/kanban.gate-pass", shape.Mutation(h.handleGatePass, h.gateReceipt(kanban.GatePassed)))
 	mux.HandleFunc("POST /tools/kanban.gate-fail", shape.Mutation(h.handleGateFail, h.gateReceipt(kanban.GateFailed)))
 	mux.HandleFunc("POST /tools/kanban.gate-skip", shape.Mutation(h.handleGateSkip, h.gateReceipt(kanban.GateSkipped)))
+	mux.HandleFunc("POST /tools/kanban.card-waive-formal-drift", h.handleCardWaiveFormalDrift)
 }
 
 // ---------------------------------------------------------------------------
@@ -246,6 +248,7 @@ type gateReq struct {
 	Phase    string `json:"phase"`
 	Name     string `json:"name"`
 	Evidence string `json:"evidence"`
+	Actor    string `json:"actor,omitempty"`
 }
 
 func (h *KanbanHandlers) handleNextStep(w http.ResponseWriter, r *http.Request) {
@@ -399,6 +402,29 @@ func (h *KanbanHandlers) handleGateFail(w http.ResponseWriter, r *http.Request) 
 	h.finishGate(w, h.govSvc(r).FailGate(r.Context(), req.CardID, req.Phase, req.Name, req.Evidence))
 }
 
+type skipGateWithActorSvc interface {
+	SkipGateWithActor(ctx context.Context, cardID, phase, name, actor, justification string) error
+}
+
+type waiveFormalDriftSvc interface {
+	WaiveFormalDrift(ctx context.Context, cardID, actor, reason string) error
+}
+
+func (h *KanbanHandlers) resolveVerifiedActor(r *http.Request, bodyActor string) string {
+	if h.actorFromCtx != nil {
+		if actor := strings.TrimSpace(h.actorFromCtx(r.Context())); actor != "" {
+			return actor
+		}
+	}
+	if sid := strings.TrimSpace(r.Header.Get("X-Ukar-Session-ID")); sid != "" {
+		return sid
+	}
+	if ag := strings.TrimSpace(r.Header.Get("X-Ukar-Agent")); ag != "" {
+		return ag
+	}
+	return strings.TrimSpace(bodyActor)
+}
+
 func (h *KanbanHandlers) handleGateSkip(w http.ResponseWriter, r *http.Request) {
 	req, ok := decodeGate(w, r)
 	if !ok {
@@ -407,7 +433,41 @@ func (h *KanbanHandlers) handleGateSkip(w http.ResponseWriter, r *http.Request) 
 	if !auditGroomingOverride(w, r, "skip", req) {
 		return
 	}
-	h.finishGate(w, h.govSvc(r).SkipGate(r.Context(), req.CardID, req.Phase, req.Name, req.Evidence))
+	actor := h.resolveVerifiedActor(r, req.Actor)
+	gov := h.govSvc(r)
+	if sa, ok := gov.(skipGateWithActorSvc); ok {
+		h.finishGate(w, sa.SkipGateWithActor(r.Context(), req.CardID, req.Phase, req.Name, actor, req.Evidence))
+		return
+	}
+	h.finishGate(w, gov.SkipGate(r.Context(), req.CardID, req.Phase, req.Name, req.Evidence))
+}
+
+func (h *KanbanHandlers) handleCardWaiveFormalDrift(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		CardID      string `json:"card_id"`
+		Reason      string `json:"reason"`
+		Actor       string `json:"actor,omitempty"`
+		WorkspaceID string `json:"workspace_id,omitempty"`
+	}
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	if strings.TrimSpace(req.CardID) == "" || strings.TrimSpace(req.Reason) == "" {
+		httputil.WriteError(w, http.StatusBadRequest, "card_id and reason are required")
+		return
+	}
+	actor := h.resolveVerifiedActor(r, req.Actor)
+	svc := h.cardSvcFor(r, req.WorkspaceID)
+	ws, ok := svc.(waiveFormalDriftSvc)
+	if !ok {
+		httputil.WriteError(w, http.StatusNotImplemented, "formal drift waiver not configured")
+		return
+	}
+	if err := ws.WaiveFormalDrift(r.Context(), req.CardID, actor, req.Reason); err != nil {
+		httputil.WriteError(w, kanbanErr(err), err.Error())
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "card_id": req.CardID, "actor": actor})
 }
 
 func auditGroomingOverride(w http.ResponseWriter, r *http.Request, action string, req gateReq) bool {
