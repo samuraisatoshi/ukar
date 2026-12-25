@@ -11,3 +11,5 @@ description: Compact UKAR SDLC front-door. Run kanban_next-step first.
 4. Pass `workspace_id` outside a workspace root.
 5. Read `ukar://worker-contract`; do reversible in-scope work.
 6. After compaction run `context.compact-resume`; log dead ends via `context.failed-attempt-record`.
+7. Think -> plan -> validate first: use Spock (`formal-spec_*`) for algorithms/FSMs/concurrency.
+8. Load `workspace_kb`/`workspace_tip` session-load and search them before non-trivial work.

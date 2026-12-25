@@ -21,14 +21,16 @@
     "Intent": "review",
     "ToStatus": "review",
     "Description": "Submit work for review.",
-    "Blocked": false
+    "Blocked": false,
+    "methodology_hint": "Think -\u003e plan -\u003e validate before coding. Query workspace_kb-search and workspace_tip-search."
   },
   "doing_with_failed_approach_words": {
     "Intent": "review",
     "ToStatus": "review",
     "Description": "Submit work for review.",
     "Blocked": false,
-    "kb_hint": "Esta card documenta tentativas/abordagens — considere capturar as decisões de design no KB via workspace_kb-add."
+    "kb_hint": "Esta card documenta tentativas/abordagens — considere capturar as decisões de design no KB via workspace_kb-add.",
+    "methodology_hint": "Think -\u003e plan -\u003e validate before coding. Query workspace_kb-search and workspace_tip-search."
   },
   "done": {
     "Intent": "none",
@@ -44,7 +46,8 @@
     "tool": "kanban.grooming-validate",
     "args": {
       "card_id": "CD-GOLDEN-1"
-    }
+    },
+    "methodology_hint": "Think -\u003e plan -\u003e validate before coding. Query workspace_kb-search and workspace_tip-search."
   },
   "grooming_groomed_by_scope_doc": {
     "Intent": "grooming-validate",
@@ -54,13 +57,15 @@
     "tool": "kanban.grooming-validate",
     "args": {
       "card_id": "CD-GOLDEN-1"
-    }
+    },
+    "methodology_hint": "Think -\u003e plan -\u003e validate before coding. Query workspace_kb-search and workspace_tip-search."
   },
   "grooming_not_groomed": {
     "Intent": "groom",
     "ToStatus": "grooming",
     "Description": "Link a scope doc and add at least 2 acceptance criteria before readying.",
-    "Blocked": true
+    "Blocked": true,
+    "methodology_hint": "Think -\u003e plan -\u003e validate before coding. Query workspace_kb-search and workspace_tip-search."
   },
   "grooming_with_passed_gate": {
     "Intent": "ready",
@@ -78,19 +83,22 @@
     "Intent": "prepare",
     "ToStatus": "doing",
     "Description": "Cannot start: kanban: card must be assigned to a sprint before doing",
-    "Blocked": true
+    "Blocked": true,
+    "methodology_hint": "Think -\u003e plan -\u003e validate before coding. Query workspace_kb-search and workspace_tip-search."
   },
   "ready_groomed_sprint_agent": {
     "Intent": "implement",
     "ToStatus": "doing",
     "Description": "Pre-conditions met — move to doing and begin work.",
-    "Blocked": false
+    "Blocked": false,
+    "methodology_hint": "Think -\u003e plan -\u003e validate before coding. Query workspace_kb-search and workspace_tip-search."
   },
   "ready_not_groomed": {
     "Intent": "prepare",
     "ToStatus": "doing",
     "Description": "Cannot start: kanban: card is not groomed (needs \u003e= 2 criteria; enrich the card description (\u003e= 280 chars) or attach a scope doc justified by the vault-ssot-policy)",
-    "Blocked": true
+    "Blocked": true,
+    "methodology_hint": "Think -\u003e plan -\u003e validate before coding. Query workspace_kb-search and workspace_tip-search."
   },
   "review": {
     "Intent": "verify",

@@ -2,7 +2,7 @@
 # UKAR Reference Harness Trees
 
 These files are compiled from two canonical sources:
-- `internal/infra/mcphttp/catalog/tool-catalog.json` (version `1.15.0`)
+- `internal/infra/mcphttp/catalog/tool-catalog.json` (version `1.15.1`)
 - `scripts/lib/harness-templates.js` and `scripts/register-all.js`
 
 Catalog summary: 8 SDLC prompts, 6 static resources, 9 MCP profiles.

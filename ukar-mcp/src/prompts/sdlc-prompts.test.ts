@@ -30,6 +30,9 @@ describe("front-door instructions and SDLC prompts (CD-SWARM-04)", () => {
     expect(FRONTDOOR_INSTRUCTIONS).toContain("doing");
     expect(FRONTDOOR_INSTRUCTIONS).toContain("measured");
     expect(FRONTDOOR_INSTRUCTIONS).toContain("two consecutive failures");
+    expect(FRONTDOOR_INSTRUCTIONS).toContain("Spock");
+    expect(FRONTDOOR_INSTRUCTIONS).toContain("formal-spec");
+    expect(FRONTDOOR_INSTRUCTIONS).toContain("workspace_kb");
   });
 
   it("attaches initialization instructions on every MCP profile", () => {

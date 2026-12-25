@@ -12,7 +12,7 @@
     "kanban_sprint-list",
     "rag_oracle-search"
   ],
-  "instructions": "UKAR SDLC Front Door (STE100):\n1. Card gate: call kanban_next-step first; edit no file unless a card and cardtask are doing.\n2. Search before read: use domainmap_rag-search, then file_read-section; prefer typed UKAR tools.\n3. On-demand depth: read ukar://agents, ukar://playbooks/{type}, ukar://principles/{id}, ukar://output-policy.\n4. Evidence: label claims measured, inferred, or guess; only measured proves work done.\n5. Failures: after two consecutive failures, stop and test a new root premise before retrying.",
+  "instructions": "UKAR SDLC Front Door (STE100):\n1. Gate: call kanban_next-step first; edit only with a card+cardtask doing.\n2. Context: load workspace_kb/tip-session-load; search domainmap_rag-search, workspace_kb/tip-search, then file_read-section.\n3. Think->plan->validate first: use Spock formal-spec_* for algorithms, FSMs, or concurrency before coding.\n4. Depth: read ukar://agents, ukar://playbooks/{type}, ukar://principles/{id}, ukar://output-policy.\n5. Evidence: tag claims measured, inferred, or guess; only measured proves done.\n6. Failures: after two consecutive failures, test a new premise.",
   "playbooks": {
     "bug-fix": "# Playbook: bug-fix\n1. repro-before-fix (required): Reproduce the failure with a failing test or trace before patching.\n2. minimal-fix (required): Fix the root cause without unrelated refactoring.\n3. real-surface-proof (required, evidence=measured): Confirm reproduction passes on the real surface.\n4. principle-citation (required): Cite at least one principle and the decision it changed.",
     "feature": "# Playbook: feature\n1. ontology-scope-check (required): Verify scope doc, criteria, and ontology capability links.\n2. vertical-slice (required): Implement minimal hexagonal slice with unit tests.\n3. real-surface-proof (required, evidence=measured): Verify running binary, endpoint, or CLI.\n4. principle-citation (required): Cite at least one principle and the decision it changed.",
@@ -2171,7 +2171,7 @@
     "system": "ukar-system",
     "workspace": "ukar-workspace"
   },
-  "server_version": "1.15.0",
+  "server_version": "1.15.1",
   "static_resources": [
     {
       "description": "Canonical UKAR governance, MCP topology, kanban lifecycle and guardrails (on-demand depth).",

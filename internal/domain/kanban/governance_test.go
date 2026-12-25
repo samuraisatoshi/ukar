@@ -1,6 +1,7 @@
 package kanban
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -117,5 +118,27 @@ func TestNewCardValidation(t *testing.T) {
 	}
 	if _, err := NewCard("CD-1", "", "t", "", "bogus", now, nil); err != ErrInvalidPriority {
 		t.Errorf("want ErrInvalidPriority, got %v", err)
+	}
+}
+
+func TestNextStep_MethodologyHint(t *testing.T) {
+	simple := Card{ID: "C-1", Title: "Update button color", Status: StatusDoing}
+	act := NextStep(simple)
+	if act.MethodologyHint == "" || !strings.Contains(act.MethodologyHint, "workspace_kb-search") {
+		t.Fatalf("expected KB/tip methodology hint, got %q", act.MethodologyHint)
+	}
+	if strings.Contains(act.MethodologyHint, "Spock") {
+		t.Fatalf("did not expect Spock hint on simple UI card, got %q", act.MethodologyHint)
+	}
+
+	algo := Card{ID: "C-2", Title: "Design retry FSM and lock protocol", Status: StatusGrooming}
+	actAlgo := NextStep(algo)
+	if !strings.Contains(actAlgo.MethodologyHint, "Spock") || !strings.Contains(actAlgo.MethodologyHint, "formal-spec") {
+		t.Fatalf("expected Spock formal-spec hint on algorithmic card, got %q", actAlgo.MethodologyHint)
+	}
+
+	done := Card{ID: "C-3", Title: "Algorithm done", Status: StatusDone}
+	if got := NextStep(done).MethodologyHint; got != "" {
+		t.Fatalf("expected empty methodology hint on terminal card, got %q", got)
 	}
 }

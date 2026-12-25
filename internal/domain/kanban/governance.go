@@ -1,5 +1,7 @@
 package kanban
 
+import "strings"
+
 // transitions is the canonical card-status finite-state machine. It maps each
 // status to the set of statuses reachable in a single move. Terminal states
 // (done, discarded) map to an empty set. The table is the single source of
@@ -77,6 +79,36 @@ type Action struct {
 	Principles []string `json:"principles,omitempty"`
 	// OntologyBrief delivers proactive domain knowledge for the card when available.
 	OntologyBrief string `json:"ontology_brief,omitempty"`
+	// MethodologyHint reminds agents to plan, check KB/tips, and model algorithms in Spock (v1.15.1).
+	MethodologyHint string `json:"methodology_hint,omitempty"`
+}
+
+var formalSpecKeywords = []string{
+	"algorithm", "algoritmo", "fsm", "state machine", "concurren", "deadlock",
+	"protocol", "consensus", "lock", "retry", "scheduler", "routing", "parser",
+}
+
+func needsFormalSpecHint(c Card) bool {
+	hay := strings.ToLower(c.Title + " " + c.Description)
+	for _, kw := range formalSpecKeywords {
+		if strings.Contains(hay, kw) {
+			return true
+		}
+	}
+	return false
+}
+
+func methodologyHintFor(c Card) string {
+	switch c.Status {
+	case StatusGrooming, StatusReady, StatusDoing:
+		base := "Think -> plan -> validate before coding. Query workspace_kb-search and workspace_tip-search."
+		if needsFormalSpecHint(c) {
+			return base + " Non-blocking notice: this card mentions algorithm/FSM/protocol/concurrency logic — consider validating it with a Spock formal spec (formal-spec_*) first."
+		}
+		return base
+	default:
+		return ""
+	}
 }
 
 // NextStep returns the recommended governance action for a card given its
@@ -90,25 +122,30 @@ func NextStep(c Card) Action {
 	case StatusGrooming:
 		if !c.IsGroomed() {
 			return Action{Intent: "groom", ToStatus: StatusGrooming, Blocked: true,
-				Description: "Link a scope doc and add at least 2 acceptance criteria before readying."}
+				Description:     "Link a scope doc and add at least 2 acceptance criteria before readying.",
+				MethodologyHint: methodologyHintFor(c)}
 		}
 		return Action{
-			Intent:      "grooming-validate",
-			ToStatus:    StatusGrooming,
-			Description: "Run grooming-validate to classify complexity and check AC quality.",
-			Tool:        "kanban.grooming-validate",
-			Args:        map[string]string{"card_id": c.ID},
+			Intent:          "grooming-validate",
+			ToStatus:        StatusGrooming,
+			Description:     "Run grooming-validate to classify complexity and check AC quality.",
+			Tool:            "kanban.grooming-validate",
+			Args:            map[string]string{"card_id": c.ID},
+			MethodologyHint: methodologyHintFor(c),
 		}
 	case StatusReady:
 		if ok, err := c.ReadyForDoing(); !ok {
 			return Action{Intent: "prepare", ToStatus: StatusDoing, Blocked: true,
-				Description: "Cannot start: " + err.Error()}
+				Description:     "Cannot start: " + err.Error(),
+				MethodologyHint: methodologyHintFor(c)}
 		}
 		return Action{Intent: "implement", ToStatus: StatusDoing,
-			Description: "Pre-conditions met — move to doing and begin work."}
+			Description:     "Pre-conditions met — move to doing and begin work.",
+			MethodologyHint: methodologyHintFor(c)}
 	case StatusDoing:
 		return Action{Intent: "review", ToStatus: StatusReview,
-			Description: "Submit work for review."}
+			Description:     "Submit work for review.",
+			MethodologyHint: methodologyHintFor(c)}
 	case StatusReview:
 		return Action{Intent: "verify", ToStatus: StatusTested,
 			Description: "Review passed — move to tested and run verification."}
