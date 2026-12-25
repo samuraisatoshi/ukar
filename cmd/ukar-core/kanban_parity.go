@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+
 	"github.com/jackc/pgx/v5/pgxpool"
 	kbapp "github.com/samuraisatoshi/ukar/internal/app/kanban"
 	"github.com/samuraisatoshi/ukar/internal/domain/kanban"
@@ -59,4 +61,19 @@ func applyGovernanceParity(gov *kbapp.GovernanceService, dd dataDeps, wsID strin
 		gov = gov.WithToolIntegrity(dd.toolIntegrity, wsID)
 	}
 	return gov
+}
+
+type pgDoingCardChecker struct {
+	pool *pgxpool.Pool
+}
+
+func (c pgDoingCardChecker) HasDoingCard(ctx context.Context, workspaceID string) (bool, error) {
+	if c.pool == nil {
+		return false, nil
+	}
+	cards, err := postgres.NewPgCardRepo(c.pool, workspaceID).ListCards(ctx, kanban.CardFilter{Status: kanban.StatusDoing})
+	if err != nil {
+		return false, err
+	}
+	return len(cards) > 0, nil
 }

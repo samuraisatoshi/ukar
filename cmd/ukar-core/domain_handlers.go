@@ -108,7 +108,8 @@ func buildDomainHandlers(deps coreDeps) domainHandlerSet {
 
 	fmWrite := vaulthttp.NewFileManagerWriteHandlers(postgres.NewWorkspaceRootResolver(wsRepo)).
 		WithGroupRoots(fileRoots).
-		WithDomainMapLookup(domainMapLookup)
+		WithDomainMapLookup(domainMapLookup).
+		WithDoingCardGate(pgDoingCardChecker{pool: deps.pool})
 	fmWrite.RAGSyncer = ragSyncer
 	fmJYT := vaulthttp.NewFileFormatJYTHandlers()
 	fmJYT.RAGSyncer = ragSyncer

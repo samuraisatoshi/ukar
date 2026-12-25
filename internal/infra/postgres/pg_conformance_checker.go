@@ -227,6 +227,15 @@ WHERE e.workspace_id = $1
       FROM dm_relations r
       WHERE r.workspace_id = $1
         AND (r.from_fqn = e.fqn OR r.to_fqn = e.fqn)
+  )
+  AND NOT (
+      e.kind = 'method' AND EXISTS (
+          SELECT 1
+          FROM dm_relations ir
+          WHERE ir.workspace_id = $1
+            AND ir.kind = 'implements'
+            AND ir.from_fqn = regexp_replace(e.fqn, '\.[^.]+$', '')
+      )
   )`
 
 	rows, err := c.pool.Query(ctx, q, workspaceID)

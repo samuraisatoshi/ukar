@@ -288,6 +288,19 @@ func TestGoExtractor_TypeCheck_ImplementsRelation_MarkedVerified(t *testing.T) {
 	if !found {
 		t.Fatal("expected implements relation testmod/pkgb.Worker → testmod/pkga.Doer not found")
 	}
+	var methodEdge bool
+	for _, r := range res.Relations {
+		if r.From == "testmod/pkgb.Worker.Do" && r.To == "testmod/pkga.Doer.Do" && r.Kind == domainmap.RelationKindImplements {
+			methodEdge = true
+			if r.Metadata[domainmap.MetadataKeyVerifiedBy] != domainmap.VerifiedByTypeCheck {
+				t.Errorf("method implements edge must be marked %q=%q, got Metadata=%v",
+					domainmap.MetadataKeyVerifiedBy, domainmap.VerifiedByTypeCheck, r.Metadata)
+			}
+		}
+	}
+	if !methodEdge {
+		t.Fatal("expected method-level implements relation testmod/pkgb.Worker.Do → testmod/pkga.Doer.Do not found")
+	}
 }
 
 func TestGoExtractor_TypeCheck_CallsRelations(t *testing.T) {

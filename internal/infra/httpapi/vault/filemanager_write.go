@@ -30,8 +30,15 @@ type FileManagerWriteHandlers struct {
 	// symbolLookup (Tier 2, LSP, unchanged single-line behaviour).
 	domainMapLookup filemanager.DomainMapLookupFn
 	RAGSyncer       filemanager.RAGSyncer
+	doingChecker    DoingCardChecker
 	// fingerprint reads hash and lines after a write; nil uses filemanager.Fingerprint (test seam).
 	fingerprint func(absPath string) (string, int, error)
+}
+
+// WithDoingCardGate enables server-side doing-card enforcement for code writes (ADR-018).
+func (h *FileManagerWriteHandlers) WithDoingCardGate(c DoingCardChecker) *FileManagerWriteHandlers {
+	h.doingChecker = c
+	return h
 }
 
 // WithGroupRoots wires the group-aware roots resolver (CD-FSGRP-A1). Returns the
@@ -198,6 +205,9 @@ func (h *FileManagerWriteHandlers) handleCreate(w http.ResponseWriter, r *http.R
 		httputil.WriteError(w, http.StatusForbidden, "path traversal or unsafe path rejected")
 		return
 	}
+	if !h.checkDoingCardGate(w, r, abs) {
+		return
+	}
 	pre := h.preLines(f, abs)
 	result, err := filemanager.CreateFile(abs, req.Type, req.Sections, req.Overwrite)
 
@@ -233,6 +243,9 @@ func (h *FileManagerWriteHandlers) handleEditLines(w http.ResponseWriter, r *htt
 		httputil.WriteError(w, http.StatusBadRequest, "invalid or unsafe path")
 		return
 	}
+	if !h.checkDoingCardGate(w, r, abs) {
+		return
+	}
 	pre := h.preLines(f, abs)
 	result, err := filemanager.EditLines(abs, req.StartLine, req.EndLine, req.NewContent, req.ExpectedFirstLine, req.ExpectedLastLine)
 	if err != nil {
@@ -262,6 +275,9 @@ func (h *FileManagerWriteHandlers) handleEditSymbol(w http.ResponseWriter, r *ht
 	abs, ok := h.safeFMWFor(r, req.Path)
 	if !ok {
 		httputil.WriteError(w, http.StatusBadRequest, "invalid or unsafe path")
+		return
+	}
+	if !h.checkDoingCardGate(w, r, abs) {
 		return
 	}
 	pre := h.preLines(f, abs)
@@ -312,6 +328,9 @@ func (h *FileManagerWriteHandlers) sectionWrite(w http.ResponseWriter, r *http.R
 		httputil.WriteError(w, http.StatusBadRequest, "invalid or unsafe path")
 		return
 	}
+	if !h.checkDoingCardGate(w, r, abs) {
+		return
+	}
 	pre := h.preLines(f, abs)
 	result, err := op(abs, req.Heading, req.Content)
 	if err != nil {
@@ -339,6 +358,9 @@ func (h *FileManagerWriteHandlers) handleAddHeading(w http.ResponseWriter, r *ht
 		httputil.WriteError(w, http.StatusBadRequest, "invalid or unsafe path")
 		return
 	}
+	if !h.checkDoingCardGate(w, r, abs) {
+		return
+	}
 	pre := h.preLines(f, abs)
 	if err := filemanager.AddHeading(abs, req.Heading, req.Level, req.Content); err != nil {
 		httputil.WriteError(w, http.StatusBadRequest, err.Error())
@@ -363,6 +385,9 @@ func (h *FileManagerWriteHandlers) handleAddBullet(w http.ResponseWriter, r *htt
 	abs, ok := h.safeFMWFor(r, req.Path)
 	if !ok {
 		httputil.WriteError(w, http.StatusBadRequest, "invalid or unsafe path")
+		return
+	}
+	if !h.checkDoingCardGate(w, r, abs) {
 		return
 	}
 	pre := h.preLines(f, abs)
@@ -408,6 +433,9 @@ func (h *FileManagerWriteHandlers) handleDelete(w http.ResponseWriter, r *http.R
 		return
 	}
 	defer c.Close()
+	if !h.checkDoingCardGate(w, r, filepath.Join(c.Root.Name(), c.Rel)) {
+		return
+	}
 	if err := c.Root.Remove(c.Rel); err != nil {
 		if os.IsNotExist(err) {
 			httputil.WriteError(w, http.StatusNotFound, "file not found")
@@ -447,6 +475,9 @@ func (h *FileManagerWriteHandlers) handleMove(w http.ResponseWriter, r *http.Req
 		return
 	}
 	defer c.Close()
+	if !h.checkDoingCardGate(w, r, filepath.Join(c.Root.Name(), c.Rel), filepath.Join(c.Root.Name(), relTo)) {
+		return
+	}
 	if dir := filepath.Dir(relTo); dir != "." {
 		if err := c.Root.MkdirAll(dir, 0o755); err != nil {
 			httputil.WriteError(w, http.StatusBadRequest, "invalid or unsafe to path")
