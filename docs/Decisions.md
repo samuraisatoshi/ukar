@@ -49,13 +49,13 @@ Repeated failures and context compaction cause agents to repeat dead-end approac
 
 ## ADR-016 — Native-subagent default swarm, multi-workspace isolation, and dual-mode external worker factories
 Audit of Ukar `v1.13.0` (`CD-AGENTS-SWARM-REVIEW-01`) identified these defects in the swarm and `agents-per-domain` control plane:
-- `NormalizeRuntimeKind("")` (`internal/domain/swarm/runtime.go:46-50`) defaults to `opencode`, and `StartWorkerWith` (`internal/app/swarm/worker_start.go:64-75`) starts an external backend even when no prompt is supplied.
-- `handleStart` (`internal/infra/httpapi/kanban/swarm_json.go:48-85`) discards the provisioned worktree directory and returns only `{"status":"started"}`.
-- `register_kanban.go:367-415` and `register_swarm.go:30-135` bind `swarmRepoPath` and `workspaceID` at daemon boot rather than resolving the request workspace.
-- `SwarmObservabilityHandlers` (`cmd/ukar-core/register_kanban.go:414`) wires directly to `opencodeSupervisor` and `opencodeAdapter` instead of `swarmRouter`.
-- `swarmacp.Supervisor` (`internal/infra/swarmacp/supervisor.go:175`) invokes `grok agent serve --bind <addr> --secret <token>` with HTTP `GET /health`. Live probing of `grok 2.0.21` failed in `598 ms` with: ``Error: `grok agent serve` needs the native build of grok, but `grok agent stdio` works on this build``.
-- LaunchAgent daemons run with minimal `PATH`, causing external CLIs in standard user directories (such as Homebrew or `~/.local/bin`) to report as missing unless the binary resolver searches both `PATH` and standard user bin directories.
-- `agent.launch-domain` (`internal/infra/httpapi/agents/ops_extended.go:205-261`) is a stub with a hardcoded model allowlist (`agentOpsAllowedModels`, lines 21-25). `SpawnForCapability` (`internal/app/agentregistry/scheduler.go:61-90`) persists phantom `http://localhost:9000` rows in `agent_instances`.
+- `NormalizeRuntimeKind("")` (`internal/domain/swarm/runtime.go:46-50`) defaults to `opencode`. `StartWorkerWith` (`internal/app/swarm/worker_start.go:63-71`) starts an external backend even when no prompt is supplied.
+- `handleStart` (`internal/infra/httpapi/kanban/swarm_json.go:48-88`) discards the provisioned worktree directory and returns only `{"status":"started"}` (line `87`).
+- `cmd/ukar-core/register_kanban.go:367-415` and `cmd/ukar-core/register_swarm.go:30-136` bind `swarmRepoPath` and `workspaceID` at daemon boot rather than resolving the request workspace.
+- `SwarmObservabilityHandlers` (`cmd/ukar-core/register_kanban.go:413`) wires directly to `opencodeSupervisor` and `opencodeAdapter` instead of `swarmRouter`.
+- `swarmacp.Supervisor` (`internal/infra/swarmacp/supervisor.go:178`) invokes `grok agent serve --bind <addr> --secret <token>` and probes HTTP `GET /health` (`internal/infra/swarmacp/supervisor.go:248-263`). Live probing of `grok 2.0.21` failed in `598 ms` with: ``Error: `grok agent serve` needs the native build of grok, but `grok agent stdio` works on this build``.
+- LaunchAgent daemons run with minimal `PATH`. External CLIs in standard user directories (such as Homebrew or `~/.local/bin`) report as missing unless the binary resolver searches both `PATH` and standard user bin directories.
+- `agent.launch-domain` (`internal/infra/httpapi/agents/ops_extended.go:218-262`) is a stub with a hardcoded model allowlist (`agentOpsAllowedModels`, lines `22-26`). `SpawnForCapability` (`internal/app/agentregistry/scheduler.go:61-90`) persists phantom `http://localhost:9000` rows in `agent_instances`.
 - `SquadHandlers` (`internal/infra/httpapi/agents/squad.go:12-182`) keeps squads in memory with no `workspace_id` scoping.
 
 A controlled Parabok campaign (`swarm-multi-factory`, verified with `ukar-cli plugin doctor --plugin parabok`) measured four hypotheses:
@@ -79,5 +79,5 @@ Note: `grok -p ... --output-format stream-json` was repeatedly canceled by the h
 3. Add a dual-mode `WorkerFactory` port starting with `native`, `grok`, and `gemini` (extensible to `claude`, `codex`, `opencode`):
    - **Local Auth mode:** ACP `stdio` (preferred) or headless CLI reusing the local signed-in session. Search `PATH` plus standard user bin directories.
    - **API Key mode:** Pure-Go xAI Responses API (remote MCP) and Gemini API clients connected to `/mcp/v1/stream` with ephemeral `ukar_bot_*` bearer tokens scoped to one `(workspace_id, worker_id, card_task_id)`. Store API keys strictly in the OS keyring (`shared.MaskedValue` in UI/logs), preserving ADR-003 (`CGO_ENABLED=0`, no Python or Node embedded in `ukar-core`).
-4. Add a `Workers & Factories` configuration panel in `ukar-web` and `ukar-cli provider <list|configure|test|revoke>` to probe local auth status, store write-only API keys, and assign factories per workspace/role (enabling multi-factory `Author != Judge` audits).
-5. Persist `squad_*` in PostgreSQL scoped by `workspace_id`. Change `agent.spawn` to return a native profile brief without creating phantom `localhost:9000` rows when no external executor is configured. Mark `agent.launch-domain` and `agent.spawn-adk` as deprecated and keep `opencode`/`acp`/`cli`/`remote` opt-in.
+4. Add a `Workers & Factories` panel in `ukar-web` and `ukar-cli provider <list|configure|test|revoke>`. They probe local auth status, store write-only API keys, and assign factories per workspace and role. This enables multi-factory `Author != Judge` audits.
+5. Persist `squad_*` in PostgreSQL scoped by `workspace_id`. Return a native profile brief from `agent.spawn` without phantom `localhost:9000` rows when no external executor is configured. Mark `agent.launch-domain` and `agent.spawn-adk` as deprecated. Keep `opencode`, `acp`, `cli`, and `remote` opt-in.
