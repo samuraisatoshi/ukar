@@ -68,7 +68,7 @@ func (p *Prober) ProbeOne(ctx context.Context, d domain.FactoryDescriptor) domai
 		if path, err := look(name); err == nil {
 			st.HasLocalCLI = true
 			st.CLIPath = path
-			st.LocalAuthReady = checkLocalAuth(ctx, p.homeDir(), name, path)
+			st.LocalAuthReady = checkLocalAuth(ctx, p.homeDir(), p.HomeDir == "", name, path)
 			break
 		}
 	}
@@ -134,7 +134,8 @@ func hasAnyEnv(keys ...string) bool {
 }
 
 // checkLocalAuth performs a fast read-only auth check without printing or retaining PII.
-func checkLocalAuth(ctx context.Context, home, name, bin string) bool {
+// allowExec is false when Prober.HomeDir is overridden in tests so host CLIs are not invoked.
+func checkLocalAuth(ctx context.Context, home string, allowExec bool, name, bin string) bool {
 	cctx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	switch strings.ToLower(name) {
@@ -143,8 +144,7 @@ func checkLocalAuth(ctx context.Context, home, name, bin string) bool {
 		if hasAnyFile(home, filepath.Join(".grok", "auth.json")) {
 			return true
 		}
-		if home != "" {
-			// When HomeDir is overridden in tests, avoid probing the host's live CLI.
+		if !allowExec {
 			return false
 		}
 		cmd := exec.CommandContext(cctx, bin, "whoami") //nolint:gosec // resolved local binary

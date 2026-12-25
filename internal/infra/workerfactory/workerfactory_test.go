@@ -168,6 +168,18 @@ func TestProber_LocalAuthChecksForClaudeOpenCodeCodex(t *testing.T) {
 			t.Fatalf("%s with auth marker: expected ready_local_auth, got %+v", id, st)
 		}
 	}
+
+	// Regression: allowExec=true runs grok whoami even when home is non-empty; allowExec=false skips it.
+	fakeGrok := home + "/fake-grok.sh"
+	if err := os.WriteFile(fakeGrok, []byte("#!/bin/sh\necho 'Logged in'\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if !checkLocalAuth(context.Background(), home, true, "grok", fakeGrok) {
+		t.Fatal("expected grok whoami fallback to run when allowExec=true even with non-empty home")
+	}
+	if checkLocalAuth(context.Background(), home, false, "grok", fakeGrok) {
+		t.Fatal("expected grok whoami fallback to be skipped when allowExec=false")
+	}
 }
 
 func TestSDKClients_FailClosedWithoutBotTokenAndNoGeminiLeak(t *testing.T) {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 
 	"github.com/samuraisatoshi/ukar/internal/domain/swarm"
 )
@@ -52,7 +53,7 @@ func (s *SwarmService) StartWorkerWithResult(ctx context.Context, workerID, bran
 
 	prov := s.provisioner
 	if s.wsResolver != nil {
-		if opts.WorkspaceID == "" {
+		if strings.TrimSpace(opts.WorkspaceID) == "" {
 			return StartResult{}, fmt.Errorf("swarm start: workspace_id is required when workspace resolver is configured")
 		}
 		resolved, _, rerr := s.wsResolver.Resolve(ctx, opts.WorkspaceID)
