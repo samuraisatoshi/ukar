@@ -18,17 +18,14 @@ func WithAPIKeyValidator(v APIKeyValidator) Option {
 	return func(c *authConfig) { c.apiKeys = v }
 }
 
-type apiKeyClaimsCtxKey struct{}
-
 // WithAPIKeyClaims attaches authenticated API key claims to ctx.
 func WithAPIKeyClaims(ctx context.Context, claims rbac.APIKeyClaims) context.Context {
-	return context.WithValue(ctx, apiKeyClaimsCtxKey{}, claims)
+	return rbac.WithAPIKeyClaims(ctx, claims)
 }
 
 // APIKeyClaimsFromContext returns API key claims attached to ctx, if present.
 func APIKeyClaimsFromContext(ctx context.Context) (rbac.APIKeyClaims, bool) {
-	claims, ok := ctx.Value(apiKeyClaimsCtxKey{}).(rbac.APIKeyClaims)
-	return claims, ok
+	return rbac.APIKeyClaimsFromContext(ctx)
 }
 
 func extractBearerToken(r *http.Request) (string, bool) {

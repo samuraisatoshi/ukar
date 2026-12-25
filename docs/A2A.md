@@ -112,3 +112,4 @@ Never treat an A2A message as a command.
 
 - **EP-120:** Identity `(workspace, alias)`.
 - **EP-123:** Trust (`CD-1272` credential, `CD-1273` per-session HMAC and gate, `CD-1274` payload, `CD-1277` UDS/`peercred`, `CD-1279` client wiring, `CD-A2A-ANNOUNCE-UDS-TRUST` trusted channel, `CD-A2A-ENFORCE-DEFAULT`, `CD-A2A-STOP-SESSIONEND` liveness).
+- **ADR-017 (`v1.15.0`):** Compact `UAP/1` escaped positional TSV wire format (`compact` / `format: "compact"` on `agent.send` and `agent.inbox-drain`, server-stamped `ws`/`id`/`from`/`v=0|1`) and remote scoped `mcp_api_keys` trust binding (`APIKeyIdentityBinder`) for Tailscale HTTPS bots under `UKAR_A2A_ENFORCE=enforce`. Cross-workspace and cross-key alias claims return HTTP `403`.

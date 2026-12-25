@@ -38,11 +38,19 @@ type AgentSessionHandlers struct {
 	// gate authorizes the declared sender identity on agent.send (EP-123 W2,
 	// CD-1273). nil-safe: nil / enforcement-off = no behavioral change.
 	gate *appregistry.IdentityGate
+	// apiKeyBinder authorizes remote scoped mcp_api_keys on agent.send (ADR-017).
+	apiKeyBinder *APIKeyIdentityBinder
 }
 
 // WithIdentityGate wires the A2A identity gate for send (CD-1273). Chainable.
 func (h *AgentSessionHandlers) WithIdentityGate(g *appregistry.IdentityGate) *AgentSessionHandlers {
 	h.gate = g
+	return h
+}
+
+// WithAPIKeyBinder enables scoped remote API-key A2A authorization (ADR-017).
+func (h *AgentSessionHandlers) WithAPIKeyBinder(b *APIKeyIdentityBinder) *AgentSessionHandlers {
+	h.apiKeyBinder = b
 	return h
 }
 
@@ -94,12 +102,17 @@ type agentSendReq struct {
 	RoutingToken  string                       `json:"routing_token"`
 	Message       string                       `json:"message,omitempty"`  // backward-compat
 	Envelope      *appregistry.MessageEnvelope `json:"envelope,omitempty"`
+	Compact       *domain.CompactBody          `json:"compact,omitempty"`       // ADR-017 UAP/1 TSV body
+	WorkspaceID   string                       `json:"workspace_id,omitempty"`
+	FromAlias     string                       `json:"from_alias,omitempty"`
 	SenderSession string                       `json:"sender_session,omitempty"` // CD-901: roster validation
 }
 
 type agentSendResp struct {
 	Status       string `json:"status"`
 	Via          string `json:"via,omitempty"`
+	Format       string `json:"format,omitempty"`
+	WireLine     string `json:"wire_line,omitempty"`
 	Discoverable *bool  `json:"discoverable,omitempty"`
 	Warning      string `json:"warning,omitempty"`
 }
@@ -184,8 +197,41 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	// Resolve the payload: envelope takes precedence over legacy message field.
+	// Resolve authoritative workspace and reject any mismatch across header/body/envelope (LOW-2).
+	if req.WorkspaceID != "" && req.Envelope != nil && req.Envelope.SenderWorkspace != "" &&
+		!strings.EqualFold(strings.TrimSpace(req.WorkspaceID), strings.TrimSpace(req.Envelope.SenderWorkspace)) {
+		httputil.WriteError(w, http.StatusForbidden, "workspace mismatch between workspace_id and envelope sender_workspace")
+		return
+	}
+	bodyWS := req.WorkspaceID
+	if bodyWS == "" && req.Envelope != nil {
+		bodyWS = req.Envelope.SenderWorkspace
+	}
+	reqWS, wsErr := resolveCheckedWS(r, bodyWS)
+	if wsErr != nil {
+		httputil.WriteError(w, http.StatusForbidden, wsErr.Error())
+		return
+	}
+	claims, hasAPIKey, keyDenied := apiKeyFromReq(r)
+	if keyDenied {
+		httputil.WriteError(w, http.StatusForbidden, "api key missing id")
+		return
+	}
+	if hasAPIKey {
+		if reqWS == "" || !claims.AllowsWorkspace(reqWS) {
+			httputil.WriteError(w, http.StatusForbidden, "api key scope denied for workspace")
+			return
+		}
+		// Enforce recipient workspace isolation for scoped remote API keys (MEDIUM-2).
+		if targetWS, ok := targetWorkspaceFor(h.roster, req.AgentID); ok && !claims.AllowsWorkspace(targetWS) {
+			httputil.WriteError(w, http.StatusForbidden, "api key scope denied for recipient workspace")
+			return
+		}
+	}
+
+	// Resolve the payload: envelope takes precedence over compact, then legacy message field.
 	var payload string
+	var wireFormat, wireLine string
 	var envelopeJSON []byte // CD-907: persisted in inbox for structured sends
 	if req.Envelope != nil {
 		if err := req.Envelope.Validate(); err != nil {
@@ -212,9 +258,26 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 		if j, err := json.Marshal(req.Envelope); err == nil {
 			envelopeJSON = j
 		}
+	} else if req.Compact != nil {
+		fromAlias := strings.TrimSpace(req.FromAlias)
+		if fromAlias == "" && hasAPIKey {
+			fromAlias = claims.KeyID
+		}
+		if fromAlias == "" {
+			fromAlias = strings.TrimSpace(req.SenderSession)
+		}
+		encoded, marker, err := encodeCompactPayload(reqWS, fromAlias, *req.Compact)
+		if err != nil {
+			httputil.WriteError(w, http.StatusBadRequest, err.Error())
+			return
+		}
+		payload, wireFormat, wireLine, envelopeJSON = encoded, "compact", encoded, marker
+		if req.FromAlias == "" {
+			req.FromAlias = fromAlias
+		}
 	} else {
 		if req.Message == "" {
-			httputil.WriteError(w, http.StatusBadRequest, "message or envelope is required")
+			httputil.WriteError(w, http.StatusBadRequest, "message, compact, or envelope is required")
 			return
 		}
 		payload = req.Message
@@ -242,6 +305,10 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 			httputil.WriteError(w, http.StatusForbidden, "sender not in roster — announce first")
 			return
 		}
+		if hasAPIKey && (h.apiKeyBinder == nil || !h.apiKeyBinder.OwnsSession(senderSession, claims.KeyID)) {
+			httputil.WriteError(w, http.StatusForbidden, "api key does not own sender_session")
+			return
+		}
 	}
 	// CD-A2A-SESSIONID-REPRO: no sender-resolution gate in non-HMAC (local, trusted)
 	// mode. The injected X-Ukar-Session-ID can drift from the id the session actually
@@ -251,12 +318,35 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 	// the recipient is resolved independently below (roster → aliasCache → 404/direct).
 	// Strict sender verification stays enforced in the HMAC branch above (production).
 
-	// CD-1273: gate the declared sender identity by its credential (bearer). Only
-	// bites for an established identity when enforcement is on; no-op otherwise.
-	if h.gate != nil && req.Envelope != nil && req.Envelope.SenderWorkspace != "" && req.Envelope.SenderAlias != "" {
-		if !h.gate.Authorize(r.Context(), req.Envelope.SenderWorkspace, req.Envelope.SenderAlias, r.Header.Get(identitySecretHeader), "send") {
-			httputil.WriteError(w, http.StatusForbidden, "sender identity claim rejected: present "+identitySecretHeader)
-			return
+	// CD-1273 / ADR-017: gate the declared sender identity by scoped API key or credential.
+	senderWS, senderAlias := reqWS, strings.TrimSpace(req.FromAlias)
+	if req.Envelope != nil {
+		if req.Envelope.SenderWorkspace != "" {
+			senderWS = req.Envelope.SenderWorkspace
+		}
+		if req.Envelope.SenderAlias != "" {
+			senderAlias = req.Envelope.SenderAlias
+		}
+	}
+	if hasAPIKey {
+		if senderAlias != "" {
+			if h.apiKeyBinder == nil || !apiKeyCanClaimAlias(r.Context(), h.gate, h.apiKeyBinder, claims, senderWS, senderAlias, r.Header.Get(identitySecretHeader)) {
+				httputil.WriteError(w, http.StatusForbidden, "sender identity claim rejected: api key does not own this (workspace, alias)")
+				return
+			}
+		}
+	} else if h.gate != nil {
+		// Check identity credential for both envelope sends and non-API-key compact sends (MEDIUM-1).
+		if req.Compact != nil && senderWS != "" && senderAlias != "" {
+			if !h.gate.Authorize(r.Context(), senderWS, senderAlias, r.Header.Get(identitySecretHeader), "send") {
+				httputil.WriteError(w, http.StatusForbidden, "sender identity claim rejected: present "+identitySecretHeader)
+				return
+			}
+		} else if req.Envelope != nil && req.Envelope.SenderWorkspace != "" && req.Envelope.SenderAlias != "" {
+			if !h.gate.Authorize(r.Context(), req.Envelope.SenderWorkspace, req.Envelope.SenderAlias, r.Header.Get(identitySecretHeader), "send") {
+				httputil.WriteError(w, http.StatusForbidden, "sender identity claim rejected: present "+identitySecretHeader)
+				return
+			}
 		}
 	}
 
@@ -337,7 +427,7 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		resp := agentSendResp{Status: "sent", Via: via}
+		resp := agentSendResp{Status: "sent", Via: via, Format: wireFormat, WireLine: wireLine}
 		if via == "direct" {
 			notDiscoverable := false
 			resp.Discoverable = &notDiscoverable

@@ -38,6 +38,19 @@ type APIKeyClaims struct {
 	IsAdmin           bool
 }
 
+type apiKeyClaimsCtxKey struct{}
+
+// WithAPIKeyClaims attaches authenticated API key claims to ctx.
+func WithAPIKeyClaims(ctx context.Context, claims APIKeyClaims) context.Context {
+	return context.WithValue(ctx, apiKeyClaimsCtxKey{}, claims)
+}
+
+// APIKeyClaimsFromContext returns API key claims attached to ctx, if present.
+func APIKeyClaimsFromContext(ctx context.Context) (APIKeyClaims, bool) {
+	claims, ok := ctx.Value(apiKeyClaimsCtxKey{}).(APIKeyClaims)
+	return claims, ok
+}
+
 // AllowsWorkspace reports whether claims grant access to workspaceID.
 func (c APIKeyClaims) AllowsWorkspace(workspaceID string) bool {
 	if c.IsAdmin || len(c.AllowedWorkspaces) == 0 {

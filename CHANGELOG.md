@@ -2,6 +2,16 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.15.0] - 2026-12-25
+
+Minor release implementing **ADR-017** (`EP-A2A-COMPACT-REMOTE-01`): Parabok-validated `H4` compact `UAP/1` escaped positional TSV wire format (`-67.5%` tokens vs `ASD-STE100` prose), scoped remote `mcp_api_keys` A2A authentication under `UKAR_A2A_ENFORCE=enforce`, and exact `/` and `/web` SPA redirect fix.
+
+### Added
+- Add pure-domain `UAP/1` escaped positional TSV codec (`internal/domain/agentregistry/compact_wire.go`) with `10` fixed columns (`UAP/1\tTYPE\tws\tid\tfrom\tv\tref\tev\tblk\tnext`), deterministic `\\`/`\t`/`\n`/`\r` escaping, server-stamped `ws`/`id`/`from`/`v=0|1`, and strict fail-closed decoding (`CD-A2A-COMPACT-01`).
+- Wire optional `compact` input and `format: "compact"` (`wire_line` / `compact_lines`) output into `agent.send` and `agent.inbox-drain` while keeping backward compatibility for legacy messages and `MessageEnvelope` JSON (`CD-A2A-COMPACT-02`).
+- Add `APIKeyIdentityBinder` (`internal/infra/httpapi/agents/api_key_trust.go`) enabling remote Tailscale HTTPS bots authenticated with scoped `mcp_api_keys` to call `agent.roster-announce`, `agent.iam`, `agent.send`, and `agent.inbox-drain` under `UKAR_A2A_ENFORCE=enforce`, rejecting cross-workspace, cross-key alias hijacks, and local UDS credential hijacks with HTTP `403` (`CD-A2A-COMPACT-02`).
+- Add `GET /web` redirect to `/web/` in `internal/infra/webui/spa_handler.go` and allow exact `/` and `/web` redirects in `internal/infra/httpapi/auth.go` (`CD-A2A-COMPACT-03`).
+
 ## [1.14.1] - 2026-12-25
 
 Patch release closing the non-blocking LOW findings from the independent `v1.14.0` multi-factory swarm audit (`CD-SWARM-MF-07`).

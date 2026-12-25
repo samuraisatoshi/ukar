@@ -14,7 +14,7 @@ import (
 
 // The open set is pinned: a change needs a reviewed edit here (CD-SEC-UI-ROUTES-TOKEN-BYPASS).
 func TestOpenPathListsArePinned(t *testing.T) {
-	if !reflect.DeepEqual(unauthenticatedExact, []string{"/health", "/auth/login"}) {
+	if !reflect.DeepEqual(unauthenticatedExact, []string{"/", "/web", "/health", "/auth/login"}) {
 		t.Errorf("exact open paths changed: %v", unauthenticatedExact)
 	}
 	if !reflect.DeepEqual(unauthenticatedPrefixes, []string{"/web/", "/ui/assets/"}) {
@@ -59,7 +59,7 @@ var routeLiteral = regexp.MustCompile(`\.Handle(?:Func)?\(\s*("[^"]*"|[^,)]+)`)
 
 // Each route under an open prefix is a literal pattern in this list. A new one needs a reviewed edit here.
 func TestRoutesUnderOpenPrefixesArePinned(t *testing.T) {
-	want := []string{"GET /health", "GET /ui/assets/", "GET /web/", "GET /web/assets/", "GET /web/guides/",
+	want := []string{"GET /", "GET /health", "GET /ui/assets/", "GET /web", "GET /web/", "GET /web/assets/", "GET /web/favicon.svg", "GET /web/guides/",
 		"GET /web/guides/full-detailed-guide.html", "GET /web/guides/quick-setup-guide.html", "POST /auth/login"}
 	root := filepath.Join("..", "..", "..")
 	var got []string

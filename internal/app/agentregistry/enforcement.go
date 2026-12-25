@@ -79,6 +79,16 @@ func NewIdentityGate(mode A2AEnforcementMode, verifier credentialVerifier) *Iden
 // Mode returns the configured enforcement mode.
 func (g *IdentityGate) Mode() A2AEnforcementMode { return g.mode }
 
+// HasEstablishedCredential reports whether (workspaceID, alias) already has a
+// persisted identity credential (used to block remote API-key hijack of local
+// UDS identities, ADR-017).
+func (g *IdentityGate) HasEstablishedCredential(ctx context.Context, workspaceID, alias string) (bool, error) {
+	if g == nil || g.verifier == nil || workspaceID == "" || alias == "" {
+		return false, nil
+	}
+	return g.verifier.HasCredential(ctx, workspaceID, alias)
+}
+
 // Authorize reports whether a caller claiming (workspaceID, alias) with the given
 // secret may proceed. action is used only for the warn/enforce log line.
 //

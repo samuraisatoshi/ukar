@@ -27,9 +27,10 @@ func isLoopbackRequest(r *http.Request) bool {
 
 const bearerPrefix = "Bearer "
 
-// unauthenticatedExact lists paths that skip the token by exact match: the liveness probe, and the console login,
-// which checks the token itself (CD-SEC-CONSOLE-LOGIN-SESSION).
-var unauthenticatedExact = []string{"/health", "/auth/login"}
+// unauthenticatedExact lists paths that skip the token by exact match: the liveness probe,
+// the console login (which checks the token itself, CD-SEC-CONSOLE-LOGIN-SESSION), and the
+// bare SPA entry redirects "/" and "/web" -> "/web/" (ADR-017).
+var unauthenticatedExact = []string{"/", "/web", "/health", "/auth/login"}
 
 // unauthenticatedPrefixes lists the static file prefixes that skip the token (CD-SEC-UI-ROUTES-TOKEN-BYPASS).
 // A /ui/ page or API route that reads or changes data is not here. Rationale: vault 12-Scope-Docs/CD-SEC-UI-ROUTES-TOKEN-BYPASS.md.
@@ -52,6 +53,13 @@ func isOpenPath(p string) bool {
 		}
 	}
 	return false
+}
+
+func isOpenRequest(method, p string) bool {
+	if (p == "/" || p == "/web") && method != http.MethodGet && method != http.MethodHead {
+		return false
+	}
+	return isOpenPath(p)
 }
 
 // RequireToken returns middleware that enforces a Bearer token on every request
@@ -80,7 +88,7 @@ func RequireToken(token string, opts ...Option) func(http.Handler) http.Handler 
 		want := []byte(token)
 		hasStatic := token != ""
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if isOpenPath(r.URL.Path) {
+			if isOpenRequest(r.Method, r.URL.Path) {
 				next.ServeHTTP(w, r)
 				return
 			}

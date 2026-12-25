@@ -25,12 +25,20 @@ type AgentRosterHandlers struct {
 	// gate authorizes identity claims on announce/iam (EP-123 W2, CD-1273).
 	// nil-safe: nil = no gating (identical to enforcement off).
 	gate *appregistry.IdentityGate
+	// apiKeyBinder binds remote scoped mcp_api_keys to their claimed aliases (ADR-017).
+	apiKeyBinder *APIKeyIdentityBinder
 }
 
 // WithIdentityGate wires the A2A identity gate (CD-1273). Returns the handler for
 // chaining. nil gate or enforcement-off means no behavioral change.
 func (h *AgentRosterHandlers) WithIdentityGate(g *appregistry.IdentityGate) *AgentRosterHandlers {
 	h.gate = g
+	return h
+}
+
+// WithAPIKeyBinder enables scoped remote API-key A2A authorization (ADR-017).
+func (h *AgentRosterHandlers) WithAPIKeyBinder(b *APIKeyIdentityBinder) *AgentRosterHandlers {
+	h.apiKeyBinder = b
 	return h
 }
 
@@ -85,16 +93,40 @@ func (h *AgentRosterHandlers) handleAnnounce(w http.ResponseWriter, r *http.Requ
 		httputil.WriteError(w, http.StatusBadRequest, "session_id is required")
 		return
 	}
-	// workspace_id is attribution (which domain this agent represents). Prefer the
-	// body value; fall back to the request's bound workspace (X-Ukar-Workspace, CD-689).
-	workspaceID := req.WorkspaceID
-	if workspaceID == "" {
-		workspaceID = r.Header.Get("X-Ukar-Workspace")
+	workspaceID, wsErr := resolveCheckedWS(r, req.WorkspaceID)
+	if wsErr != nil {
+		httputil.WriteError(w, http.StatusForbidden, wsErr.Error())
+		return
 	}
 	// Hooks announce via a direct curl (no MCP proxy → no X-Ukar-Workspace header),
 	// but they always send cwd — derive the workspace_id from it server-side (CD-1131).
 	if workspaceID == "" && req.Cwd != "" && h.resolveWS != nil {
 		workspaceID = h.resolveWS(req.Cwd)
+	}
+	claims, hasAPIKey, keyDenied := apiKeyFromReq(r)
+	if keyDenied {
+		httputil.WriteError(w, http.StatusForbidden, "api key missing id")
+		return
+	}
+	if hasAPIKey {
+		if workspaceID == "" || !claims.AllowsWorkspace(workspaceID) {
+			httputil.WriteError(w, http.StatusForbidden, "api key scope denied for workspace")
+			return
+		}
+		if h.apiKeyBinder == nil {
+			httputil.WriteError(w, http.StatusForbidden, "api key identity binder unavailable")
+			return
+		}
+		// Block overwriting an existing live session owned by local UDS or another key (BLOCKER-3).
+		if existingWS, exists := h.roster.WorkspaceForSession(req.SessionID); exists && !h.apiKeyBinder.OwnsSession(req.SessionID, claims.KeyID) {
+			_ = existingWS
+			httputil.WriteError(w, http.StatusForbidden, "session already owned by another identity")
+			return
+		}
+		if !h.apiKeyBinder.BindOrVerifySession(r.Context(), req.SessionID, claims.KeyID) {
+			httputil.WriteError(w, http.StatusForbidden, "session_id bound to another api key")
+			return
+		}
 	}
 	// EP-120: a workspaced session with no explicit alias is the resident (fixed)
 	// agent; its alias defaults to the workspace's canonical name (falls back to
@@ -118,12 +150,26 @@ func (h *AgentRosterHandlers) handleAnnounce(w http.ResponseWriter, r *http.Requ
 			return
 		}
 	}
-	// CD-1273: gate an EXPLICIT alias claim. A brand-new identity passes (bootstrap);
-	// an established one needs its secret. No-op when the gate/enforcement is off.
-	if req.Alias != "" && h.gate != nil {
-		if !h.gate.AuthorizeChannel(r.Context(), workspaceID, req.Alias, r.Header.Get(identitySecretHeader), "announce", h.trustedChannel(r)) {
-			httputil.WriteError(w, http.StatusForbidden,
-				"identity claim rejected: present "+identitySecretHeader+" for this (workspace, alias)")
+	// CD-1273 / ADR-017: gate an EXPLICIT alias claim. Remote scoped API keys bind
+	// (ws, alias) -> key_id without hijacking local UDS identities or other keys.
+	if req.Alias != "" {
+		if hasAPIKey && h.apiKeyBinder != nil {
+			if !apiKeyCanClaimAlias(r.Context(), h.gate, h.apiKeyBinder, claims, workspaceID, req.Alias, r.Header.Get(identitySecretHeader)) {
+				httputil.WriteError(w, http.StatusForbidden, "identity claim rejected: api key does not own this (workspace, alias)")
+				return
+			}
+		} else if h.gate != nil {
+			if !h.gate.AuthorizeChannel(r.Context(), workspaceID, req.Alias, r.Header.Get(identitySecretHeader), "announce", h.trustedChannel(r)) {
+				httputil.WriteError(w, http.StatusForbidden,
+					"identity claim rejected: present "+identitySecretHeader+" for this (workspace, alias)")
+				return
+			}
+		}
+	}
+	if hasAPIKey && req.Alias == "" && fallbackAlias != "" && h.roster.SessionAlias(req.SessionID) == "" && h.roster.FallbackClaimable(workspaceID, fallbackAlias, req.SessionID) {
+		// Pre-check ownership before AnnounceWithFallback mutates the live roster (MEDIUM-NEW-1).
+		if !apiKeyCanClaimAlias(r.Context(), h.gate, h.apiKeyBinder, claims, workspaceID, fallbackAlias, r.Header.Get(identitySecretHeader)) {
+			httputil.WriteError(w, http.StatusForbidden, "identity claim rejected: api key does not own this (workspace, alias)")
 			return
 		}
 	}
@@ -137,6 +183,14 @@ func (h *AgentRosterHandlers) handleAnnounce(w http.ResponseWriter, r *http.Requ
 		Model:       req.Model,
 		Alias:       req.Alias,
 	}, fallbackAlias)
+	if hasAPIKey && h.apiKeyBinder != nil {
+		instAddr := string(appregistry.InstanceIDForSession(req.SessionID))
+		if !h.apiKeyBinder.BindOrVerifyInstance(r.Context(), instAddr, claims.KeyID) {
+			h.roster.Deregister(req.SessionID)
+			httputil.WriteError(w, http.StatusForbidden, "instance_id bound to another api key")
+			return
+		}
+	}
 	httputil.WriteJSON(w, http.StatusOK, rosterAnnounceResp{RosterEntry: entry, Notice: notice})
 }
 
@@ -162,15 +216,32 @@ func (h *AgentRosterHandlers) handleIam(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteError(w, http.StatusBadRequest, "session_id and alias are required")
 		return
 	}
-	// CD-1273: gate the new-alias claim against the session's workspace.
-	if h.gate != nil {
-		if ws, ok := h.roster.WorkspaceForSession(req.SessionID); ok {
+	// CD-1273 / ADR-017: gate session ownership and new-alias claim.
+	claims, hasAPIKey, keyDenied := apiKeyFromReq(r)
+	if keyDenied {
+		httputil.WriteError(w, http.StatusForbidden, "api key missing id")
+		return
+	}
+	if ws, ok := h.roster.WorkspaceForSession(req.SessionID); ok {
+		if hasAPIKey {
+			if !claims.AllowsWorkspace(ws) || h.apiKeyBinder == nil || !h.apiKeyBinder.OwnsSession(req.SessionID, claims.KeyID) {
+				httputil.WriteError(w, http.StatusForbidden, "api key does not own this session")
+				return
+			}
+			if !apiKeyCanClaimAlias(r.Context(), h.gate, h.apiKeyBinder, claims, ws, req.Alias, r.Header.Get(identitySecretHeader)) {
+				httputil.WriteError(w, http.StatusForbidden, "identity claim rejected: api key does not own this (workspace, alias)")
+				return
+			}
+		} else if h.gate != nil {
 			if !h.gate.AuthorizeChannel(r.Context(), ws, req.Alias, r.Header.Get(identitySecretHeader), "iam", h.trustedChannel(r)) {
 				httputil.WriteError(w, http.StatusForbidden,
 					"identity claim rejected: present "+identitySecretHeader+" for this (workspace, alias)")
 				return
 			}
 		}
+	} else if hasAPIKey {
+		httputil.WriteError(w, http.StatusForbidden, "session not owned by api key")
+		return
 	}
 	entry, err := h.roster.SetAlias(req.SessionID, req.Alias)
 	if errors.Is(err, appregistry.ErrSessionNotFound) {
@@ -198,6 +269,18 @@ func (h *AgentRosterHandlers) handleDeregister(w http.ResponseWriter, r *http.Re
 	if req.SessionID == "" {
 		httputil.WriteError(w, http.StatusBadRequest, "session_id is required")
 		return
+	}
+	claims, hasAPIKey, keyDenied := apiKeyFromReq(r)
+	if keyDenied {
+		httputil.WriteError(w, http.StatusForbidden, "api key missing id")
+		return
+	}
+	if hasAPIKey {
+		ws, ok := h.roster.WorkspaceForSession(req.SessionID)
+		if !ok || !claims.AllowsWorkspace(ws) || h.apiKeyBinder == nil || !h.apiKeyBinder.OwnsSession(req.SessionID, claims.KeyID) {
+			httputil.WriteError(w, http.StatusForbidden, "api key does not own this session")
+			return
+		}
 	}
 	h.roster.Deregister(req.SessionID)
 	httputil.WriteJSON(w, http.StatusOK, map[string]string{"status": "deregistered", "session_id": req.SessionID})
