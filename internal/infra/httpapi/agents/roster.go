@@ -166,6 +166,13 @@ func (h *AgentRosterHandlers) handleAnnounce(w http.ResponseWriter, r *http.Requ
 			}
 		}
 	}
+	if hasAPIKey && req.Alias == "" && fallbackAlias != "" && h.roster.SessionAlias(req.SessionID) == "" && h.roster.FallbackClaimable(workspaceID, fallbackAlias, req.SessionID) {
+		// Pre-check ownership before AnnounceWithFallback mutates the live roster (MEDIUM-NEW-1).
+		if !apiKeyCanClaimAlias(r.Context(), h.gate, h.apiKeyBinder, claims, workspaceID, fallbackAlias, r.Header.Get(identitySecretHeader)) {
+			httputil.WriteError(w, http.StatusForbidden, "identity claim rejected: api key does not own this (workspace, alias)")
+			return
+		}
+	}
 	entry := h.roster.AnnounceWithFallback(appregistry.RosterEntry{
 		SessionID:   req.SessionID,
 		WorkspaceID: workspaceID,
@@ -177,15 +184,12 @@ func (h *AgentRosterHandlers) handleAnnounce(w http.ResponseWriter, r *http.Requ
 		Alias:       req.Alias,
 	}, fallbackAlias)
 	if hasAPIKey && h.apiKeyBinder != nil {
-		// Bind implicit granted alias and deterministic instance ID (BLOCKER-2, LOW-5).
-		if req.Alias == "" && fallbackAlias != "" && entry.Alias != "" {
-			if !apiKeyCanClaimAlias(r.Context(), h.gate, h.apiKeyBinder, claims, workspaceID, entry.Alias, r.Header.Get(identitySecretHeader)) {
-				httputil.WriteError(w, http.StatusForbidden, "identity claim rejected: api key does not own this (workspace, alias)")
-				return
-			}
-		}
 		instAddr := string(appregistry.InstanceIDForSession(req.SessionID))
-		_ = h.apiKeyBinder.BindOrVerifyInstance(r.Context(), instAddr, claims.KeyID)
+		if !h.apiKeyBinder.BindOrVerifyInstance(r.Context(), instAddr, claims.KeyID) {
+			h.roster.Deregister(req.SessionID)
+			httputil.WriteError(w, http.StatusForbidden, "instance_id bound to another api key")
+			return
+		}
 	}
 	httputil.WriteJSON(w, http.StatusOK, rosterAnnounceResp{RosterEntry: entry, Notice: notice})
 }

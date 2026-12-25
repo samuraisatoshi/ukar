@@ -272,6 +272,9 @@ func (h *AgentSessionHandlers) handleSend(w http.ResponseWriter, r *http.Request
 			return
 		}
 		payload, wireFormat, wireLine, envelopeJSON = encoded, "compact", encoded, marker
+		if req.FromAlias == "" {
+			req.FromAlias = fromAlias
+		}
 	} else {
 		if req.Message == "" {
 			httputil.WriteError(w, http.StatusBadRequest, "message, compact, or envelope is required")

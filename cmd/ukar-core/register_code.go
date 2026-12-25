@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"os"
 	"sync"
@@ -62,7 +63,9 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 	// Agent registry, config, session, card (EP-037)
 	bindingRepo := postgres.NewPgA2ABindingRepo(pool)
 	apiKeyBinder := agentshttp.NewAPIKeyIdentityBinder().WithStore(bindingRepo)
-	if recs, bErr := bindingRepo.LoadAll(context.Background()); bErr == nil {
+	if recs, bErr := bindingRepo.LoadAll(context.Background()); bErr != nil {
+		slog.Warn("a2a api-key bindings: load failed at startup", "err", bErr)
+	} else {
 		for _, rec := range recs {
 			apiKeyBinder.Hydrate(rec.Scope, rec.WSLower, rec.SubjectLower, rec.KeyID)
 		}

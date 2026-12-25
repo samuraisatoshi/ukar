@@ -29,8 +29,7 @@ func (r *PgA2ABindingRepo) Save(ctx context.Context, scope, wsLower, subjectLowe
 	_, err := r.pool.Exec(ctx, `
 		INSERT INTO a2a_apikey_bindings (scope, ws_lower, subject_lower, key_id, updated_at)
 		VALUES ($1, $2, $3, $4, now())
-		ON CONFLICT (scope, ws_lower, subject_lower)
-		DO UPDATE SET key_id = EXCLUDED.key_id, updated_at = now()
+		ON CONFLICT (scope, ws_lower, subject_lower) DO NOTHING
 	`, scope, wsLower, subjectLower, keyID)
 	return err
 }
