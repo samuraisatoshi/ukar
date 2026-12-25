@@ -1,0 +1,61 @@
+package main
+
+import (
+	"github.com/jackc/pgx/v5/pgxpool"
+	kbapp "github.com/samuraisatoshi/ukar/internal/app/kanban"
+	"github.com/samuraisatoshi/ukar/internal/domain/kanban"
+	cardtaskinfra "github.com/samuraisatoshi/ukar/internal/infra/cardtask"
+	kbinfra "github.com/samuraisatoshi/ukar/internal/infra/kanban"
+	"github.com/samuraisatoshi/ukar/internal/infra/postgres"
+	raginfra "github.com/samuraisatoshi/ukar/internal/infra/rag"
+)
+
+// buildCardPortsForWS wires the exact same gate ports for every workspace so
+// non-default workspaces enforce parity with the boot workspace (ADR-018).
+func buildCardPortsForWS(
+	pool *pgxpool.Pool,
+	deps coreDeps,
+	dd dataDeps,
+	wsID string,
+	cardRepo *postgres.PgCardRepo,
+	boardRepo *postgres.PgBoardRepo,
+	gateRepo kanban.GateRepo,
+	epicRepo kanban.EpicRepo,
+	sprintRepo kanban.SprintRepo,
+	ontoBridge *ontologyBridge,
+	formalDrift kbapp.FormalDriftChecker,
+) kbapp.CardPorts {
+	var scopeFresh kbapp.ScopeDocFreshnessPort
+	if deps.ragSvc != nil {
+		scopeFresh = raginfra.NewScopeDocFreshnessAdapter(deps.ragSvc)
+	}
+	var reviewFresh kbapp.ReviewFreshnessPort
+	if dd.analyzeJobs != nil || dd.ragIndexJobs != nil || dd.timestamps != nil {
+		reviewFresh = kbinfra.NewReviewFreshnessAdapter(dd.analyzeJobs, dd.ragIndexJobs, wsID).WithTimestampStore(dd.timestamps)
+	}
+	return kbapp.CardPorts{
+		Reader:            cardRepo,
+		Writer:            cardRepo,
+		Criteria:          cardRepo,
+		Links:             cardRepo,
+		Board:             boardRepo,
+		Gates:             gateRepo,
+		Metadata:          cardRepo,
+		Epics:             epicRepo,
+		Sprints:           sprintRepo,
+		Lifecycle:         kbapp.NewSprintService(sprintRepo, cardRepo, deps.clock),
+		ScopeDocFreshness: scopeFresh,
+		CardTaskChecker:   kbinfra.NewHasTasksAdapter(cardtaskinfra.NewPgCardTaskRepository(pool, wsID)),
+		ReviewFreshness:   reviewFresh,
+		Ontology:          ontoBridge,
+		OntologyGate:      newOntologySprint6Adapter(pool, deps.ontologySvc, deps.wsRepo),
+		FormalDrift:       formalDrift,
+	}
+}
+
+func applyGovernanceParity(gov *kbapp.GovernanceService, dd dataDeps, wsID string) *kbapp.GovernanceService {
+	if dd.toolIntegrity != nil {
+		gov = gov.WithToolIntegrity(dd.toolIntegrity, wsID)
+	}
+	return gov
+}

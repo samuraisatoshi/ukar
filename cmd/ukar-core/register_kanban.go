@@ -117,40 +117,24 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 	cardSvcFactory := func(wsID string) kbhttp.CardSvc {
 		wsCardRepo := postgres.NewPgCardRepo(pool, wsID)
 		wsBoardRepo := postgres.NewPgBoardRepo(pool, wsID)
-		return kbapp.NewCardService(kbapp.CardPorts{
-			Reader: wsCardRepo, Writer: wsCardRepo, Criteria: wsCardRepo,
-			Links: wsCardRepo, Board: wsBoardRepo,
-			Gates:    postgres.NewPgGateRepo(pool, wsID),
-			Metadata: wsCardRepo,
-			Epics:    postgres.NewPgEpicRepo(pool, wsID),
-			Sprints:  postgres.NewPgSprintRepo(pool, wsID),
-			Lifecycle: kbapp.NewSprintService(
-				postgres.NewPgSprintRepo(pool, wsID), wsCardRepo, clock),
-			CardTaskChecker: kbinfra.NewHasTasksAdapter(
-				cardtaskinfra.NewPgCardTaskRepository(pool, wsID)),
-			Ontology: ontoBridge,
-			FormalDrift: formalDriftChecker,
-		}, clock, wsID).WithCardPolicyV2(wsapp.CardPolicyV2Check(cardPolicy, wsID))
+		ports := buildCardPortsForWS(
+			pool, deps, dd, wsID, wsCardRepo, wsBoardRepo,
+			postgres.NewPgGateRepo(pool, wsID),
+			postgres.NewPgEpicRepo(pool, wsID),
+			postgres.NewPgSprintRepo(pool, wsID),
+			ontoBridge, formalDriftChecker,
+		)
+		return kbapp.NewCardService(ports, clock, wsID).WithCardPolicyV2(wsapp.CardPolicyV2Check(cardPolicy, wsID))
 	}
 	cardsReaderFactory := func(wsID string) kanban.CardReader {
 		return postgres.NewPgCardRepo(pool, wsID)
 	}
 
-	cardSvc := kbapp.NewCardService(kbapp.CardPorts{
-		Reader: deps.cardRepo, Writer: deps.cardRepo, Criteria: deps.cardRepo,
-		Links: deps.cardRepo, Board: deps.boardRepo,
-		Gates:             deps.gateRepo,
-		Metadata:          deps.cardRepo,
-		Epics:             deps.epicRepo,
-		Sprints:           deps.sprintRepo,
-		Lifecycle:         kbapp.NewSprintService(deps.sprintRepo, deps.cardRepo, clock),
-		ScopeDocFreshness: raginfra.NewScopeDocFreshnessAdapter(deps.ragSvc),
-		CardTaskChecker:   kbinfra.NewHasTasksAdapter(cardtaskinfra.NewPgCardTaskRepository(pool, workspaceID)),
-		ReviewFreshness:   kbinfra.NewReviewFreshnessAdapter(dd.analyzeJobs, dd.ragIndexJobs, workspaceID).WithTimestampStore(dd.timestamps),
-		Ontology:          ontoBridge,
-		OntologyGate:      newOntologySprint6Adapter(pool, deps.ontologySvc),
-		FormalDrift:       formalDriftChecker,
-	}, clock, workspaceID).WithCardPolicyV2(wsapp.CardPolicyV2Check(cardPolicy, workspaceID))
+	cardPorts := buildCardPortsForWS(
+		pool, deps, dd, workspaceID, deps.cardRepo, deps.boardRepo,
+		deps.gateRepo, deps.epicRepo, deps.sprintRepo, ontoBridge, formalDriftChecker,
+	)
+	cardSvc := kbapp.NewCardService(cardPorts, clock, workspaceID).WithCardPolicyV2(wsapp.CardPolicyV2Check(cardPolicy, workspaceID))
 	sprintSvc := kbapp.NewSprintService(deps.sprintRepo, deps.cardRepo, clock,
 		kbapp.SprintSwapPorts{
 			CardReader: deps.cardRepo,
@@ -158,12 +142,15 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 			CardMeta:   deps.cardRepo,
 		})
 	epicSvc := kbapp.NewEpicService(deps.epicRepo, clock).WithOntology(workspaceID, ontoBridge)
-	govSvc := kbapp.NewGovernanceService(
-		deps.cardRepo, deps.gateRepo, clock,
-		yamlpolicy.New(deps.policyDir), deps.sprintRepo, cardTaskRepo).
-		WithVaultContext(raginfra.NewVaultRAGAdapter(deps.ragSvc, workspaceID)).
-		WithOntologyContext(ontoBridge).
-		WithCardPolicyV2(wsapp.CardPolicyV2Check(cardPolicy, workspaceID))
+	govSvc := applyGovernanceParity(
+		kbapp.NewGovernanceService(
+			deps.cardRepo, deps.gateRepo, clock,
+			yamlpolicy.New(deps.policyDir), deps.sprintRepo, cardTaskRepo).
+			WithVaultContext(raginfra.NewVaultRAGAdapter(deps.ragSvc, workspaceID)).
+			WithOntologyContext(ontoBridge).
+			WithCardPolicyV2(wsapp.CardPolicyV2Check(cardPolicy, workspaceID)),
+		dd, workspaceID,
+	)
 	reassignRepo := postgres.NewPgReassignRepo(pool)
 	reassignSvc := kbapp.NewReassignService(reassignRepo)
 
@@ -272,15 +259,18 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 		SprintOrphanFactory:   sprintOrphanSvcFor,
 
 		GovFactory: func(ws string) kbhttp.GovSvc {
-			return kbapp.NewGovernanceService(
-				postgres.NewPgCardRepo(pool, ws),
-				postgres.NewPgGateRepo(pool, ws), clock,
-				yamlpolicy.New(deps.policyDir),
-				postgres.NewPgSprintRepo(pool, ws),
-				cardTaskRepoFor(ws)).
-				WithVaultContext(raginfra.NewVaultRAGAdapter(deps.ragSvc, ws)).
-				WithOntologyContext(ontoBridge).
-				WithCardPolicyV2(wsapp.CardPolicyV2Check(cardPolicy, ws))
+			return applyGovernanceParity(
+				kbapp.NewGovernanceService(
+					postgres.NewPgCardRepo(pool, ws),
+					postgres.NewPgGateRepo(pool, ws), clock,
+					yamlpolicy.New(deps.policyDir),
+					postgres.NewPgSprintRepo(pool, ws),
+					cardTaskRepoFor(ws)).
+					WithVaultContext(raginfra.NewVaultRAGAdapter(deps.ragSvc, ws)).
+					WithOntologyContext(ontoBridge).
+					WithCardPolicyV2(wsapp.CardPolicyV2Check(cardPolicy, ws)),
+				dd, ws,
+			)
 		},
 		KBAggregator: postgres.NewPgKBSprintAggregator(pool),
 		Distiller: func() *kbkbapp.KBDistillationService {

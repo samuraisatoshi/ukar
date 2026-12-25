@@ -2867,6 +2867,10 @@
             "description": "Single-use routing token from agent.route",
             "type": "string"
           },
+          "sender_session": {
+            "description": "Announced A2A session_id of the sender (takes precedence over X-Ukar-Session-ID under HMAC enforcement)",
+            "type": "string"
+          },
           "workspace_id": {
             "description": "Sender workspace_id for attribution and scoped API-key checks",
             "type": "string"

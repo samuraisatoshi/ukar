@@ -6,6 +6,7 @@ import (
 	"net/http"
 
 	dmapp "github.com/samuraisatoshi/ukar/internal/app/domainmap"
+	kbapp "github.com/samuraisatoshi/ukar/internal/app/kanban"
 	oracleapp "github.com/samuraisatoshi/ukar/internal/app/oracle"
 	"github.com/samuraisatoshi/ukar/internal/app/oracleaudit"
 	wsapp "github.com/samuraisatoshi/ukar/internal/app/workspace"
@@ -26,9 +27,14 @@ import (
 // dataDeps carries the in-memory job managers created by registerData so that
 // registerKanban can wire the ReviewFreshnessAdapter (CD-887/CD-889/CD-919).
 type dataDeps struct {
-	analyzeJobs  *dmapp.AnalyzeJobManager
-	ragIndexJobs *dmapp.RAGIndexJobManager
-	timestamps   dmapp.JobTimestampStore
+	analyzeJobs    *dmapp.AnalyzeJobManager
+	ragIndexJobs   *dmapp.RAGIndexJobManager
+	timestamps     dmapp.JobTimestampStore
+	querySvc       *dmapp.QueryService
+	conformanceSvc *dmapp.ConformanceService
+	entityRepo     domainmap.EntityReader
+	dmOntoAdapter  *dmOntologyAdapter
+	toolIntegrity  kbapp.ToolIntegrityPort
 }
 
 func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDeps {
@@ -267,8 +273,13 @@ func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDe
 	oracleCoverageAuditHandlers.Register(mux)
 
 	return dataDeps{
-		analyzeJobs:  dmAnalyzeJobs,
-		ragIndexJobs: dmRAGIndexJobs,
-		timestamps:   pgJobTimestamps,
+		analyzeJobs:    dmAnalyzeJobs,
+		ragIndexJobs:   dmRAGIndexJobs,
+		timestamps:     pgJobTimestamps,
+		querySvc:       querySvc,
+		conformanceSvc: conformanceSvc,
+		entityRepo:     entityRepo,
+		dmOntoAdapter:  dmOntoAdapter,
+		toolIntegrity:  dmRAGSearchAdapter,
 	}
 }
