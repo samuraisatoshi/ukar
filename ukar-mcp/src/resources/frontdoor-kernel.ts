@@ -10,11 +10,12 @@ export const FRONTDOOR_MAX_TOKENS = 150;
 
 export const FRONTDOOR_INSTRUCTIONS = [
   "UKAR SDLC Front Door (STE100):",
-  "1. Card gate: call kanban_next-step first; edit no file unless a card and cardtask are doing.",
-  "2. Search before read: use domainmap_rag-search, then file_read-section; prefer typed UKAR tools.",
-  "3. On-demand depth: read ukar://agents, ukar://playbooks/{type}, ukar://principles/{id}, ukar://output-policy.",
-  "4. Evidence: label claims measured, inferred, or guess; only measured proves work done.",
-  "5. Failures: after two consecutive failures, stop and test a new root premise before retrying.",
+  "1. Gate: call kanban_next-step first; edit only with a card+cardtask doing.",
+  "2. Context: load workspace_kb/tip-session-load; search domainmap_rag-search, workspace_kb/tip-search, then file_read-section.",
+  "3. Think->plan->validate first: use Spock formal-spec_* for algorithms, FSMs, or concurrency before coding.",
+  "4. Depth: read ukar://agents, ukar://playbooks/{type}, ukar://principles/{id}, ukar://output-policy.",
+  "5. Evidence: tag claims measured, inferred, or guess; only measured proves done.",
+  "6. Failures: after two consecutive failures, test a new premise.",
 ].join("\n");
 
 /** Deterministic conservative token estimate (ceil(chars / 4)). */

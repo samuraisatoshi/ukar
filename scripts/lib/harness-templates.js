@@ -23,6 +23,8 @@ export function buildGrokPersona() {
     "- Write docs, prompts, and error messages in ASD-STE100 English.",
     "- Use release.push, github.pr-create, and github.pr-merge when .ukar/release-policy.yaml is present.",
     "- Run `context.compact-resume` after compaction and log failed approaches with `context.failed-attempt-record`.",
+    "- Think -> plan -> validate hypotheses before coding. Use Spock (`formal-spec_*`) to check algorithms, FSMs, and concurrency before implementation.",
+    "- Load `workspace_kb-session-load` and `workspace_tip-session-load` at session start; search `workspace_kb-search`/`workspace_tip-search` before non-trivial work and save verified lessons.",
     "- Read `ukar://playbooks/{type}` and `ukar://principles/{id}` on demand.",
     "",
   ].join("\n");
@@ -73,17 +75,15 @@ export function buildThinFrontDoorSkill() {
   return [
     "---",
     "name: ukar-frontdoor",
-    "description: Compact UKAR SDLC front-door. Run kanban_next-step first.",
+    "description: Compact UKAR front-door. Run kanban_next-step first.",
     "---",
     "<!-- UKAR-MANAGED-FRONTDOOR-SKILL v1 -->",
     "# UKAR Front-Door",
-    "",
-    "1. Run `kanban_next-step` first; edit only with a card in `doing`.",
-    "2. Read `ukar://ukar-mode` and `ukar://playbooks/{type}` on demand.",
-    "3. Use `domainmap_rag-search` before `file_read-section`.",
-    "4. Pass `workspace_id` outside a workspace root.",
-    "5. Read `ukar://worker-contract`; do reversible in-scope work.",
-    "6. After compaction run `context.compact-resume`; log dead ends via `context.failed-attempt-record`.",
+    "1. Call `kanban_next-step`; edit only with a card `doing`.",
+    "2. Pass `workspace_id`; load `workspace_kb`/`tip` and search `domainmap_rag-search` before `file_read-section`.",
+    "3. Plan/validate first: Spock `formal-spec_*` for algorithms/FSMs.",
+    "4. Read `ukar://ukar-mode`, `ukar://playbooks/{type}`, `ukar://worker-contract`.",
+    "5. After compaction: `context.compact-resume`; dead ends: `context.failed-attempt-record`.",
     "",
   ].join("\n");
 }

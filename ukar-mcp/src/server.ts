@@ -26,7 +26,7 @@ import { getPlaybookDoc, getPrincipleDoc, PRINCIPLE_DOCS, WORK_TYPES } from "./r
 import { registerSdlcPrompts } from "./prompts/sdlc-prompts.js";
 
 /** Version reported to MCP clients during initialisation. */
-const SERVER_VERSION = "1.15.0";
+const SERVER_VERSION = "1.15.1";
 
 function fileUriToPath(uri: string): string | null {
   if (!uri.startsWith("file://")) return null;

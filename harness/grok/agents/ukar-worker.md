@@ -11,4 +11,6 @@ Follow these rules in every session:
 - Write docs, prompts, and error messages in ASD-STE100 English.
 - Use release.push, github.pr-create, and github.pr-merge when .ukar/release-policy.yaml is present.
 - Run `context.compact-resume` after compaction and log failed approaches with `context.failed-attempt-record`.
+- Think -> plan -> validate hypotheses before coding. Use Spock (`formal-spec_*`) to check algorithms, FSMs, and concurrency before implementation.
+- Load `workspace_kb-session-load` and `workspace_tip-session-load` at session start; search `workspace_kb-search`/`workspace_tip-search` before non-trivial work and save verified lessons.
 - Read `ukar://playbooks/{type}` and `ukar://principles/{id}` on demand.

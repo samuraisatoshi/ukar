@@ -2,6 +2,15 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.15.1] - 2026-12-25
+
+Patch release embedding recurring methodology, Spock formal specs, and workspace KB/tips guidance directly into every MCP session, compiled harness, and `kanban.next-step` response (`CD-METHOD-KERNEL-01`).
+
+### Changed
+- Update `FRONTDOOR_INSTRUCTIONS` in `ukar-mcp/src/resources/frontdoor-kernel.ts` (staying within `<= 150` tokens) to instruct all MCP clients to load/search `workspace_kb` and `workspace_tip` and use think→plan→validate with Spock (`formal-spec_*`) before coding.
+- Update `scripts/lib/harness-templates.js` and regenerate all six compiled harness reference trees (`catalog 1.15.1`).
+- Add non-blocking `MethodologyHint` to `kanban.NextStep` in `internal/domain/kanban/governance.go` reminding agents to query `workspace_kb-search`/`workspace_tip-search` and suggesting a Spock formal spec when a card involves algorithms, FSMs, protocols, or concurrency.
+
 ## [1.15.0] - 2026-12-25
 
 Minor release implementing **ADR-017** (`EP-A2A-COMPACT-REMOTE-01`): Parabok-validated `H4` compact `UAP/1` escaped positional TSV wire format (`-67.5%` tokens vs `ASD-STE100` prose), scoped remote `mcp_api_keys` A2A authentication under `UKAR_A2A_ENFORCE=enforce`, and exact `/` and `/web` SPA redirect fix.
