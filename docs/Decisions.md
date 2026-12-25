@@ -101,3 +101,31 @@ A Parabok campaign (`a2a-compact-remote`) measured five hypotheses over a realis
 3. Add optional `compact` body input and `format: "compact"` output to `agent.send` and `agent.inbox-drain` with full backward compatibility for existing JSON/prose callers.
 4. For remote HTTPS callers authenticated with a scoped `mcp_api_key` (no UDS `peercred`), allow `announce`, `iam`, `send`, and `inbox-drain` when `claims.AllowsWorkspace(ws)` holds and bind each `(ws, alias)` to its owning `key_id`. Cross-workspace or cross-key alias claims return `HTTP 403` under `UKAR_A2A_ENFORCE=enforce`. Local UDS/mTLS enforcement stays unchanged.
 5. Note: `UAP/1` optimizes coordination traffic (`ACK`, `READY`, `BLOCK`, `HANDOFF`, `VERDICT`, `STATUS`). Long root-cause notes stay in `context.failed-attempt-record`, `cardtask`, or verdict records referenced through `ref`.
+
+## ADR-018 — Ontology-enforced deterministic workflow and zero-opt-in governance
+An audit of `v1.15.1` found that UKAR holds a rich DomainMap (`17,282` entities, `4,070` relations) and Ontology (`637` nodes, `588` edges, `42` quarantined), yet key governance checks remain optional or bypassed at runtime:
+1. `cardSvcFactory` leaves `ScopeDocFreshness`, `ReviewFreshness`, and `OntologyGate` as `nil` for non-default workspaces.
+2. `CheckCardCompleteness` inspects only manual `[RULE:...]` tags in card criteria and never resolves symbols from the real `git diff`.
+3. `EnrichAntagonistRequest` and `GovernanceService.WithToolIntegrity` are unwired in production paths.
+4. Agents can self-waive via `metadata.formal_drift_waived` (`IsWritablePath` allows all `metadata.*`), `kanban.gate-skip`, or `MoveForced` (which bypasses playbook and ontology gates along with review freshness).
+5. `file.*` write endpoints enforce no server-side `doing`-card gate, leaving remote clients without local hooks unrestricted.
+6. Static `orphan-entity` reports false positives on Go interface dispatch (for example `ontologyBridge.EmitCardOntology`).
+
+**Model check (`spec/ontology_workflow_enforcement.spock`):**
+Spock verified `7/7` models (`safe_all_ws`: `6,984` distinct states, depth `14`, `33,296` generated in `0.01 s`; zero deadlock). Every injected bug model violated its expected property:
+
+| Model | Injected defect | Violated property | States | Depth |
+|---|---|---|---:|---:|
+| `safe_all_ws` | none | ok | 6,984 | 14 |
+| `bug_file_write_no_doing` | `BUG_FILE_WRITE_WITHOUT_DOING` | `invariant(no_code_write_without_doing)` | 10 | 2 |
+| `bug_author_self_waive` | `BUG_AUTHOR_SELF_WAIVE` | `invariant(no_author_self_waive)` | 81 | 6 |
+| `bug_optin_only` | `BUG_OPTIN_ONLY_RULES` | `step_property(review_gate_enforced)` | 44 | 5 |
+| `bug_secondary_ws` | `BUG_SECONDARY_WS_SKIPS_ONTO` | `step_property(review_gate_enforced)` | 66 | 5 |
+| `bug_move_forced` | `BUG_MOVE_FORCED_SKIPS_ONTO` | `step_property(review_gate_enforced)` | 44 | 5 |
+| `bug_clear_drift_blind` | `BUG_CLEAR_DRIFT_WITHOUT_JUDGE` | `step_property(done_gate_enforced)` | 3,085 | 10 |
+
+**Decision:**
+Adopt a three-layer enforcement model across all workspaces:
+1. **Layer 1 — Hard deterministic gates (`ukar-core`):** Wire `ScopeDocFreshness`, `ReviewFreshness`, `OntologyGate`, and `WithToolIntegrity` in every workspace factory. Require a card in `doing` on server-side `file.*` code writes (keeping governance and vault docs writable). Block agent edits to reserved governance metadata (`formal_drift_waived`, `playbook_strict`, `risk_tier`). Restrict `MoveForced` to skip only `ReviewFreshness`. Enforce `Author != Judge` on `gate-skip`, drift waivers, and `ClearCardDrift`.
+2. **Layer 2 — Active graph & formal proof:** Run `ResolveBusinessImpact` automatically at `grooming -> ready` and `cardtask_decompose` to attach critical rules and risk tier without manual opt-in. Run diff-scoped `ResolveBusinessImpact` and `CheckSemanticConformance` at `doing -> review`. Short-circuit LLM ontology mining when target hashes match. Connect `EnrichAntagonistRequest` to adversarial reviews.
+3. **Layer 3 — High-precision blocking boundary:** Block transitions only on high-precision rules (`ddd-layering`, `contract-has-implementor`, diff-scoped `onto-rules-enforced-and-verified`). Fix Go interface-dispatch resolution in DomainMap before making `orphan-entity` a hard blocker. Keep thin prompt kernels (`<= 150` tokens) as behavioral defaults, not governance gates.
