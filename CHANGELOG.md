@@ -2,6 +2,16 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.14.1] - 2026-12-25
+
+Patch release closing the non-blocking LOW findings from the independent `v1.14.0` multi-factory swarm audit (`CD-SWARM-MF-07`).
+
+### Fixed
+- Replace unconditional `return true` local auth checks for `claude`, `opencode`, and `codex` in `internal/infra/workerfactory/probe.go` with fast read-only env and auth-file marker checks (plus testable `Prober.HomeDir` override).
+- Fail closed in `XAIResponsesClient.RunTurn` and `GeminiAPIClient.RunTurn` when `gw.ServerURL` is set without `gw.BotToken`, and document why `GeminiAPIClient` never embeds `gw.BotToken` in `systemInstruction` prompt text.
+- Fail closed in `SwarmService.StartWorkerWithResult` when `wsResolver` is configured and `opts.WorkspaceID` is empty, preventing fallback to the daemon boot provisioner.
+- Extract backend `body.error` details and guard/disable all action buttons while `busy` in `ukar-web/src/views/view-providers.ts`.
+
 ## [1.14.0] - 2026-12-25
 
 Minor release implementing **ADR-016** (`EP-MULTI-FACTORY-SWARM-01`): native-subagent default swarm, dynamic workspace isolation, dual-mode Grok and Gemini worker factories, OS keyring provider console, PostgreSQL-backed squads, and boundary LOW fixes.

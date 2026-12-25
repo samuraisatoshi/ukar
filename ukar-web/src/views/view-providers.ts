@@ -2,11 +2,22 @@ import { LitElement, html, css } from 'lit'
 import { customElement, state } from 'lit/decorators.js'
 import { sharedStyles } from '../styles/shared'
 import {
+  ApiError,
   ProvidersAPI,
   defaultWorkspaceId,
   type FactoryRoutingConfig,
   type FactoryStatus,
 } from '../api/index'
+
+function errorDetail(err: unknown, fallback: string): string {
+  if (err instanceof ApiError && err.body && typeof err.body === 'object') {
+    const rec = err.body as Record<string, unknown>
+    if (typeof rec.error === 'string' && rec.error.trim() !== '') {
+      return rec.error
+    }
+  }
+  return err instanceof Error && err.message ? err.message : fallback
+}
 
 function stateBadge(state: FactoryStatus['state']): { label: string; cls: string } {
   switch (state) {
@@ -131,7 +142,7 @@ export class ViewProviders extends LitElement {
       this.providers = data.providers ?? []
       this.routing = data.routing ?? { workspace_id: ws, default_factory: 'native' }
     } catch (err) {
-      this.notice = err instanceof Error ? err.message : 'Failed to load providers'
+      this.notice = errorDetail(err, 'Failed to load providers')
     } finally {
       this.busy = false
     }
@@ -139,38 +150,51 @@ export class ViewProviders extends LitElement {
 
   private async saveKey(factoryId: string): Promise<void> {
     const apiKey = (this.keyInputs[factoryId] ?? '').trim()
-    if (!apiKey) return
+    if (!apiKey || this.busy) return
+    this.busy = true
     try {
       await ProvidersAPI.configure({ factory: factoryId, api_key: apiKey })
       this.keyInputs = { ...this.keyInputs, [factoryId]: '' }
       this.notice = `Stored API key for ${factoryId} in OS keyring (write-only).`
       await this.refresh()
     } catch (err) {
-      this.notice = err instanceof Error ? err.message : 'Failed to store key'
+      this.notice = errorDetail(err, 'Failed to store key')
+    } finally {
+      this.busy = false
     }
   }
 
   private async revokeKey(factoryId: string): Promise<void> {
+    if (this.busy) return
+    this.busy = true
     try {
       await ProvidersAPI.revoke(factoryId)
       this.notice = `Revoked API key for ${factoryId} from OS keyring.`
       await this.refresh()
     } catch (err) {
-      this.notice = err instanceof Error ? err.message : 'Failed to revoke key'
+      this.notice = errorDetail(err, 'Failed to revoke key')
+    } finally {
+      this.busy = false
     }
   }
 
   private async testFactory(factoryId: string): Promise<void> {
+    if (this.busy) return
+    this.busy = true
     try {
       const res = await ProvidersAPI.test(factoryId)
       this.notice = `${factoryId}: ${res.ok ? 'ready' : 'unavailable'} (${res.provider.state})`
       await this.refresh()
     } catch (err) {
-      this.notice = err instanceof Error ? err.message : 'Probe failed'
+      this.notice = errorDetail(err, 'Probe failed')
+    } finally {
+      this.busy = false
     }
   }
 
   private async saveRouting(): Promise<void> {
+    if (this.busy) return
+    this.busy = true
     try {
       await ProvidersAPI.configure({
         workspace_id: this.routing.workspace_id || defaultWorkspaceId(),
@@ -181,7 +205,9 @@ export class ViewProviders extends LitElement {
       this.notice = `Saved workspace routing for ${this.routing.workspace_id || defaultWorkspaceId()}.`
       await this.refresh()
     } catch (err) {
-      this.notice = err instanceof Error ? err.message : 'Failed to save routing'
+      this.notice = errorDetail(err, 'Failed to save routing')
+    } finally {
+      this.busy = false
     }
   }
 
@@ -218,7 +244,7 @@ export class ViewProviders extends LitElement {
             <option value="local_headless">Auth: Local Headless CLI</option>
             <option value="api_key_sdk">Auth: API Key (Pure-Go SDK)</option>
           </select>
-          <button @click=${() => void this.saveRouting()}>Save Routing</button>
+          <button @click=${() => void this.saveRouting()} ?disabled=${this.busy}>Save Routing</button>
         </div>
       </div>
 
@@ -248,12 +274,12 @@ export class ViewProviders extends LitElement {
                     @input=${(e: Event) => {
                       this.keyInputs = { ...this.keyInputs, [p.id]: (e.target as HTMLInputElement).value }
                     }} />
-                  <button @click=${() => void this.saveKey(p.id)}>Save Key</button>
-                  ${p.api_key_configured ? html`<button @click=${() => void this.revokeKey(p.id)}>Revoke</button>` : ''}
+                  <button @click=${() => void this.saveKey(p.id)} ?disabled=${this.busy}>Save Key</button>
+                  ${p.api_key_configured ? html`<button @click=${() => void this.revokeKey(p.id)} ?disabled=${this.busy}>Revoke</button>` : ''}
                 </div>
               ` : ''}
               <div class="row">
-                <button @click=${() => void this.testFactory(p.id)}>Test Probe</button>
+                <button @click=${() => void this.testFactory(p.id)} ?disabled=${this.busy}>Test Probe</button>
               </div>
             </div>
           `

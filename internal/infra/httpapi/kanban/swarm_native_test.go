@@ -80,4 +80,9 @@ func TestSwarmStart_DefaultsToNativeAndReturnsWorktreeBrief(t *testing.T) {
 	if recMis.Code != http.StatusForbidden {
 		t.Fatalf("expected 403 on workspace mismatch, got %d %s", recMis.Code, recMis.Body.String())
 	}
+
+	// Direct StartWorkerWithResult with empty WorkspaceID must fail closed when wsResolver is set.
+	if _, err := svc.StartWorkerWithResult(context.Background(), "w-nows", "feat/nows", "r-nows", swarmapp.StartOptions{}); err == nil {
+		t.Fatal("expected error when wsResolver is configured and WorkspaceID is empty")
+	}
 }
