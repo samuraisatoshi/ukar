@@ -49,6 +49,7 @@ func buildCardPortsForWS(
 		ReviewFreshness:   reviewFresh,
 		Ontology:          ontoBridge,
 		OntologyGate:      newOntologySprint6Adapter(pool, deps.ontologySvc, deps.wsRepo),
+		OntologyWorkflow:  newOntologyWorkflowAdapter(pool, deps.wsRepo, dd.entityRepo, dd.dmOntoAdapter, dd.conformanceSvc, deps.ontologySvc),
 		FormalDrift:       formalDrift,
 	}
 }

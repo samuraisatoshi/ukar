@@ -303,7 +303,11 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 		WithAuthorizer(deps.wsAuthSvc).                                                               // CD-ORCHOPS-B3: decompose into an authorized group component
 		WithSprints(func(ws string) kanban.SprintRepo { return postgres.NewPgSprintRepo(pool, ws) }). // CD-KANBAN-CREATION-GATE
 		WithCanonicalWS(canonicalWS).                                                                 // CD-UKAR-WS-ID-NORMALIZATION
-		WithOntology(ontoBridge)
+		WithOntology(ontoBridge).
+		WithOntologyWorkflow(
+			newOntologyWorkflowAdapter(pool, deps.wsRepo, dd.entityRepo, dd.dmOntoAdapter, dd.conformanceSvc, deps.ontologySvc),
+			func(ws string) kanban.CardMetadataWriter { return postgres.NewPgCardRepo(pool, ws) },
+		)
 
 	cardTaskDispatchHandlers := kbhttp.NewCardTaskDispatchHandlers(cardTaskRepoFor, deps.wsRepo).
 		WithAuthorizer(deps.wsAuthSvc) // CD-ORCHOPS-B2: dispatch into an authorized group component

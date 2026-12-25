@@ -141,7 +141,7 @@ func (r *pgUnmappedModuleReader) ListUnmappedModules(ctx context.Context, ws, mo
 	}
 	roots := resolveWorkspaceRoots(ctx, r.wsRepo, ws)
 	rows, err := r.pool.Query(ctx, `
-		SELECT e.fqn, e.kind, COALESCE(e.file,''), COALESCE(e.line,0)
+		SELECT e.fqn, e.kind, COALESCE(e.file,''), COALESCE(e.line,0), COALESCE(e.content_hash,'')
 		FROM dm_entities e
 		WHERE e.workspace_id = $1
 		  AND COALESCE(e.file,'') <> ''
@@ -163,7 +163,7 @@ func (r *pgUnmappedModuleReader) ListUnmappedModules(ctx context.Context, ws, mo
 	byMod := make(map[string][]ontoapp.UnmappedSymbol)
 	for rows.Next() {
 		var sym ontoapp.UnmappedSymbol
-		if rows.Scan(&sym.FQN, &sym.Kind, &sym.File, &sym.Line) != nil {
+		if rows.Scan(&sym.FQN, &sym.Kind, &sym.File, &sym.Line, &sym.ContentHash) != nil {
 			continue
 		}
 		rel := normalizeWorkspaceRelPathAny(roots, sym.File)

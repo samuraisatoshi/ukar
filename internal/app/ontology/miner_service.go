@@ -2,7 +2,10 @@ package ontology
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
+	"sort"
 	"strings"
 
 	domain "github.com/samuraisatoshi/ukar/internal/domain/ontology"
@@ -15,10 +18,11 @@ const (
 
 // UnmappedSymbol describes a code entity with no ontology edge yet.
 type UnmappedSymbol struct {
-	FQN  string
-	Kind string
-	File string
-	Line int
+	FQN         string
+	Kind        string
+	File        string
+	Line        int
+	ContentHash string
 }
 
 // UnmappedModule groups unmapped symbols under one module key.
@@ -41,21 +45,23 @@ type MineInput struct {
 
 // ModuleMineResult records accepted and rejected quarantined proposals for one module.
 type ModuleMineResult struct {
-	Module   string `json:"module"`
-	Symbols  int    `json:"symbols"`
-	Accepted int    `json:"accepted"`
-	Rejected int    `json:"rejected"`
-	Error    string `json:"error,omitempty"`
+	Module           string `json:"module"`
+	Symbols          int    `json:"symbols"`
+	Accepted         int    `json:"accepted"`
+	Rejected         int    `json:"rejected"`
+	SkippedUnchanged bool   `json:"skipped_unchanged,omitempty"`
+	Error            string `json:"error,omitempty"`
 }
 
 // MineReport summarizes one ontology.mine execution.
 type MineReport struct {
-	WorkspaceID        string             `json:"workspace_id"`
-	InferenceAvailable bool               `json:"inference_available"`
-	ModulesScanned     int                `json:"modules_scanned"`
-	Accepted           int                `json:"accepted"`
-	Rejected           int                `json:"rejected"`
-	Modules            []ModuleMineResult `json:"modules,omitempty"`
+	WorkspaceID             string             `json:"workspace_id"`
+	InferenceAvailable      bool               `json:"inference_available"`
+	ModulesScanned          int                `json:"modules_scanned"`
+	ModulesSkippedUnchanged int                `json:"modules_skipped_unchanged,omitempty"`
+	Accepted                int                `json:"accepted"`
+	Rejected                int                `json:"rejected"`
+	Modules                 []ModuleMineResult `json:"modules,omitempty"`
 }
 
 // MiningService runs quarantined LLM semantic mining over unmapped DomainMap modules.
@@ -70,6 +76,7 @@ func NewMiningService(worker *LLMProposalWorker, reader UnmappedModuleReader) *M
 }
 
 // Run mines up to MaxModules unmapped modules and stores accepted proposals strictly in quarantine.
+// Modules whose deterministic symbol content hash matches metadata.mined_hash are skipped at zero LLM cost.
 func (s *MiningService) Run(ctx context.Context, in MineInput) (MineReport, error) {
 	ws := strings.TrimSpace(in.WorkspaceID)
 	if ws == "" {
@@ -111,6 +118,16 @@ func (s *MiningService) Run(ctx context.Context, in MineInput) (MineReport, erro
 		if len(syms) == 0 {
 			continue
 		}
+		modHash := computeModuleHash(mod.Symbols)
+		if existing := s.worker.GetModuleMinedHash(ctx, ws, mod.ModuleName); existing != "" && existing == modHash {
+			rep.ModulesSkippedUnchanged++
+			rep.Modules = append(rep.Modules, ModuleMineResult{
+				Module:           mod.ModuleName,
+				Symbols:          len(syms),
+				SkippedUnchanged: true,
+			})
+			continue
+		}
 		acc, rej, perr := s.worker.ProposeModule(ctx, ws, mod.ModuleName, syms)
 		mr := ModuleMineResult{
 			Module:   mod.ModuleName,
@@ -120,6 +137,8 @@ func (s *MiningService) Run(ctx context.Context, in MineInput) (MineReport, erro
 		}
 		if perr != nil {
 			mr.Error = perr.Error()
+		} else {
+			s.worker.RecordModuleMinedHash(ctx, ws, mod.ModuleName, modHash)
 		}
 		rep.ModulesScanned++
 		rep.Accepted += acc
@@ -127,4 +146,17 @@ func (s *MiningService) Run(ctx context.Context, in MineInput) (MineReport, erro
 		rep.Modules = append(rep.Modules, mr)
 	}
 	return rep, nil
+}
+
+func computeModuleHash(symbols []UnmappedSymbol) string {
+	lines := make([]string, 0, len(symbols))
+	for _, sym := range symbols {
+		if strings.TrimSpace(sym.FQN) == "" {
+			continue
+		}
+		lines = append(lines, fmt.Sprintf("%s|%s|%d|%s", sym.FQN, sym.File, sym.Line, sym.ContentHash))
+	}
+	sort.Strings(lines)
+	sum := sha256.Sum256([]byte(strings.Join(lines, "\n")))
+	return hex.EncodeToString(sum[:])
 }
