@@ -152,11 +152,15 @@ describe("ukar-workspace-boundary (CD-WSBND-01)", () => {
     }
   });
 
-  it("blocks v1.13.0 LOW edge cases (&>, node -e --test, env -u FOO, --git-dir=)", () => {
+  it("blocks v1.13.0 LOW edge cases (&>, node -e --test, env -u/-C, --git-dir=)", () => {
     const allowedRoots = [repoA];
     assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && echo hi &> out.txt` }, cwd: repoA, allowedRoots }));
     assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && node -e "require('fs').writeFileSync('x','y')" --test` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && node -e"x" --test` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && node --eval="x" --test` }, cwd: repoA, allowedRoots }));
     assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && env -u FOO rm -rf x` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `env -C ${repoC} rm -rf x` }, cwd: repoA, allowedRoots }));
+    assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `env --chdir=${repoC} touch evil` }, cwd: repoA, allowedRoots }));
     assert.ok(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `git --git-dir=${join(repoC, ".git")} commit -m x` }, cwd: repoA, allowedRoots }));
     // Read-only `node --test` remains allowed.
     assert.equal(checkWorkspaceBoundary({ toolName: "Bash", args: { command: `cd ${repoC} && node --test` }, cwd: repoA, allowedRoots }), null);

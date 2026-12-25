@@ -2,6 +2,7 @@ package agentshttp
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -76,14 +77,20 @@ type squadRouteResp struct {
 	Capability string `json:"capability"`
 }
 
-func squadWS(r *http.Request, bodyWS string) string {
-	if ws := strings.TrimSpace(bodyWS); ws != "" {
-		return ws
+// squadWS enforces X-Ukar-Workspace precedence and rejects cross-workspace mismatch (403).
+func squadWS(r *http.Request, bodyWS string) (string, error) {
+	headerWS := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+	trimmedBody := strings.TrimSpace(bodyWS)
+	if headerWS != "" && trimmedBody != "" && !strings.EqualFold(headerWS, trimmedBody) {
+		return "", fmt.Errorf("cross-workspace mismatch: body workspace_id %q does not match X-Ukar-Workspace %q", trimmedBody, headerWS)
 	}
-	if ws := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace")); ws != "" {
-		return ws
+	if headerWS != "" {
+		return headerWS, nil
 	}
-	return strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if trimmedBody != "" {
+		return trimmedBody, nil
+	}
+	return strings.TrimSpace(r.URL.Query().Get("workspace_id")), nil
 }
 
 func (h *SquadHandlers) handleCreate(w http.ResponseWriter, r *http.Request) {
@@ -106,7 +113,11 @@ func (h *SquadHandlers) handleCreate(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	ws := squadWS(r, req.WorkspaceID)
+	ws, werr := squadWS(r, req.WorkspaceID)
+	if werr != nil {
+		httputil.WriteError(w, http.StatusForbidden, werr.Error())
+		return
+	}
 	if h.store != nil && ws == "" {
 		httputil.WriteError(w, http.StatusBadRequest, "workspace_id is required")
 		return
@@ -147,7 +158,11 @@ func (h *SquadHandlers) handleRoute(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteError(w, http.StatusBadRequest, "capability is required")
 		return
 	}
-	ws := squadWS(r, req.WorkspaceID)
+	ws, werr := squadWS(r, req.WorkspaceID)
+	if werr != nil {
+		httputil.WriteError(w, http.StatusForbidden, werr.Error())
+		return
+	}
 
 	var (
 		squad SquadDef
@@ -196,7 +211,11 @@ func (h *SquadHandlers) handleRoute(w http.ResponseWriter, r *http.Request) {
 
 func (h *SquadHandlers) handleStatus(w http.ResponseWriter, r *http.Request) {
 	squadID := r.URL.Query().Get("squad_id")
-	ws := squadWS(r, "")
+	ws, werr := squadWS(r, "")
+	if werr != nil {
+		httputil.WriteError(w, http.StatusForbidden, werr.Error())
+		return
+	}
 
 	if h.store != nil {
 		if ws == "" {

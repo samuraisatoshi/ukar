@@ -326,9 +326,7 @@ function splitShellSegments(cmd) {
         let j = next === ">" ? i + 2 : i + 1;
         while (j < cmd.length && (cmd[j] === " " || cmd[j] === "\t")) j++;
         if (!cmd.slice(j).startsWith("/dev/null")) {
-          if (!isCombinedWrite || cur === "&" || prev === "&") {
-            hasWriteRedirect = true;
-          }
+          hasWriteRedirect = true;
         }
       }
       if (isCombinedWrite && cur.endsWith("&")) {
@@ -350,8 +348,9 @@ function splitShellSegments(cmd) {
   return segments;
 }
 
-function stripWrappers(tokens) {
+function stripWrappersWithDir(tokens, activeDir) {
   let i = 0;
+  let dir = activeDir;
   while (i < tokens.length) {
     const t = tokens[i];
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(t)) {
@@ -361,12 +360,26 @@ function stripWrappers(tokens) {
     const base = basename(t);
     if (WRAPPER_BINS.has(base)) {
       i++;
-      // Skip wrapper flags (and value arguments for env -u/-C/-S and sudo -u).
+      // Skip wrapper flags; for `env -C/--chdir <dir>`, update activeDir instead of dropping it (MEDIUM-2).
       while (i < tokens.length && tokens[i].startsWith("-")) {
         const flag = tokens[i];
         i++;
-        if (base === "env" && ENV_VALUE_FLAGS.has(flag) && i < tokens.length) {
-          i++;
+        if (base === "env") {
+          if ((flag === "-C" || flag === "--chdir") && i < tokens.length) {
+            dir = resolvePath(dir, expandHome(tokens[i++]));
+            continue;
+          }
+          if (flag.startsWith("--chdir=")) {
+            dir = resolvePath(dir, expandHome(flag.slice("--chdir=".length)));
+            continue;
+          }
+          if (flag.startsWith("-C") && flag.length > 2) {
+            dir = resolvePath(dir, expandHome(flag.slice(2)));
+            continue;
+          }
+          if (ENV_VALUE_FLAGS.has(flag) && i < tokens.length) {
+            i++;
+          }
         } else if (base === "sudo" && flag === "-u" && i < tokens.length) {
           i++;
         }
@@ -375,7 +388,7 @@ function stripWrappers(tokens) {
     }
     break;
   }
-  return tokens.slice(i);
+  return { tokens: tokens.slice(i), dir };
 }
 
 function analyzeGitSegment(tokens, activeDir) {
@@ -490,7 +503,10 @@ function isMutatingBinSegment(tokens) {
     return sub !== "" && !CARGO_READONLY_SUBCMDS.has(sub);
   }
   if (INTERPRETER_BINS.has(bin)) {
-    const hasInlineCode = rest.some((a) => a === "-e" || a === "--eval" || a === "-p" || a === "--print" || a === "-c");
+    const hasInlineCode = rest.some((a) =>
+      a === "-e" || a === "--eval" || a === "-p" || a === "--print" || a === "-c" ||
+      a.startsWith("-e") || a.startsWith("--eval=") || a.startsWith("-p") || a.startsWith("--print=") || a.startsWith("-c")
+    );
     if (rest.includes("--version") || rest.includes("-V")) {
       return false;
     }
@@ -528,29 +544,29 @@ export function parseCrossRepoTargets(cmd, sessionCwd = process.cwd()) {
       activeDir = dirStack.pop() ?? sessionCwd;
       continue;
     }
-    const tokens = stripWrappers(seg.tokens);
+    const { tokens, dir: segDir } = stripWrappersWithDir(seg.tokens, activeDir);
     if (tokens.length === 0) {
-      if (seg.hasWriteRedirect) targetDirs.push(activeDir);
+      if (seg.hasWriteRedirect) targetDirs.push(segDir);
       continue;
     }
     const bin = basename(tokens[0]);
     if (bin === "cd") {
       const dest = tokens[1] ? expandHome(tokens[1]) : homedir();
-      activeDir = resolvePath(activeDir, dest);
+      activeDir = resolvePath(segDir, dest);
       continue;
     }
     if (bin === "git") {
-      targetDirs.push(...analyzeGitSegment(tokens, activeDir));
-      if (seg.hasWriteRedirect) targetDirs.push(activeDir);
+      targetDirs.push(...analyzeGitSegment(tokens, segDir));
+      if (seg.hasWriteRedirect) targetDirs.push(segDir);
       continue;
     }
     if (bin === "gh") {
       githubRepos.push(...analyzeGhSegment(tokens));
-      if (seg.hasWriteRedirect) targetDirs.push(activeDir);
+      if (seg.hasWriteRedirect) targetDirs.push(segDir);
       continue;
     }
     if (seg.hasWriteRedirect || isMutatingBinSegment(tokens)) {
-      targetDirs.push(activeDir);
+      targetDirs.push(segDir);
     }
   }
 

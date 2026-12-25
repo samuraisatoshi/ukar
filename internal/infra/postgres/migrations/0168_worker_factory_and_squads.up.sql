@@ -8,6 +8,9 @@ CREATE TABLE IF NOT EXISTS worker_factory_routing (
     updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
+CREATE UNIQUE INDEX IF NOT EXISTS uq_worker_factory_routing_ws_lower
+    ON worker_factory_routing (lower(workspace_id));
+
 CREATE TABLE IF NOT EXISTS agent_squads (
     id           TEXT PRIMARY KEY,
     workspace_id TEXT NOT NULL,

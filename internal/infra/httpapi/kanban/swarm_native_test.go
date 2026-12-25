@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -68,5 +69,15 @@ func TestSwarmStart_DefaultsToNativeAndReturnsWorktreeBrief(t *testing.T) {
 	bad := postStart(mux, `{"workerId":"w-bad","branch":"feat/bad","runId":"r-bad","workspace_id":"ws-unknown"}`)
 	if bad.Code == http.StatusOK {
 		t.Fatalf("expected failure for unknown workspace, got 200 %s", bad.Body.String())
+	}
+
+	// Header vs body workspace mismatch must fail closed with HTTP 403.
+	mismatchReq := httptest.NewRequest(http.MethodPost, "/tools/swarm.start", strings.NewReader(
+		`{"workerId":"w-mis","branch":"feat/mis","runId":"r-mis","workspace_id":"ws-b"}`))
+	mismatchReq.Header.Set("X-Ukar-Workspace", "ws-alpha")
+	recMis := httptest.NewRecorder()
+	mux.ServeHTTP(recMis, mismatchReq)
+	if recMis.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 on workspace mismatch, got %d %s", recMis.Code, recMis.Body.String())
 	}
 }

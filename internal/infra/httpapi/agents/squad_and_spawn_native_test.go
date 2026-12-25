@@ -68,6 +68,16 @@ func TestSquadHandlers_WorkspaceIsolation(t *testing.T) {
 	if recA.Code != http.StatusOK {
 		t.Fatalf("ws-a status=%d %s", recA.Code, recA.Body.String())
 	}
+
+	// Header vs body workspace mismatch must return 403.
+	mismatchReq := httptest.NewRequest(http.MethodPost, "/tools/squad.create",
+		strings.NewReader(`{"workspace_id":"ws-b","name":"bad","members":[{"agent_id":"a1","name":"A1","capabilities":["go"]}]}`))
+	mismatchReq.Header.Set("X-Ukar-Workspace", "ws-a")
+	recMis := httptest.NewRecorder()
+	mux.ServeHTTP(recMis, mismatchReq)
+	if recMis.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 on workspace mismatch, got %d %s", recMis.Code, recMis.Body.String())
+	}
 }
 
 func TestAgentSpawn_DefaultsToNativeBriefWithoutPhantomInstance(t *testing.T) {
@@ -93,5 +103,11 @@ func TestAgentSpawn_DefaultsToNativeBriefWithoutPhantomInstance(t *testing.T) {
 	}
 	if len(instances.store) != 0 {
 		t.Fatalf("native spawn must not create phantom instances, got %d", len(instances.store))
+	}
+
+	// Invalid mode must be rejected with HTTP 400.
+	badMode := postJSON(t, srv, "/tools/agent.spawn", map[string]any{"agent_id": "arch-agent", "mode": "bogus"})
+	if badMode.StatusCode != http.StatusBadRequest {
+		t.Fatalf("expected 400 on bogus mode, got %d", badMode.StatusCode)
 	}
 }

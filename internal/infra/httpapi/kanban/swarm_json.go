@@ -87,12 +87,18 @@ func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) 
 		httputil.WriteError(w, http.StatusBadRequest, "runId is required")
 		return
 	}
-	wsID := strings.TrimSpace(req.WorkspaceID)
-	if wsID == "" {
-		wsID = strings.TrimSpace(req.WorkspaceIDCamel)
+	bodyWS := strings.TrimSpace(req.WorkspaceID)
+	if bodyWS == "" {
+		bodyWS = strings.TrimSpace(req.WorkspaceIDCamel)
 	}
+	headerWS := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+	if headerWS != "" && bodyWS != "" && !strings.EqualFold(headerWS, bodyWS) {
+		httputil.WriteError(w, http.StatusForbidden, fmt.Sprintf("cross-workspace mismatch: body workspace_id %q does not match X-Ukar-Workspace %q", bodyWS, headerWS))
+		return
+	}
+	wsID := headerWS
 	if wsID == "" {
-		wsID = strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+		wsID = bodyWS
 	}
 	opts, err := startOptions(req.Prompt, req.Model, req.Runtime, req.Pool, req.Sandbox, req.MaxTurns)
 	if err != nil {

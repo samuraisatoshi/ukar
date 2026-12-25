@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 )
@@ -53,11 +54,11 @@ Usage:
 }
 
 func runProviderList(ctx context.Context, cli *client) int {
-	url := cli.base + "/tools/provider.list"
+	rawURL := cli.base + "/tools/provider.list"
 	if cli.workspace != "" {
-		url += "?workspace_id=" + cli.workspace
+		rawURL += "?workspace_id=" + url.QueryEscape(cli.workspace)
 	}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, rawURL, nil)
 	if err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1

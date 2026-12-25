@@ -42,6 +42,9 @@ func (r *PgSquadRepo) Create(ctx context.Context, workspaceID, id, name string, 
 	if ws == "" {
 		return fmt.Errorf("squad: workspace_id is required")
 	}
+	if members == nil {
+		members = []SquadMemberRecord{}
+	}
 	raw, err := json.Marshal(members)
 	if err != nil {
 		return err
@@ -74,7 +77,14 @@ func (r *PgSquadRepo) Get(ctx context.Context, workspaceID, id string) (SquadRec
 	if err != nil {
 		return SquadRecord{}, false, fmt.Errorf("squad get: %w", err)
 	}
-	_ = json.Unmarshal(raw, &rec.Members)
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &rec.Members); err != nil {
+			return SquadRecord{}, false, fmt.Errorf("squad decode members: %w", err)
+		}
+	}
+	if rec.Members == nil {
+		rec.Members = []SquadMemberRecord{}
+	}
 	return rec, true, nil
 }
 
@@ -99,7 +109,14 @@ func (r *PgSquadRepo) List(ctx context.Context, workspaceID string) ([]SquadReco
 		if err := rows.Scan(&rec.ID, &rec.WorkspaceID, &rec.Name, &raw); err != nil {
 			return nil, err
 		}
-		_ = json.Unmarshal(raw, &rec.Members)
+		if len(raw) > 0 {
+			if err := json.Unmarshal(raw, &rec.Members); err != nil {
+				return nil, fmt.Errorf("squad decode members: %w", err)
+			}
+		}
+		if rec.Members == nil {
+			rec.Members = []SquadMemberRecord{}
+		}
 		out = append(out, rec)
 	}
 	return out, rows.Err()

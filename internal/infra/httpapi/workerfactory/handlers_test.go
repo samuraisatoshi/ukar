@@ -108,4 +108,51 @@ func TestProviderHandlers_NeverLeakRawKeyAndScopeRouting(t *testing.T) {
 	if _, err := sec.Get(domain.FactoryGrok); err == nil {
 		t.Fatal("expected key to be deleted after revoke")
 	}
+
+	// Cross-workspace mismatch between X-Ukar-Workspace header and body must fail closed (403).
+	mismatchReq := httptest.NewRequest(http.MethodPost, "/tools/provider.configure", strings.NewReader(
+		`{"workspace_id":"ws-b","default_factory":"grok"}`))
+	mismatchReq.Header.Set("X-Ukar-Workspace", "ws-a")
+	recMismatch := httptest.NewRecorder()
+	mux.ServeHTTP(recMismatch, mismatchReq)
+	if recMismatch.Code != http.StatusForbidden {
+		t.Fatalf("expected 403 on workspace mismatch, got %d %s", recMismatch.Code, recMismatch.Body.String())
+	}
+
+	// Explicit empty strings clear reviewer_factory and preferred_auth back to Auto ("").
+	recSet := httptest.NewRecorder()
+	mux.ServeHTTP(recSet, httptest.NewRequest(http.MethodPost, "/tools/provider.configure", strings.NewReader(
+		`{"workspace_id":"ws-a","reviewer_factory":"grok","preferred_auth":"acp_stdio"}`)))
+	if recSet.Code != http.StatusOK {
+		t.Fatalf("set routing=%d %s", recSet.Code, recSet.Body.String())
+	}
+	recClear := httptest.NewRecorder()
+	mux.ServeHTTP(recClear, httptest.NewRequest(http.MethodPost, "/tools/provider.configure", strings.NewReader(
+		`{"workspace_id":"ws-a","reviewer_factory":"","preferred_auth":""}`)))
+	if recClear.Code != http.StatusOK {
+		t.Fatalf("clear routing=%d %s", recClear.Code, recClear.Body.String())
+	}
+	cleared, _ := rt.Get(context.Background(), "ws-a")
+	if cleared.ReviewerFactory != "" || cleared.PreferredAuth != "" {
+		t.Fatalf("expected Auto (empty), got %+v", cleared)
+	}
+
+	// Validation runs before keyring write (no partial commit).
+	recPartial := httptest.NewRecorder()
+	mux.ServeHTTP(recPartial, httptest.NewRequest(http.MethodPost, "/tools/provider.configure", strings.NewReader(
+		`{"workspace_id":"ws-a","factory":"grok","api_key":"should-not-persist","default_factory":"bogus"}`)))
+	if recPartial.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on bogus default_factory, got %d %s", recPartial.Code, recPartial.Body.String())
+	}
+	if _, err := sec.Get(domain.FactoryGrok); err == nil {
+		t.Fatal("API key must not be persisted when routing validation fails")
+	}
+
+	// Unknown factory rejected on configure and revoke.
+	recBadFac := httptest.NewRecorder()
+	mux.ServeHTTP(recBadFac, httptest.NewRequest(http.MethodPost, "/tools/provider.configure", strings.NewReader(
+		`{"factory":"evil-arbitrary","api_key":"k"}`)))
+	if recBadFac.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 on unknown factory, got %d %s", recBadFac.Code, recBadFac.Body.String())
+	}
 }

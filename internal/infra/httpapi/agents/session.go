@@ -160,6 +160,10 @@ func (h *AgentSessionHandlers) handleSpawn(w http.ResponseWriter, r *http.Reques
 		})
 		return
 	}
+	if mode != "external" {
+		httputil.WriteError(w, http.StatusBadRequest, "mode must be \"native\" or \"external\"")
+		return
+	}
 
 	inst, err := h.svc.SpawnForCapability(r.Context(), req.AgentID)
 	if err != nil {

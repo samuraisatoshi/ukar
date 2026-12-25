@@ -57,7 +57,9 @@ func (r *PgWorkerFactoryRoutingRepo) Get(ctx context.Context, workspaceID string
 	def.ReviewerFactory = domain.FactoryID(revFac)
 	def.PreferredAuth = domain.AuthMode(prefAuth)
 	if len(rawBindings) > 0 {
-		_ = json.Unmarshal(rawBindings, &def.RoleBindings)
+		if err := json.Unmarshal(rawBindings, &def.RoleBindings); err != nil {
+			return def, fmt.Errorf("workerfactory routing decode role_bindings: %w", err)
+		}
 	}
 	if def.RoleBindings == nil {
 		def.RoleBindings = map[string]string{}
@@ -66,7 +68,7 @@ func (r *PgWorkerFactoryRoutingRepo) Get(ctx context.Context, workspaceID string
 }
 
 func (r *PgWorkerFactoryRoutingRepo) Save(ctx context.Context, cfg domain.RoutingConfig) error {
-	ws := strings.TrimSpace(cfg.WorkspaceID)
+	ws := strings.ToLower(strings.TrimSpace(cfg.WorkspaceID))
 	if ws == "" {
 		return fmt.Errorf("workerfactory: workspace_id is required")
 	}

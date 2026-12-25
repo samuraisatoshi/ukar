@@ -5,6 +5,7 @@ package workerfactoryhttp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"strings"
 
@@ -17,6 +18,22 @@ import (
 type ProbePort interface {
 	ProbeAll(ctx context.Context) []domain.FactoryStatus
 	ProbeByID(ctx context.Context, id domain.FactoryID) (domain.FactoryStatus, error)
+}
+
+var validFactories = map[domain.FactoryID]struct{}{
+	domain.FactoryNative:   {},
+	domain.FactoryGrok:     {},
+	domain.FactoryGemini:   {},
+	domain.FactoryClaude:   {},
+	domain.FactoryCodex:    {},
+	domain.FactoryOpenCode: {},
+}
+
+var validAuthModes = map[domain.AuthMode]struct{}{
+	"":                       {},
+	domain.AuthACPStdio:      {},
+	domain.AuthLocalHeadless: {},
+	domain.AuthAPIKeySDK:     {},
 }
 
 // Handlers serves /tools/provider.* endpoints.
@@ -39,18 +56,33 @@ func (h *Handlers) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /tools/provider.revoke", h.handleRevoke)
 }
 
-func resolveWS(r *http.Request, bodyWS string) string {
-	if ws := strings.TrimSpace(bodyWS); ws != "" {
-		return ws
+// resolveWS enforces X-Ukar-Workspace precedence and rejects cross-workspace mismatch (403).
+func resolveWS(r *http.Request, bodyWS string) (string, error) {
+	headerWS := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+	trimmedBody := strings.TrimSpace(bodyWS)
+	if headerWS != "" && trimmedBody != "" && !strings.EqualFold(headerWS, trimmedBody) {
+		return "", fmt.Errorf("cross-workspace mismatch: body workspace_id %q does not match X-Ukar-Workspace %q", trimmedBody, headerWS)
 	}
-	if ws := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace")); ws != "" {
-		return ws
+	if headerWS != "" {
+		return headerWS, nil
 	}
-	return strings.TrimSpace(r.URL.Query().Get("workspace_id"))
+	if trimmedBody != "" {
+		return trimmedBody, nil
+	}
+	return strings.TrimSpace(r.URL.Query().Get("workspace_id")), nil
+}
+
+func isValidFactory(id domain.FactoryID) bool {
+	_, ok := validFactories[id]
+	return ok
 }
 
 func (h *Handlers) handleList(w http.ResponseWriter, r *http.Request) {
-	ws := resolveWS(r, "")
+	ws, err := resolveWS(r, "")
+	if err != nil {
+		httputil.WriteError(w, http.StatusForbidden, err.Error())
+		return
+	}
 	var providers []domain.FactoryStatus
 	if h.prober != nil {
 		providers = h.prober.ProbeAll(r.Context())
@@ -78,9 +110,9 @@ type configureReq struct {
 	WorkspaceID     string            `json:"workspace_id"`
 	Factory         string            `json:"factory"`
 	APIKey          string            `json:"api_key"`
-	DefaultFactory  string            `json:"default_factory"`
-	ReviewerFactory string            `json:"reviewer_factory"`
-	PreferredAuth   string            `json:"preferred_auth"`
+	DefaultFactory  *string           `json:"default_factory"`
+	ReviewerFactory *string           `json:"reviewer_factory"`
+	PreferredAuth   *string           `json:"preferred_auth"`
 	RoleBindings    map[string]string `json:"role_bindings"`
 }
 
@@ -91,30 +123,34 @@ func (h *Handlers) handleConfigure(w http.ResponseWriter, r *http.Request) {
 		httputil.WriteError(w, http.StatusBadRequest, "invalid JSON body")
 		return
 	}
-	resp := map[string]any{"ok": true}
 
-	if strings.TrimSpace(req.APIKey) != "" {
-		fac := domain.FactoryID(strings.ToLower(strings.TrimSpace(req.Factory)))
-		if fac == "" || fac == domain.FactoryNative {
-			httputil.WriteError(w, http.StatusBadRequest, "factory is required when storing an API key")
+	// Validate EVERYTHING before any side effect so partial commits cannot occur.
+	hasKey := strings.TrimSpace(req.APIKey) != ""
+	var keyFac domain.FactoryID
+	if hasKey {
+		keyFac = domain.FactoryID(strings.ToLower(strings.TrimSpace(req.Factory)))
+		if keyFac == "" || keyFac == domain.FactoryNative || !isValidFactory(keyFac) {
+			httputil.WriteError(w, http.StatusBadRequest, "valid non-native factory is required when storing an API key")
 			return
 		}
 		if h.secrets == nil {
 			httputil.WriteError(w, http.StatusServiceUnavailable, "OS keyring store unavailable")
 			return
 		}
-		if err := h.secrets.Set(fac, req.APIKey); err != nil {
-			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
-			return
-		}
-		_, fp := domain.MaskFingerprint(req.APIKey)
-		resp["factory"] = string(fac)
-		resp["key_masked"] = shared.MaskedValue
-		resp["key_fingerprint"] = fp
 	}
 
-	if req.DefaultFactory != "" || req.ReviewerFactory != "" || req.PreferredAuth != "" || req.RoleBindings != nil {
-		ws := resolveWS(r, req.WorkspaceID)
+	hasRouting := req.DefaultFactory != nil || req.ReviewerFactory != nil || req.PreferredAuth != nil || req.RoleBindings != nil
+	var (
+		ws  string
+		cfg domain.RoutingConfig
+	)
+	if hasRouting {
+		var err error
+		ws, err = resolveWS(r, req.WorkspaceID)
+		if err != nil {
+			httputil.WriteError(w, http.StatusForbidden, err.Error())
+			return
+		}
 		if ws == "" {
 			httputil.WriteError(w, http.StatusBadRequest, "workspace_id is required to update routing")
 			return
@@ -123,24 +159,56 @@ func (h *Handlers) handleConfigure(w http.ResponseWriter, r *http.Request) {
 			httputil.WriteError(w, http.StatusServiceUnavailable, "routing repository unavailable")
 			return
 		}
-		cfg, err := h.routing.Get(r.Context(), ws)
+		cfg, err = h.routing.Get(r.Context(), ws)
 		if err != nil {
 			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
 		cfg.WorkspaceID = ws
-		if req.DefaultFactory != "" {
-			cfg.DefaultFactory = domain.FactoryID(strings.ToLower(strings.TrimSpace(req.DefaultFactory)))
+		if req.DefaultFactory != nil {
+			val := domain.FactoryID(strings.ToLower(strings.TrimSpace(*req.DefaultFactory)))
+			if val == "" {
+				val = domain.FactoryNative
+			}
+			if !isValidFactory(val) {
+				httputil.WriteError(w, http.StatusBadRequest, "invalid default_factory: "+string(val))
+				return
+			}
+			cfg.DefaultFactory = val
 		}
-		if req.ReviewerFactory != "" {
-			cfg.ReviewerFactory = domain.FactoryID(strings.ToLower(strings.TrimSpace(req.ReviewerFactory)))
+		if req.ReviewerFactory != nil {
+			val := domain.FactoryID(strings.ToLower(strings.TrimSpace(*req.ReviewerFactory)))
+			if val != "" && !isValidFactory(val) {
+				httputil.WriteError(w, http.StatusBadRequest, "invalid reviewer_factory: "+string(val))
+				return
+			}
+			cfg.ReviewerFactory = val
 		}
-		if req.PreferredAuth != "" {
-			cfg.PreferredAuth = domain.AuthMode(strings.ToLower(strings.TrimSpace(req.PreferredAuth)))
+		if req.PreferredAuth != nil {
+			val := domain.AuthMode(strings.ToLower(strings.TrimSpace(*req.PreferredAuth)))
+			if _, ok := validAuthModes[val]; !ok {
+				httputil.WriteError(w, http.StatusBadRequest, "invalid preferred_auth: "+string(val))
+				return
+			}
+			cfg.PreferredAuth = val
 		}
 		if req.RoleBindings != nil {
 			cfg.RoleBindings = req.RoleBindings
 		}
+	}
+
+	resp := map[string]any{"ok": true}
+	if hasKey {
+		if err := h.secrets.Set(keyFac, req.APIKey); err != nil {
+			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
+			return
+		}
+		_, fp := domain.MaskFingerprint(req.APIKey)
+		resp["factory"] = string(keyFac)
+		resp["key_masked"] = shared.MaskedValue
+		resp["key_fingerprint"] = fp
+	}
+	if hasRouting {
 		if err := h.routing.Save(r.Context(), cfg); err != nil {
 			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 			return
@@ -152,6 +220,7 @@ func (h *Handlers) handleConfigure(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) handleTest(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4*1024)
 	var req struct {
 		Factory string `json:"factory"`
 	}
@@ -160,8 +229,8 @@ func (h *Handlers) handleTest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fac := domain.FactoryID(strings.ToLower(strings.TrimSpace(req.Factory)))
-	if fac == "" {
-		httputil.WriteError(w, http.StatusBadRequest, "factory is required")
+	if fac == "" || !isValidFactory(fac) {
+		httputil.WriteError(w, http.StatusBadRequest, "valid factory is required")
 		return
 	}
 	if h.prober == nil {
@@ -181,6 +250,7 @@ func (h *Handlers) handleTest(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handlers) handleRevoke(w http.ResponseWriter, r *http.Request) {
+	r.Body = http.MaxBytesReader(w, r.Body, 4*1024)
 	var req struct {
 		Factory string `json:"factory"`
 	}
@@ -189,8 +259,8 @@ func (h *Handlers) handleRevoke(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	fac := domain.FactoryID(strings.ToLower(strings.TrimSpace(req.Factory)))
-	if fac == "" {
-		httputil.WriteError(w, http.StatusBadRequest, "factory is required")
+	if fac == "" || fac == domain.FactoryNative || !isValidFactory(fac) {
+		httputil.WriteError(w, http.StatusBadRequest, "valid non-native factory is required")
 		return
 	}
 	if h.secrets == nil {

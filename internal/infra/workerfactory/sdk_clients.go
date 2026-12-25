@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strings"
 
 	domain "github.com/samuraisatoshi/ukar/internal/domain/workerfactory"
@@ -81,7 +82,7 @@ func (c *GeminiAPIClient) RunTurn(ctx context.Context, model, prompt string, gw 
 	if label == "" {
 		label = "ukar"
 	}
-	endpoint := fmt.Sprintf("%s/v1beta/models/%s:generateContent", base, model)
+	endpoint := fmt.Sprintf("%s/v1beta/models/%s:generateContent", base, url.PathEscape(model))
 	payload := map[string]any{
 		"contents": []map[string]any{
 			{"role": "user", "parts": []map[string]string{{"text": prompt}}},
@@ -117,7 +118,11 @@ func postJSONWithHeader(ctx context.Context, hc *http.Client, url, authHeader, a
 		return "", err
 	}
 	if resp.StatusCode >= 400 {
-		return "", fmt.Errorf("workerfactory: provider HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+		msg := strings.TrimSpace(string(body))
+		if len(msg) > 512 {
+			msg = msg[:512] + "..."
+		}
+		return "", fmt.Errorf("workerfactory: provider HTTP %d: %s", resp.StatusCode, msg)
 	}
 	return string(body), nil
 }

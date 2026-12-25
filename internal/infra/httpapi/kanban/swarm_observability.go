@@ -5,6 +5,7 @@ import (
 	"crypto/subtle"
 	"net/http"
 	"os"
+	"slices"
 
 	swarmapp "github.com/samuraisatoshi/ukar/internal/app/swarm"
 	"github.com/samuraisatoshi/ukar/internal/infra/httputil"
@@ -92,6 +93,7 @@ func (h *SwarmObservabilityHandlers) handleRunStatus(w http.ResponseWriter, r *h
 			for _, k := range kinds {
 				v.Runtimes = append(v.Runtimes, string(k))
 			}
+			slices.Sort(v.Runtimes)
 		}
 	}
 	for _, s := range h.proj.RunSummaries() {

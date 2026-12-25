@@ -25,6 +25,8 @@ var workspaceFreeTools = map[string]struct{}{
 	"ref.put": {}, "ref.read": {},
 	// Persistent MCP API keys are server-scoped rather than workspace-scoped.
 	"security.api-key-create": {}, "security.api-key-list": {}, "security.api-key-revoke": {},
+	// Worker factory probes and OS keyring keys are host-scoped; routing writes enforce workspace_id inside the handler (ADR-016).
+	"provider.list": {}, "provider.configure": {}, "provider.test": {}, "provider.revoke": {},
 	// Terminal sessions (PTY sessions require a workspace — CD-WSISO-03).
 	"terminal.capabilities": {}, "terminal.session-close": {}, "terminal.session-input": {},
 	"terminal.session-list": {}, "terminal.session-resize": {}, "terminal.session-start": {},
