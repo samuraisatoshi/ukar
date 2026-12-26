@@ -97,10 +97,16 @@ export function registerWorkspaceCoreTools(server: McpServer, client: CoreClient
   server.registerTool(
     "workspace.update",
     {
-      description: "Update metadata for an existing workspace.",
+      description: "Update metadata or relocate directory for an existing workspace.",
       inputSchema: {
         id: z.string(),
+        name: z.string().optional(),
+        directory: z.string().optional(),
         description: z.string().optional(),
+        primaryLanguage: z.string().optional(),
+        techStack: z.array(z.string()).optional(),
+        deployTarget: z.string().optional(),
+        repoType: z.string().optional(),
         status: z.string().optional(),
         addTech: z.string().optional(),
         removeTech: z.string().optional(),
@@ -125,6 +131,19 @@ export function registerWorkspaceCoreTools(server: McpServer, client: CoreClient
       },
     },
     fwd("workspace.update"),
+  );
+  server.registerTool(
+    "workspace.relocate",
+    {
+      description:
+        "Move a workspace root directory (and validate gitRoot) while preserving metadata, vaultRel, and language settings.",
+      inputSchema: {
+        id: z.string(),
+        directory: z.string(),
+        gitRoot: z.string().optional(),
+      },
+    },
+    fwd("workspace.relocate"),
   );
   server.registerTool(
     "workspace.link",

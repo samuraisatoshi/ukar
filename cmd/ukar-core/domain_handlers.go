@@ -163,7 +163,7 @@ func buildDomainHandlers(deps coreDeps) domainHandlerSet {
 		think:            agentshttp.NewThinkHandlers(),
 		bashAnalyze:      syshttp.NewBashAnalyzeHandlers(),
 		healthcheck: func() *syshttp.HealthcheckHandlers {
-			h := syshttp.NewHealthcheckHandlers(os.Getenv("OLLAMA_URL"))
+			h := syshttp.NewHealthcheckHandlers(os.Getenv("OLLAMA_URL")).WithVersion(version)
 			if descs, err := infraextplugin.LoadDescriptors("config/external-plugins.yaml"); err != nil {
 				logger.Warn("external plugin registry load failed", "err", err)
 			} else if len(descs) > 0 {

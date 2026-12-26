@@ -1,0 +1,249 @@
+// Core operational hardening state machines (EP-CORE-OPS-HARDENING-01, v1.17.0).
+// Models:
+// 1. Safe workspace relocation and metadata-preserving idempotent re-register.
+// 2. Review-stale gate auto-resolution after artifact refresh.
+
+type Dir =
+    | D1
+    | D2
+    | D3
+
+type GitRoot =
+    | GNone
+    | G1
+    | G2
+    | G3
+
+type CardPhase =
+    | Doing
+    | Review
+    | Tested
+    | Done
+
+type GateState =
+    | Absent
+    | Pending
+    | Passed
+
+const BUG_DUPLICATE_DIR: Bool;
+const BUG_STALE_GITROOT: Bool;
+const BUG_WIPE_META: Bool;
+const BUG_STUCK_GATE: Bool;
+const BUG_ALLOW_STALE_REVIEW: Bool;
+
+fn dir_to_gitroot(d: Dir) -> GitRoot {
+    if d == D1 { G1 }
+    else if d == D2 { G2 }
+    else { G3 }
+}
+
+struct RelocateState {
+    w1_dir: Dir,
+    w2_dir: Dir,
+    w1_git: GitRoot,
+    w1_meta_intact: Bool,
+}
+
+impl RelocateState {
+    action init() -> RelocateState {
+        RelocateState {
+            w1_dir: D1,
+            w2_dir: D2,
+            w1_git: G1,
+            w1_meta_intact: true,
+        }
+    }
+
+    action relocate_w1(self) -> RelocateState {
+        let target = one_of({ D1, D2, D3 });
+        require BUG_DUPLICATE_DIR || target != self.w2_dir;
+        let has_git = one_of({ false, true });
+        let next_git = if BUG_STALE_GITROOT {
+            self.w1_git
+        } else if has_git {
+            dir_to_gitroot(target)
+        } else {
+            GNone
+        };
+        Self {
+            ..self,
+            w1_dir: target,
+            w1_git: next_git,
+            w1_meta_intact: if BUG_WIPE_META { false } else { self.w1_meta_intact },
+        }
+    }
+
+    action reregister_w1_same_id(self) -> RelocateState {
+        Self {
+            ..self,
+            w1_meta_intact: if BUG_WIPE_META { false } else { self.w1_meta_intact },
+        }
+    }
+
+    action next(self) -> RelocateState {
+        any {
+            self.relocate_w1(),
+            self.reregister_w1_same_id(),
+        }
+    }
+
+    fn inv_unique_dirs(self) -> Bool {
+        self.w1_dir != self.w2_dir
+    }
+
+    fn inv_git_root_contained(self) -> Bool {
+        self.w1_git == GNone || self.w1_git == dir_to_gitroot(self.w1_dir)
+    }
+
+    fn inv_meta_preserved(self) -> Bool {
+        self.w1_meta_intact
+    }
+}
+
+model safe_relocate {
+    const BUG_DUPLICATE_DIR = false;
+    const BUG_STALE_GITROOT = false;
+    const BUG_WIPE_META = false;
+    init = RelocateState::init;
+    next = RelocateState::next;
+    invariants = [
+        RelocateState::inv_unique_dirs,
+        RelocateState::inv_git_root_contained,
+        RelocateState::inv_meta_preserved,
+    ];
+    deadlock = false;
+}
+
+model bug_duplicate_dir {
+    ..safe_relocate;
+    const BUG_DUPLICATE_DIR = true;
+    expect = invariant(RelocateState::inv_unique_dirs);
+}
+
+model bug_stale_gitroot {
+    ..safe_relocate;
+    const BUG_STALE_GITROOT = true;
+    expect = invariant(RelocateState::inv_git_root_contained);
+}
+
+model bug_wipe_meta {
+    ..safe_relocate;
+    const BUG_WIPE_META = true;
+    expect = invariant(RelocateState::inv_meta_preserved);
+}
+
+struct FreshnessState {
+    phase: CardPhase,
+    fresh: Bool,
+    stale_gate: GateState,
+}
+
+impl FreshnessState {
+    action init() -> FreshnessState {
+        FreshnessState {
+            phase: Doing,
+            fresh: false,
+            stale_gate: Absent,
+        }
+    }
+
+    action refresh_artifacts(self) -> FreshnessState {
+        require !self.fresh;
+        Self {
+            ..self,
+            fresh: true,
+        }
+    }
+
+    action attempt_review(self) -> FreshnessState {
+        require self.phase == Doing;
+        if self.fresh {
+            let next_gate = if self.stale_gate == Pending && !BUG_STUCK_GATE {
+                Passed
+            } else {
+                self.stale_gate
+            };
+            Self {
+                ..self,
+                phase: Review,
+                stale_gate: next_gate,
+            }
+        } else if BUG_ALLOW_STALE_REVIEW {
+            Self {
+                ..self,
+                phase: Review,
+                stale_gate: Pending,
+            }
+        } else {
+            Self {
+                ..self,
+                phase: Doing,
+                stale_gate: Pending,
+            }
+        }
+    }
+
+    action mark_tested(self) -> FreshnessState {
+        require self.phase == Review;
+        Self {
+            ..self,
+            phase: Tested,
+        }
+    }
+
+    action mark_done(self) -> FreshnessState {
+        require self.phase == Tested;
+        require self.stale_gate != Pending || BUG_STUCK_GATE;
+        Self {
+            ..self,
+            phase: Done,
+        }
+    }
+
+    action stutter(self) -> FreshnessState {
+        require self.phase == Done;
+        self
+    }
+
+    action next(self) -> FreshnessState {
+        any {
+            self.refresh_artifacts(),
+            self.attempt_review(),
+            self.mark_tested(),
+            self.mark_done(),
+            self.stutter(),
+        }
+    }
+
+    fn inv_stale_blocks_review(self) -> Bool {
+        (self.phase == Review || self.phase == Tested || self.phase == Done) ==> self.fresh
+    }
+
+    fn inv_done_has_no_pending_stale_gate(self) -> Bool {
+        self.phase == Done ==> self.stale_gate != Pending
+    }
+}
+
+model safe_freshness {
+    const BUG_STUCK_GATE = false;
+    const BUG_ALLOW_STALE_REVIEW = false;
+    init = FreshnessState::init;
+    next = FreshnessState::next;
+    invariants = [
+        FreshnessState::inv_stale_blocks_review,
+        FreshnessState::inv_done_has_no_pending_stale_gate,
+    ];
+    deadlock = false;
+}
+
+model bug_stuck_gate {
+    ..safe_freshness;
+    const BUG_STUCK_GATE = true;
+    expect = invariant(FreshnessState::inv_done_has_no_pending_stale_gate);
+}
+
+model bug_allow_stale_review {
+    ..safe_freshness;
+    const BUG_ALLOW_STALE_REVIEW = true;
+    expect = invariant(FreshnessState::inv_stale_blocks_review);
+}

@@ -2610,6 +2610,10 @@
       "class": "other",
       "tokens": 1500
     },
+    "workspace_relocate": {
+      "class": "other",
+      "tokens": 1500
+    },
     "workspace_rename": {
       "class": "other",
       "tokens": 1500

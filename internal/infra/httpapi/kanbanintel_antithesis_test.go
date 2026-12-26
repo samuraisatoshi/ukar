@@ -99,6 +99,7 @@ func buildAntithesisServer(t *testing.T, reasoner inference.LocalInference, gate
 	d := httpapi.KanbanIntelDeps{
 		WorkspaceID: "WS-BOOT",
 		Gates:       gates,
+		Completer:   alwaysErrInference{},
 		CardsFactory: func(_ string) kanban.CardReader {
 			return antithesisTestCardReader{card: card}
 		},

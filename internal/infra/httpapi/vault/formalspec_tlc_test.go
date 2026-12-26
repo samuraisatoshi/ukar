@@ -107,7 +107,7 @@ func TestResolveRepoPath_PathTraversal_Rejected(t *testing.T) {
 }
 
 func TestResolveRepoPath_WithinRepo_Accepted(t *testing.T) {
-	got, err := resolveRepoPath("obsidian-vault/13-Formal-Specs/CD-669/spec.tla")
+	got, err := resolveRepoPath("internal/infra/httpapi/vault/testdata/simple_counter/spec.tla")
 	if err != nil {
 		t.Fatalf("resolveRepoPath: unexpected error: %v", err)
 	}
@@ -117,7 +117,7 @@ func TestResolveRepoPath_WithinRepo_Accepted(t *testing.T) {
 }
 
 func TestResolveExistingFile_WrongExtension_Rejected(t *testing.T) {
-	if _, err := resolveExistingFile("obsidian-vault/13-Formal-Specs/CD-669/report.md", ".tla"); err == nil {
+	if _, err := resolveExistingFile("internal/infra/httpapi/vault/testdata/simple_counter/report.md", ".tla"); err == nil {
 		t.Fatal("resolveExistingFile: expected error for wrong extension, got nil")
 	}
 }
@@ -142,7 +142,7 @@ func TestResolveExistingFile_Directory_Rejected(t *testing.T) {
 }
 
 func TestResolveExistingFile_ValidFile_Accepted(t *testing.T) {
-	got, err := resolveExistingFile("obsidian-vault/13-Formal-Specs/CD-669/spec.tla", ".tla")
+	got, err := resolveExistingFile("internal/infra/httpapi/vault/testdata/simple_counter/spec.tla", ".tla")
 	if err != nil {
 		t.Fatalf("resolveExistingFile: unexpected error: %v", err)
 	}
@@ -222,7 +222,7 @@ func TestHandleTLCRun_MissingSpecPath_400(t *testing.T) {
 
 func TestHandleTLCRun_SpecNotFound_400(t *testing.T) {
 	h := NewFormalSpecHandlers(nil)
-	body := `{"spec_path":"obsidian-vault/13-Formal-Specs/CD-669/does-not-exist.tla"}`
+	body := `{"spec_path":"internal/infra/httpapi/vault/testdata/simple_counter/does-not-exist.tla"}`
 	req := httptest.NewRequest(http.MethodPost, "/tools/formal-spec.tlc-run", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	h.handleTLCRun(rec, req)
@@ -308,7 +308,7 @@ func fakeCheckReq(t *testing.T, timeout time.Duration) formalspec.CheckRequest {
 
 const (
 	fakeOKBody = "echo 'Model checking completed. No error has been found.'\nexit 0"
-	cd669Body  = `{"spec_path":"obsidian-vault/13-Formal-Specs/CD-669/spec.tla","config_path":"obsidian-vault/13-Formal-Specs/CD-669/spec.cfg"}`
+	cd669Body  = `{"spec_path":"internal/infra/httpapi/vault/testdata/simple_counter/spec.tla","config_path":"internal/infra/httpapi/vault/testdata/simple_counter/spec.cfg"}`
 )
 
 func postTLCRun(h *FormalSpecHandlers, body string) *httptest.ResponseRecorder {
@@ -402,7 +402,7 @@ func TestHandleTLCStatus_RunningJobHasNoResultClassYet(t *testing.T) {
 func TestHandleTLCRun_RealSpec_CD669_CompletesWithValidTrue(t *testing.T) {
 	h := NewFormalSpecHandlers(realEngine(t))
 
-	body := `{"spec_path":"obsidian-vault/13-Formal-Specs/CD-669/spec.tla","config_path":"obsidian-vault/13-Formal-Specs/CD-669/spec.cfg","timeout_seconds":60}`
+	body := `{"spec_path":"internal/infra/httpapi/vault/testdata/simple_counter/spec.tla","config_path":"internal/infra/httpapi/vault/testdata/simple_counter/spec.cfg","timeout_seconds":60}`
 	req := httptest.NewRequest(http.MethodPost, "/tools/formal-spec.tlc-run", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	h.handleTLCRun(rec, req)
@@ -477,7 +477,7 @@ func TestHandleTLCRun_DurationExcludesQueueWait(t *testing.T) {
 	}()
 
 	h := NewFormalSpecHandlers(engine)
-	body := `{"spec_path":"obsidian-vault/13-Formal-Specs/CD-669/spec.tla","config_path":"obsidian-vault/13-Formal-Specs/CD-669/spec.cfg","timeout_seconds":60}`
+	body := `{"spec_path":"internal/infra/httpapi/vault/testdata/simple_counter/spec.tla","config_path":"internal/infra/httpapi/vault/testdata/simple_counter/spec.cfg","timeout_seconds":60}`
 	req := httptest.NewRequest(http.MethodPost, "/tools/formal-spec.tlc-run", strings.NewReader(body))
 	rec := httptest.NewRecorder()
 	h.handleTLCRun(rec, req)

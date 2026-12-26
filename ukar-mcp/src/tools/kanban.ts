@@ -325,7 +325,6 @@ export function registerKanbanTools(server: McpServer, client: CoreClient): void
         phase: z.string(),
         name: z.string(),
         evidence: z.string(),
-        actor: z.string().optional(),
         workspace_id: z.string().optional(),
       },
     },
@@ -339,7 +338,6 @@ export function registerKanbanTools(server: McpServer, client: CoreClient): void
       inputSchema: {
         card_id: z.string(),
         reason: z.string().min(1),
-        actor: z.string().optional(),
         workspace_id: z.string().optional(),
       },
     },

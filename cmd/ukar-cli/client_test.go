@@ -70,3 +70,40 @@ func TestEnsureWorkspace_UnresolvedErrors(t *testing.T) {
 		t.Errorf("workspace must stay empty when unresolved, got %q", c.workspace)
 	}
 }
+
+func TestCallRaw_Retries405AsGETWithQueryAndHeaders(t *testing.T) {
+	var methods []string
+	var gotQuery, gotAuth, gotWS string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		methods = append(methods, r.Method)
+		if r.Method == http.MethodPost {
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		gotQuery = r.URL.RawQuery
+		gotAuth = r.Header.Get("Authorization")
+		gotWS = r.Header.Get("X-Ukar-Workspace")
+		_, _ = w.Write([]byte(`{"ok":true}`))
+	}))
+	defer srv.Close()
+
+	c := newTestClient(srv.URL)
+	c.token = "tok-123"
+	c.workspace = "ukar"
+	out, err := c.callRaw(context.Background(), "workspace.list", []byte(`{"status":"active","limit":10,"all":true}`))
+	if err != nil {
+		t.Fatalf("callRaw unexpected error: %v", err)
+	}
+	if len(methods) != 2 || methods[0] != http.MethodPost || methods[1] != http.MethodGet {
+		t.Fatalf("methods=%v, want [POST GET]", methods)
+	}
+	if gotAuth != "Bearer tok-123" || gotWS != "ukar" {
+		t.Fatalf("headers lost on GET retry: auth=%q ws=%q", gotAuth, gotWS)
+	}
+	if !strings.Contains(gotQuery, "status=active") || !strings.Contains(gotQuery, "limit=10") || !strings.Contains(gotQuery, "all=true") {
+		t.Fatalf("unexpected query params: %q", gotQuery)
+	}
+	if string(out) != `{"ok":true}` {
+		t.Fatalf("body=%q, want ok json", string(out))
+	}
+}

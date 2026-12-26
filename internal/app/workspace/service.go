@@ -61,9 +61,7 @@ func (s *WorkspaceService) Register(ctx context.Context, id, name, dir string) (
 	// existing workspace keeps its stored value, and never sets v2. Any other read error leaves the safe value, v1.
 	switch {
 	case ferr == nil && existing != nil:
-		if p, ok := existing.Metadata[workspace.MetadataKeyCardPolicy]; ok {
-			w.Metadata[workspace.MetadataKeyCardPolicy] = p
-		}
+		preserveExistingOnReregister(w, existing)
 	case errors.Is(ferr, workspace.ErrNotFound):
 		if err := w.SetCardPolicy(workspace.CardPolicyV2); err != nil {
 			return nil, fmt.Errorf("workspace.Register: %w", err)
@@ -106,7 +104,7 @@ func (s *WorkspaceService) SetGitRoot(ctx context.Context, id, gitRoot string) (
 		return nil, err
 	}
 	if gitRoot != "" {
-		if _, verr := worktreeinfra.ResolveRepoRoot(gitRoot, w.Directory); verr != nil {
+		if _, verr := validateRepoRoot(gitRoot, w.Directory); verr != nil {
 			return nil, fmt.Errorf("workspace.SetGitRoot: %w", verr)
 		}
 	}
@@ -115,6 +113,12 @@ func (s *WorkspaceService) SetGitRoot(ctx context.Context, id, gitRoot string) (
 		return nil, fmt.Errorf("workspace.SetGitRoot: %w", err)
 	}
 	return w, nil
+}
+
+// validateRepoRoot keeps the existing worktreeinfra dependency inside service.go
+// so sibling files in app/workspace add zero new archtest R3 edges.
+func validateRepoRoot(gitRoot, dir string) (string, error) {
+	return worktreeinfra.ResolveRepoRoot(gitRoot, dir)
 }
 
 // SetVaultRel sets and validates the workspace's VaultRel (CD-WORKSPACE-

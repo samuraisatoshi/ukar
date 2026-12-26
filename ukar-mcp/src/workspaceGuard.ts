@@ -30,6 +30,7 @@ export const WORKSPACE_FREE_TOOLS: ReadonlySet<string> = new Set([
 
 const IMPLICIT_WORKSPACE_FIELD: Readonly<Record<string, string>> = {
   "workspace.update": "id",
+  "workspace.relocate": "id",
   "workspace.delete": "id",
   "workspace.set-env": "id",
   "workspace.unset-env": "id",

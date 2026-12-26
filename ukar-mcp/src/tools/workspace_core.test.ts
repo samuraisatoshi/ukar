@@ -50,8 +50,9 @@ describe("workspace.update — card_policy wire contract", () => {
     const keys = Object.keys(setup().update.schema).sort();
     expect(keys).toEqual(
       [
-        "addTech", "adoOrg", "adoProject", "adoRepoId", "card_policy", "description", "gitRoot", "id",
-        "parentWorkspaceId", "removeTech", "status", "vaultRel", "workspaceType",
+        "addTech", "adoOrg", "adoProject", "adoRepoId", "card_policy", "deployTarget", "description", "directory",
+        "gitRoot", "id", "name", "parentWorkspaceId", "primaryLanguage", "removeTech", "repoType", "status",
+        "techStack", "vaultRel", "workspaceType",
       ].sort(),
     );
   });

@@ -130,6 +130,7 @@ func buildClassifyWSServer(
 	d := httpapi.KanbanIntelDeps{
 		WorkspaceID: bootWS,
 		Gates:       &stubGateRepo21{},
+		Completer:   alwaysErrInference{},
 		CardsFactory: func(ws string) kanban.CardReader {
 			if r, ok := readers[ws]; ok {
 				return r
@@ -208,6 +209,7 @@ func TestGroomingValidate_ClassifierPersistsToBootWS(t *testing.T) {
 	d := httpapi.KanbanIntelDeps{
 		WorkspaceID: wsB, // boot IS WS-B
 		Gates:       &stubGateRepo21{},
+		Completer:   alwaysErrInference{},
 		CardsFactory: func(ws string) kanban.CardReader {
 			if ws == wsB {
 				return wsCardReaderFor(wsB, cardID)

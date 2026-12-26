@@ -2,6 +2,27 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.17.0] - 2026-12-25
+
+Core operational hardening, formal specification, and deterministic test suite release (`EP-CORE-OPS-HARDENING-01`).
+
+### Added
+- Add `spec/core_ops_hardening.spock` proving workspace relocation and review-stale gate auto-resolution safety invariants (Z3 induction and `7/7` symbolic checks).
+- Add `workspace.relocate` endpoint (`internal/app/workspace/relocate.go`, `internal/infra/httpapi/workspace/relocate.go`, MCP tool) and optional `directory` support on `workspace.update` with directory conflict and `gitRoot` validation while preserving metadata and `vault_rel`.
+- Add `daemon` probe to `GET /tools/healthcheck` reporting `pid`, `version`, and symlink-resolved executable path, warning on `dev` builds, `/dist/` binaries, or `UKAR_EXPECTED_BIN` mismatch.
+- Add minimal self-contained TLA+ fixture under `internal/infra/httpapi/vault/testdata/simple_counter/`.
+
+### Changed
+- Preserve existing metadata, `vault_rel`, and language fields on idempotent exact-ID `workspace.register` calls.
+- Auto-pass pending `review-stale:*` gates when `CheckFreshness` confirms their artifact is refreshed after card start (`internal/app/kanban/review_gate_freshness.go`).
+- Retry HTTP `405` responses as `GET` with flat query parameters in `ukar-cli` `callRaw`.
+- Enforce `IdentityGate` (`X-Ukar-Identity-Secret`) on roster-verified actors in `newVerifiedActorResolver`.
+- Add `relocate` and `waive` to `MUTATION_VERBS` in `ukar-mcp/src/policy/classes.ts` (classified as `other`, matching the non-receipt tool policy) and remove unused optional `actor` fields from `kanban.gate-skip` and `kanban.card-waive-formal-drift`.
+
+### Fixed
+- Inject deterministic `alwaysErrInference` in `internal/infra/httpapi` grooming tests so `go test -short` finishes cleanly without spawning `claude` CLI.
+- Update `internal/infra/httpapi/vault` formal-spec tests to use the self-contained `simple_counter` fixture instead of removed `CD-669` paths.
+
 ## [1.16.1] - 2026-12-25
 
 Patch release closing the non-blocking follow-ups from the `v1.16.0` independent audit and curating all `42` quarantined ontology nodes in `ukar` (`CD-ONTO-WF-07`).

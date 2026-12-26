@@ -1914,6 +1914,7 @@
       "workspace.link",
       "workspace.list",
       "workspace.register",
+      "workspace.relocate",
       "workspace.rename",
       "workspace.resolve",
       "workspace.set-active-env",
@@ -2172,7 +2173,7 @@
     "system": "ukar-system",
     "workspace": "ukar-workspace"
   },
-  "server_version": "1.16.1",
+  "server_version": "1.17.0",
   "static_resources": [
     {
       "description": "Canonical UKAR governance, MCP topology, kanban lifecycle and guardrails (on-demand depth).",
@@ -14551,9 +14552,6 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
-          "actor": {
-            "type": "string"
-          },
           "card_id": {
             "type": "string"
           },
@@ -14993,9 +14991,6 @@
       "input_schema": {
         "additionalProperties": false,
         "properties": {
-          "actor": {
-            "type": "string"
-          },
           "card_id": {
             "type": "string"
           },
@@ -22036,6 +22031,33 @@
       },
       "name": "workspace.register"
     },
+    "workspace.relocate": {
+      "description": "Move a workspace root directory (and validate gitRoot) while preserving metadata, vaultRel, and language settings.",
+      "dispatch": {
+        "endpoint": "workspace.relocate",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "directory": {
+            "type": "string"
+          },
+          "gitRoot": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "directory"
+        ],
+        "type": "object"
+      },
+      "name": "workspace.relocate"
+    },
     "workspace.rename": {
       "description": "Rename a workspace id.",
       "dispatch": {
@@ -22554,7 +22576,7 @@
       "name": "workspace.unset-env"
     },
     "workspace.update": {
-      "description": "Update metadata for an existing workspace.",
+      "description": "Update metadata or relocate directory for an existing workspace.",
       "dispatch": {
         "endpoint": "workspace.update",
         "kind": "post"
@@ -22578,7 +22600,13 @@
             "description": "Card policy version of the workspace: v1 (the previous card rules) or v2 (the new card rules). Absent changes nothing. Any other value is refused with HTTP 400.",
             "type": "string"
           },
+          "deployTarget": {
+            "type": "string"
+          },
           "description": {
+            "type": "string"
+          },
+          "directory": {
             "type": "string"
           },
           "gitRoot": {
@@ -22587,15 +22615,30 @@
           "id": {
             "type": "string"
           },
+          "name": {
+            "type": "string"
+          },
           "parentWorkspaceId": {
             "description": "Orchestrator this workspace belongs to. Required for workspaceType: component — must be an existing workspace of type orchestrator.",
+            "type": "string"
+          },
+          "primaryLanguage": {
             "type": "string"
           },
           "removeTech": {
             "type": "string"
           },
+          "repoType": {
+            "type": "string"
+          },
           "status": {
             "type": "string"
+          },
+          "techStack": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
           },
           "vaultRel": {
             "type": "string"

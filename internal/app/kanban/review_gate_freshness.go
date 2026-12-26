@@ -25,11 +25,43 @@ func (s *CardService) checkReviewFreshnessGate(ctx context.Context, c kanban.Car
 		return nil
 	}
 	missing, err := s.ports.ReviewFreshness.CheckFreshness(ctx, s.workspace, c.StartedAt)
-	if err != nil || len(missing) == 0 {
+	if err != nil {
+		return nil
+	}
+	_ = resolveFreshReviewGates(ctx, s.ports.Gates, c.ID, missing)
+	if len(missing) == 0 {
 		return nil
 	}
 	_ = persistReviewGates(ctx, s.ports.Gates, c.ID, missing)
 	return kanban.ErrReviewGateStale
+}
+
+// resolveFreshReviewGates auto-passes any pending review-stale:* gates whose
+// artifact is no longer reported stale by CheckFreshness.
+func resolveFreshReviewGates(ctx context.Context, gates kanban.GateRepo, cardID string, stillMissing []string) error {
+	if gates == nil {
+		return nil
+	}
+	staleSet := make(map[string]bool, len(stillMissing))
+	for _, name := range stillMissing {
+		staleSet["review-stale:"+strings.ReplaceAll(name, " ", "-")] = true
+	}
+	list, err := gates.ListGatesByPhase(ctx, cardID, "review")
+	if err != nil {
+		return err
+	}
+	now := time.Now()
+	for _, g := range list {
+		if !strings.HasPrefix(g.Name, "review-stale:") || g.Status != kanban.GatePending || staleSet[g.Name] {
+			continue
+		}
+		g.Status = kanban.GatePassed
+		g.Evidence = "auto-resolved: artifact refreshed after card start"
+		g.ResolvedAt = now
+		g.MetAt = &now
+		_ = gates.SaveGate(ctx, g)
+	}
+	return nil
 }
 
 // persistReviewGates saves one blocking gate per stale artifact so next-step
