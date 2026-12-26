@@ -77,6 +77,7 @@ func TestEdgeVerificationService_AllTransitionsAndDryRun(t *testing.T) {
 	mustEdge("e-depr", "CAP-DEPR", domonto.EndpointCodeEntity, "pkg.Good", domonto.RelRealizedBy, domonto.StatusProposed, "")
 	mustEdge("e-role-ok", "CONST-SEC-DB_ACCESS", domonto.EndpointCodeEntity, "pkg.DB", domonto.RelEnforcedBy, domonto.StatusProposed, "")
 	mustEdge("e-role-bad", "CONST-SEC-DB_ACCESS", domonto.EndpointCodeEntity, "pkg.NoRole", domonto.RelEnforcedBy, domonto.StatusProposed, "")
+	mustEdge("e-impl-drift", "CAP-ACTIVE", domonto.EndpointCodeEntity, "pkg.Changed", domonto.RelRealizedBy, domonto.StatusImplemented, "oldimpl")
 	mustEdge("e-tla-ok", "INV-SPEC-1", domonto.EndpointTLASpec, "spec/ok.spock", domonto.RelVerifiedBy, domonto.StatusImplemented, "")
 	mustEdge("e-tla-miss", "INV-SPEC-1", domonto.EndpointVaultDoc, "docs/missing.md", domonto.RelVerifiedBy, domonto.StatusVerified, "hdoc")
 
@@ -104,7 +105,7 @@ func TestEdgeVerificationService_AllTransitionsAndDryRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("dry Verify: %v", err)
 	}
-	if dry.PromotedToVerified != 3 || dry.AlreadyVerified != 1 || dry.Deprecated != 3 || dry.Drifted != 3 || dry.SkippedQuarantined != 1 || dry.RoleMismatches != 1 {
+	if dry.PromotedToVerified != 3 || dry.AlreadyVerified != 1 || dry.Deprecated != 3 || dry.Drifted != 4 || dry.SkippedQuarantined != 1 || dry.RoleMismatches != 1 {
 		t.Fatalf("unexpected dry report: %+v", dry)
 	}
 	if e, _ := svc.GetEdge(ctx, "ws", "e-promote"); e.Status != domonto.StatusProposed {
@@ -116,7 +117,7 @@ func TestEdgeVerificationService_AllTransitionsAndDryRun(t *testing.T) {
 	if err != nil {
 		t.Fatalf("real Verify: %v", err)
 	}
-	if rep.PromotedToVerified != 3 || rep.AlreadyVerified != 1 || rep.Deprecated != 3 || rep.Drifted != 3 {
+	if rep.PromotedToVerified != 3 || rep.AlreadyVerified != 1 || rep.Deprecated != 3 || rep.Drifted != 4 {
 		t.Fatalf("unexpected report: %+v", rep)
 	}
 	assertEdge := func(id string, wantSt domonto.LifecycleStatus, wantHash string) {
@@ -134,6 +135,7 @@ func TestEdgeVerificationService_AllTransitionsAndDryRun(t *testing.T) {
 	assertEdge("e-depr", domonto.StatusDeprecated, "")
 	assertEdge("e-quar", domonto.StatusProposed, "")
 	assertEdge("e-drift", domonto.StatusDrifted, "oldhash")
+	assertEdge("e-impl-drift", domonto.StatusDrifted, "oldimpl")
 	assertEdge("e-missing-ver", domonto.StatusDrifted, "oldgone")
 	assertEdge("e-tla-miss", domonto.StatusDrifted, "hdoc")
 	assertEdge("e-fresh", domonto.StatusVerified, "samehash")

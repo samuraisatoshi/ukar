@@ -126,8 +126,9 @@ func (s *EdgeVerificationService) Verify(ctx context.Context, in VerifyEdgesInpu
 				continue
 			}
 			if src.Status == domain.StatusDeprecated {
-				s.applyEdge(ctx, &rep, in.DryRun, e, domain.StatusDeprecated, e.TargetHash, "source_node_deprecated")
-				rep.Deprecated++
+				if s.applyEdge(ctx, &rep, in.DryRun, e, domain.StatusDeprecated, e.TargetHash, "source_node_deprecated") {
+					rep.Deprecated++
+				}
 				continue
 			}
 			if src.Status == domain.StatusProposed {
@@ -185,42 +186,54 @@ func (s *EdgeVerificationService) verifyFileEdge(
 func (s *EdgeVerificationService) verifyHashMatch(
 	ctx context.Context, rep *VerifyEdgesReport, dryRun bool, e domain.OntologyEdge, liveHash, okReason string,
 ) {
-	if e.Status == domain.StatusVerified && e.TargetHash != "" {
+	if (e.Status == domain.StatusVerified || e.Status == domain.StatusImplemented) && e.TargetHash != "" {
 		if e.TargetHash != liveHash {
-			s.applyEdge(ctx, rep, dryRun, e, domain.StatusDrifted, e.TargetHash, "target_hash_changed")
-			rep.Drifted++
+			if s.applyEdge(ctx, rep, dryRun, e, domain.StatusDrifted, e.TargetHash, "target_hash_changed") {
+				rep.Drifted++
+			}
 			return
 		}
-		rep.AlreadyVerified++
-		return
+		if e.Status == domain.StatusVerified {
+			rep.AlreadyVerified++
+			return
+		}
 	}
-	s.applyEdge(ctx, rep, dryRun, e, domain.StatusVerified, liveHash, okReason)
-	rep.PromotedToVerified++
+	if s.applyEdge(ctx, rep, dryRun, e, domain.StatusVerified, liveHash, okReason) {
+		rep.PromotedToVerified++
+	}
 }
 
 func (s *EdgeVerificationService) handleInvalidTarget(
 	ctx context.Context, rep *VerifyEdgesReport, dryRun bool, e domain.OntologyEdge, reason string,
 ) {
 	if e.Status == domain.StatusProposed {
-		s.applyEdge(ctx, rep, dryRun, e, domain.StatusDeprecated, e.TargetHash, reason)
-		rep.Deprecated++
+		if s.applyEdge(ctx, rep, dryRun, e, domain.StatusDeprecated, e.TargetHash, reason) {
+			rep.Deprecated++
+		}
 		return
 	}
-	s.applyEdge(ctx, rep, dryRun, e, domain.StatusDrifted, e.TargetHash, reason)
-	rep.Drifted++
+	if s.applyEdge(ctx, rep, dryRun, e, domain.StatusDrifted, e.TargetHash, reason) {
+		rep.Drifted++
+	}
 }
 
 func (s *EdgeVerificationService) applyEdge(
 	ctx context.Context, rep *VerifyEdgesReport, dryRun bool, e domain.OntologyEdge,
 	nextStatus domain.LifecycleStatus, nextHash, reason string,
-) {
-	appendFinding(rep, e, string(nextStatus), reason)
+) bool {
 	if dryRun || (e.Status == nextStatus && e.TargetHash == nextHash) {
-		return
+		appendFinding(rep, e, string(nextStatus), reason)
+		return true
 	}
-	if err := s.svc.UpdateEdgeStatus(ctx, rep.WorkspaceID, e.ID, nextStatus, nextHash); err == nil && s.svc.onMutation != nil && e.FromID != "" {
+	if err := s.svc.UpdateEdgeStatus(ctx, rep.WorkspaceID, e.ID, nextStatus, nextHash); err != nil {
+		appendFinding(rep, e, string(e.Status), "update_error:"+err.Error())
+		return false
+	}
+	if s.svc.onMutation != nil && e.FromID != "" {
 		s.svc.onMutation(rep.WorkspaceID, e.FromID)
 	}
+	appendFinding(rep, e, string(nextStatus), reason)
+	return true
 }
 
 func isEligibleEdge(e domain.OntologyEdge, includeImplemented bool) bool {

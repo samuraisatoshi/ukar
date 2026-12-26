@@ -8,7 +8,7 @@ import { type CoreClient, type CoreResult } from "../coreClient.js";
 import { isMcpToolError } from "../errors.js";
 
 /** Number of tools registered by registerOntologyTools. */
-export const ONTOLOGY_TOOL_COUNT = 10;
+export const ONTOLOGY_TOOL_COUNT = 11;
 
 function toResult(r: CoreResult): CallToolResult {
   if (isMcpToolError(r)) return { isError: true, content: r.content } as CallToolResult;

@@ -32,7 +32,7 @@ func (a *pgOntologyEdgeEvidenceAdapter) LookupCodeEntities(
 		return out, nil
 	}
 	rows, err := a.pool.Query(ctx, `
-		SELECT fqn, content_hash, file, line
+		SELECT fqn, content_hash, COALESCE(file, ''), COALESCE(line, 0)
 		FROM dm_entities
 		WHERE workspace_id = $1 AND fqn = ANY($2)
 	`, workspaceID, fqns)
@@ -91,10 +91,17 @@ func (a *pgOntologyEdgeEvidenceAdapter) HashWorkspaceFile(
 		return "", false, fmt.Errorf("path escapes workspace root: %q", relPath)
 	}
 	ws, err := a.wsRepo.FindByID(ctx, workspaceID)
-	if err != nil || ws == nil || strings.TrimSpace(ws.Directory) == "" {
+	if err != nil || ws == nil {
 		return "", false, fmt.Errorf("workspace %q root unavailable", workspaceID)
 	}
-	rootReal, err := filepath.EvalSymlinks(filepath.Clean(ws.Directory))
+	baseRoot := strings.TrimSpace(ws.GitRoot)
+	if baseRoot == "" {
+		baseRoot = strings.TrimSpace(ws.Directory)
+	}
+	if baseRoot == "" {
+		return "", false, fmt.Errorf("workspace %q root unavailable", workspaceID)
+	}
+	rootReal, err := filepath.EvalSymlinks(filepath.Clean(baseRoot))
 	if err != nil {
 		return "", false, fmt.Errorf("resolve workspace root: %w", err)
 	}

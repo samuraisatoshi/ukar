@@ -86,6 +86,20 @@ func TestBootstrapper_MinesADRsSpecsModulesRolesAndEdges(t *testing.T) {
 	if err := svc.UpdateEdgeStatus(ctx, "ws1", edgeID, domonto.StatusVerified, "hash123"); err != nil {
 		t.Fatalf("UpdateEdgeStatus: %v", err)
 	}
+	// Verify ADR edge (mined via mine()) and link a non-boot edge ID for the 2nd module entity.
+	adrEdgeID := "boot:DEC-ADR-ADR-001->verified_by->docs/Decisions.md"
+	if err := svc.UpdateEdgeStatus(ctx, "ws1", adrEdgeID, domonto.StatusVerified, "adrhash"); err != nil {
+		t.Fatalf("UpdateEdgeStatus ADR: %v", err)
+	}
+	if _, err := svc.LinkEdge(ctx, apponto.LinkEdgeInput{
+		ID: "custom:billing-invoice", WorkspaceID: "ws1",
+		FromKind: domonto.EndpointOntology, FromID: "CAP-MOD-INTERNAL-DOMAIN-BILLING",
+		ToKind: domonto.EndpointCodeEntity, ToID: "billing.Invoice",
+		Kind: domonto.RelRealizedBy, Status: domonto.StatusVerified,
+		Provenance: domonto.ProvenanceVerifiedTest, TargetHash: "invhash",
+	}); err != nil {
+		t.Fatalf("LinkEdge custom: %v", err)
+	}
 	if _, err := qp.Reject(ctx, "ws1", "CONST-SEC-HTTP_HANDLER", "curator", "test noise"); err != nil {
 		t.Fatalf("Reject: %v", err)
 	}
@@ -105,6 +119,14 @@ func TestBootstrapper_MinesADRsSpecsModulesRolesAndEdges(t *testing.T) {
 	edgeAfter, _ := svc.GetEdge(ctx, "ws1", edgeID)
 	if edgeAfter.Status != domonto.StatusVerified || edgeAfter.TargetHash != "hash123" {
 		t.Fatalf("re-run regressed verified edge: %+v", edgeAfter)
+	}
+	adrEdgeAfter, _ := svc.GetEdge(ctx, "ws1", adrEdgeID)
+	if adrEdgeAfter.Status != domonto.StatusVerified || adrEdgeAfter.TargetHash != "adrhash" {
+		t.Fatalf("re-run regressed mine() ADR verified edge: %+v", adrEdgeAfter)
+	}
+	customAfter, _ := svc.GetEdge(ctx, "ws1", "custom:billing-invoice")
+	if customAfter.Status != domonto.StatusVerified || customAfter.TargetHash != "invhash" {
+		t.Fatalf("re-run regressed non-boot curated edge: %+v", customAfter)
 	}
 	rejNode, _ := svc.GetNode(ctx, "ws1", "CONST-SEC-HTTP_HANDLER")
 	if rejNode.Status != domonto.StatusDeprecated || rejNode.Metadata["rejected_by"] != "curator" {

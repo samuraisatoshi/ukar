@@ -2,6 +2,7 @@ package ontology
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -125,31 +126,46 @@ func (b *DeterministicBootstrapper) Run(ctx context.Context, workspaceID string)
 				meta[k] = v
 			}
 			nodeID := prefix + it.ID
+			nodeStatus, mergedMeta, owner, _, nerr := b.preserveCuratedNode(ctx, workspaceID, nodeID, st, meta)
+			if nerr != nil {
+				continue
+			}
 			if _, err := b.svc.UpsertNode(ctx, UpsertNodeInput{
 				ID:          nodeID,
 				WorkspaceID: workspaceID,
 				Kind:        kind,
 				Title:       it.Title,
 				Description: it.Description,
-				Status:      st,
-				Metadata:    meta,
+				Status:      nodeStatus,
+				Owner:       owner,
+				Metadata:    mergedMeta,
 			}); err != nil {
 				continue
 			}
 			count++
 			if fileRef := strings.TrimSpace(meta["file"]); fileRef != "" && edgeKind != "" {
+				edgeID := "boot:" + nodeID + "->" + string(edgeKind) + "->" + fileRef
+				edgeID, edgeStatus, targetHash, edgeProv, edgeMeta, eerr := b.preserveCuratedEdge(
+					ctx, workspaceID, edgeID, domain.EndpointOntology, nodeID, toKind, fileRef, edgeKind,
+					nodeStatus, st, edgeProv, nil,
+				)
+				if eerr != nil {
+					continue
+				}
 				if _, err := b.svc.LinkEdge(ctx, LinkEdgeInput{
-					ID:          "boot:" + nodeID + "->" + string(edgeKind) + "->" + fileRef,
+					ID:          edgeID,
 					WorkspaceID: workspaceID,
 					FromKind:    domain.EndpointOntology,
 					FromID:      nodeID,
 					ToKind:      toKind,
 					ToID:        fileRef,
 					Kind:        edgeKind,
-					Status:      st,
+					Status:      edgeStatus,
 					Provenance:  edgeProv,
 					Confidence:  1.0,
 					EvidenceRef: fileRef,
+					TargetHash:  targetHash,
+					Metadata:    edgeMeta,
 				}); err == nil {
 					rep.EdgesLinked++
 				}
@@ -210,7 +226,10 @@ func (b *DeterministicBootstrapper) mineDomainMapModules(ctx context.Context, ws
 			"module":       key,
 			"entity_count": fmt.Sprintf("%d", m.EntityCount),
 		}
-		nodeStatus, mergedMeta, owner, newlyQuarantined := b.preserveCuratedNode(ctx, ws, nodeID, domain.StatusProposed, nodeMeta)
+		nodeStatus, mergedMeta, owner, newlyQuarantined, nerr := b.preserveCuratedNode(ctx, ws, nodeID, domain.StatusProposed, nodeMeta)
+		if nerr != nil {
+			continue
+		}
 		if _, err := b.svc.UpsertNode(ctx, UpsertNodeInput{
 			ID:          nodeID,
 			WorkspaceID: ws,
@@ -236,10 +255,14 @@ func (b *DeterministicBootstrapper) mineDomainMapModules(ctx context.Context, ws
 				continue
 			}
 			edgeID := "boot:" + nodeID + "->realized_by->" + fqn
-			edgeStatus, targetHash, edgeProv, edgeMeta := b.preserveCuratedEdge(
-				ctx, ws, edgeID, nodeStatus, domain.StatusProposed, domain.ProvenanceExtractedAST,
+			edgeID, edgeStatus, targetHash, edgeProv, edgeMeta, eerr := b.preserveCuratedEdge(
+				ctx, ws, edgeID, domain.EndpointOntology, nodeID, domain.EndpointCodeEntity, fqn, domain.RelRealizedBy,
+				nodeStatus, domain.StatusProposed, domain.ProvenanceExtractedAST,
 				map[string]string{"quarantine": quarantineStateProposed},
 			)
+			if eerr != nil {
+				continue
+			}
 			if _, err := b.svc.LinkEdge(ctx, LinkEdgeInput{
 				ID:          edgeID,
 				WorkspaceID: ws,
@@ -288,7 +311,10 @@ func (b *DeterministicBootstrapper) mineSecurityRoles(ctx context.Context, ws st
 			"quarantine":   quarantineStateProposed,
 			"role":         role,
 		}
-		nodeStatus, mergedMeta, owner, newlyQuarantined := b.preserveCuratedNode(ctx, ws, nodeID, domain.StatusProposed, nodeMeta)
+		nodeStatus, mergedMeta, owner, newlyQuarantined, nerr := b.preserveCuratedNode(ctx, ws, nodeID, domain.StatusProposed, nodeMeta)
+		if nerr != nil {
+			continue
+		}
 		if _, err := b.svc.UpsertNode(ctx, UpsertNodeInput{
 			ID:          nodeID,
 			WorkspaceID: ws,
@@ -314,10 +340,14 @@ func (b *DeterministicBootstrapper) mineSecurityRoles(ctx context.Context, ws st
 				ev = fmt.Sprintf("%s:%d", rb.File, rb.Line)
 			}
 			edgeID := "boot:" + nodeID + "->enforced_by->" + rb.EntityFQN
-			edgeStatus, targetHash, edgeProv, edgeMeta := b.preserveCuratedEdge(
-				ctx, ws, edgeID, nodeStatus, domain.StatusProposed, domain.ProvenanceExtractedAST,
+			edgeID, edgeStatus, targetHash, edgeProv, edgeMeta, eerr := b.preserveCuratedEdge(
+				ctx, ws, edgeID, domain.EndpointOntology, nodeID, domain.EndpointCodeEntity, rb.EntityFQN, domain.RelEnforcedBy,
+				nodeStatus, domain.StatusProposed, domain.ProvenanceExtractedAST,
 				map[string]string{"quarantine": quarantineStateProposed, "rule_id": rb.RuleID},
 			)
+			if eerr != nil {
+				continue
+			}
 			if _, err := b.svc.LinkEdge(ctx, LinkEdgeInput{
 				ID:          edgeID,
 				WorkspaceID: ws,
@@ -350,17 +380,27 @@ func (b *DeterministicBootstrapper) mineEpicCardLinks(ctx context.Context, ws st
 		}
 		fromID := "CAP-EP-" + strings.TrimSpace(l.EpicID)
 		toID := "BR-CD-" + strings.TrimSpace(l.CardID)
+		edgeID := "boot:" + fromID + "->decomposes_into->" + toID
+		edgeID, edgeStatus, targetHash, edgeProv, edgeMeta, eerr := b.preserveCuratedEdge(
+			ctx, ws, edgeID, domain.EndpointOntology, fromID, domain.EndpointOntology, toID, domain.RelDecomposesInto,
+			domain.StatusImplemented, domain.StatusImplemented, domain.ProvenanceExtractedSDD, nil,
+		)
+		if eerr != nil {
+			continue
+		}
 		if _, err := b.svc.LinkEdge(ctx, LinkEdgeInput{
-			ID:          "boot:" + fromID + "->decomposes_into->" + toID,
+			ID:          edgeID,
 			WorkspaceID: ws,
 			FromKind:    domain.EndpointOntology,
 			FromID:      fromID,
 			ToKind:      domain.EndpointOntology,
 			ToID:        toID,
 			Kind:        domain.RelDecomposesInto,
-			Status:      domain.StatusImplemented,
-			Provenance:  domain.ProvenanceExtractedSDD,
+			Status:      edgeStatus,
+			Provenance:  edgeProv,
 			Confidence:  defaultHierarchyConf,
+			TargetHash:  targetHash,
+			Metadata:    edgeMeta,
 		}); err == nil {
 			rep.EdgesLinked++
 		}
@@ -369,47 +409,69 @@ func (b *DeterministicBootstrapper) mineEpicCardLinks(ctx context.Context, ws st
 
 func (b *DeterministicBootstrapper) preserveCuratedNode(
 	ctx context.Context, ws, nodeID string, defaultStatus domain.LifecycleStatus, defaultMeta map[string]string,
-) (domain.LifecycleStatus, map[string]string, string, bool) {
+) (domain.LifecycleStatus, map[string]string, string, bool, error) {
 	merged := make(map[string]string, len(defaultMeta)+8)
 	maps.Copy(merged, defaultMeta)
 	existing, err := b.svc.GetNode(ctx, ws, nodeID)
-	if err != nil || existing.Status == domain.StatusProposed {
-		return defaultStatus, merged, "", true
+	if err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			return defaultStatus, merged, "", true, nil
+		}
+		return defaultStatus, merged, "", false, err
+	}
+	if existing.Status == domain.StatusProposed {
+		return defaultStatus, merged, existing.Owner, true, nil
 	}
 	for _, k := range []string{"quarantine", "promoted_by", "promoted_at", "rejected_by", "rejected_reason", "rejected_at", "merged_into"} {
 		if v, ok := existing.Metadata[k]; ok {
 			merged[k] = v
 		}
 	}
-	return existing.Status, merged, existing.Owner, false
+	return existing.Status, merged, existing.Owner, false, nil
 }
 
 func (b *DeterministicBootstrapper) preserveCuratedEdge(
-	ctx context.Context, ws, edgeID string, nodeStatus, defaultStatus domain.LifecycleStatus,
+	ctx context.Context, ws, defaultID string,
+	fromKind domain.EndpointKind, fromID string,
+	toKind domain.EndpointKind, toID string,
+	kind domain.RelationKind,
+	nodeStatus, defaultStatus domain.LifecycleStatus,
 	defaultProv domain.Provenance, defaultMeta map[string]string,
-) (domain.LifecycleStatus, string, domain.Provenance, map[string]string) {
+) (string, domain.LifecycleStatus, string, domain.Provenance, map[string]string, error) {
 	merged := make(map[string]string, len(defaultMeta)+4)
 	maps.Copy(merged, defaultMeta)
-	existing, err := b.svc.GetEdge(ctx, ws, edgeID)
+	list, err := b.svc.ListEdges(ctx, ws, domain.EdgeFilter{
+		FromKind: fromKind, FromID: fromID, ToKind: toKind, ToID: toID, Kind: kind, Limit: 1,
+	})
+	if err != nil {
+		return defaultID, defaultStatus, "", defaultProv, merged, err
+	}
+	var existing *domain.OntologyEdge
+	if len(list) > 0 {
+		existing = &list[0]
+	} else if e, gerr := b.svc.GetEdge(ctx, ws, defaultID); gerr == nil {
+		existing = &e
+	} else if !errors.Is(gerr, domain.ErrNotFound) {
+		return defaultID, defaultStatus, "", defaultProv, merged, gerr
+	}
 	if nodeStatus == domain.StatusDeprecated {
-		targetHash := ""
-		prov := defaultProv
-		if err == nil {
-			targetHash = existing.TargetHash
+		edgeID, targetHash, prov := defaultID, "", defaultProv
+		if existing != nil {
+			edgeID, targetHash = existing.ID, existing.TargetHash
 			if existing.Provenance != "" {
 				prov = existing.Provenance
 			}
-			for _, k := range []string{"verified_at", "verified_by", "quarantine"} {
+			for _, k := range []string{"verified_at", "verified_by"} {
 				if v, ok := existing.Metadata[k]; ok {
 					merged[k] = v
 				}
 			}
 		}
 		delete(merged, "quarantine")
-		return domain.StatusDeprecated, targetHash, prov, merged
+		return edgeID, domain.StatusDeprecated, targetHash, prov, merged, nil
 	}
-	if err != nil || existing.Status == domain.StatusProposed {
-		return defaultStatus, "", defaultProv, merged
+	if existing == nil || existing.Status == domain.StatusProposed {
+		return defaultID, defaultStatus, "", defaultProv, merged, nil
 	}
 	prov := defaultProv
 	if existing.Provenance != "" {
@@ -423,7 +485,7 @@ func (b *DeterministicBootstrapper) preserveCuratedEdge(
 	if existing.Status == domain.StatusVerified || existing.Status == domain.StatusImplemented || existing.Status == domain.StatusDrifted || existing.Status == domain.StatusDeprecated {
 		delete(merged, "quarantine")
 	}
-	return existing.Status, existing.TargetHash, prov, merged
+	return existing.ID, existing.Status, existing.TargetHash, prov, merged, nil
 }
 
 func securityRoleTitle(role string) string {

@@ -81,13 +81,17 @@ func (s *QuarantinePromotionService) Promote(ctx context.Context, workspaceID, n
 		return domain.OntologyNode{}, err
 	}
 	if merged {
-		s.deprecateOutgoingEdges(ctx, workspaceID, node.ID)
+		if err := s.deprecateOutgoingEdges(ctx, workspaceID, node.ID); err != nil {
+			return updated, err
+		}
 	} else if s.edgeVerifier != nil {
-		_, _ = s.edgeVerifier.Verify(ctx, VerifyEdgesInput{
+		if _, err := s.edgeVerifier.Verify(ctx, VerifyEdgesInput{
 			WorkspaceID:        workspaceID,
 			NodeID:             node.ID,
 			IncludeImplemented: false,
-		})
+		}); err != nil {
+			return updated, err
+		}
 	}
 	return updated, nil
 }
@@ -122,23 +126,28 @@ func (s *QuarantinePromotionService) Reject(ctx context.Context, workspaceID, no
 	if err != nil {
 		return domain.OntologyNode{}, err
 	}
-	s.deprecateOutgoingEdges(ctx, workspaceID, node.ID)
+	if err := s.deprecateOutgoingEdges(ctx, workspaceID, node.ID); err != nil {
+		return updated, err
+	}
 	return updated, nil
 }
 
-func (s *QuarantinePromotionService) deprecateOutgoingEdges(ctx context.Context, workspaceID, nodeID string) {
+func (s *QuarantinePromotionService) deprecateOutgoingEdges(ctx context.Context, workspaceID, nodeID string) error {
 	edges, err := s.svc.ListEdges(ctx, workspaceID, domain.EdgeFilter{
 		FromKind: domain.EndpointOntology,
 		FromID:   nodeID,
-		Limit:    2000,
+		Limit:    10000,
 	})
 	if err != nil {
-		return
+		return err
 	}
 	for _, e := range edges {
 		if e.Status == domain.StatusDeprecated {
 			continue
 		}
-		_ = s.svc.UpdateEdgeStatus(ctx, workspaceID, e.ID, domain.StatusDeprecated, e.TargetHash)
+		if err := s.svc.UpdateEdgeStatus(ctx, workspaceID, e.ID, domain.StatusDeprecated, e.TargetHash); err != nil {
+			return err
+		}
 	}
+	return nil
 }

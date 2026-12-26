@@ -11,10 +11,13 @@ import (
 	wsdomain "github.com/samuraisatoshi/ukar/internal/domain/workspace"
 )
 
-type stubWSRootReader struct{ dir string }
+type stubWSRootReader struct {
+	dir     string
+	gitRoot string
+}
 
 func (s stubWSRootReader) FindByID(context.Context, string) (*wsdomain.Workspace, error) {
-	return &wsdomain.Workspace{ID: wsdomain.MustWorkspaceID("ws"), Directory: s.dir}, nil
+	return &wsdomain.Workspace{ID: wsdomain.MustWorkspaceID("ws"), Directory: s.dir, GitRoot: s.gitRoot}, nil
 }
 
 func TestHashWorkspaceFile_ValidMissingTraversalAndSymlinkEscape(t *testing.T) {
@@ -51,5 +54,12 @@ func TestHashWorkspaceFile_ValidMissingTraversalAndSymlinkEscape(t *testing.T) {
 		if _, _, err := adapter.HashWorkspaceFile(context.Background(), "ws", bad); err == nil {
 			t.Fatalf("expected error for unsafe path %q", bad)
 		}
+	}
+
+	// GitRoot takes precedence over Directory when set.
+	gitAdapter := newPgOntologyEdgeEvidenceAdapter(nil, stubWSRootReader{dir: outside, gitRoot: root})
+	gotGitHash, gitExists, gitErr := gitAdapter.HashWorkspaceFile(context.Background(), "ws", "spec/a.spock")
+	if gitErr != nil || !gitExists || gotGitHash != wantHash {
+		t.Fatalf("gitRoot precedence: hash=%q exists=%v err=%v", gotGitHash, gitExists, gitErr)
 	}
 }
