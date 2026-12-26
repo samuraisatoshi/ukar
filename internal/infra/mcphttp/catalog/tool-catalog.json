@@ -1098,6 +1098,7 @@
       "ontology.brief",
       "ontology.drift-list",
       "ontology.edge-link",
+      "ontology.edges-verify",
       "ontology.lineage",
       "ontology.mine",
       "ontology.node-upsert",
@@ -1340,6 +1341,7 @@
       "ontology.brief",
       "ontology.drift-list",
       "ontology.edge-link",
+      "ontology.edges-verify",
       "ontology.lineage",
       "ontology.mine",
       "ontology.node-upsert",
@@ -2173,7 +2175,7 @@
     "system": "ukar-system",
     "workspace": "ukar-workspace"
   },
-  "server_version": "1.17.0",
+  "server_version": "1.18.0",
   "static_resources": [
     {
       "description": "Canonical UKAR governance, MCP topology, kanban lifecycle and guardrails (on-demand depth).",
@@ -16061,6 +16063,36 @@
         "type": "object"
       },
       "name": "ontology.edge-link"
+    },
+    "ontology.edges-verify": {
+      "description": "Verify ontology edges deterministically against DomainMap content hashes, roles, and workspace file SHA-256.",
+      "dispatch": {
+        "endpoint": "ontology.edges-verify",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "dry_run": {
+            "description": "Report outcomes without mutating edges",
+            "type": "boolean"
+          },
+          "include_implemented": {
+            "description": "Also verify implemented edges in addition to proposed and verified",
+            "type": "boolean"
+          },
+          "node_id": {
+            "description": "Optional source ontology node ID to scope verification",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "ontology.edges-verify"
     },
     "ontology.lineage": {
       "description": "Traverse upstream or downstream ontology links from a root node or artifact. Returns traversed edges and hydrated ontology nodes inside the workspace.",

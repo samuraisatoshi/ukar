@@ -1814,6 +1814,10 @@
       "class": "other",
       "tokens": 1500
     },
+    "ontology_edges-verify": {
+      "class": "exec",
+      "tokens": 1500
+    },
     "ontology_lineage": {
       "class": "get",
       "tokens": 300

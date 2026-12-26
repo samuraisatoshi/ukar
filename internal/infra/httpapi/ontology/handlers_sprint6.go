@@ -26,10 +26,17 @@ func (h *Handlers) SetBrief(b *app.BriefService) *Handlers {
 	return h
 }
 
+// SetEdgeVerifier wires deterministic edge verification for POST /tools/ontology.edges-verify.
+func (h *Handlers) SetEdgeVerifier(v *app.EdgeVerificationService) *Handlers {
+	h.edgeVerifier = v
+	return h
+}
+
 func (h *Handlers) registerSprint6(mux *http.ServeMux) {
 	mux.HandleFunc("POST /tools/ontology.drift-list", h.handleDriftList)
 	mux.HandleFunc("POST /tools/ontology.bootstrap", h.handleBootstrap)
 	mux.HandleFunc("POST /tools/ontology.quarantine-promote", h.handleQuarantinePromote)
+	mux.HandleFunc("POST /tools/ontology.edges-verify", h.handleEdgesVerify)
 	mux.HandleFunc("POST /tools/ontology.mine", h.handleMine)
 	mux.HandleFunc("POST /tools/ontology.brief", h.handleBrief)
 }
@@ -190,4 +197,36 @@ func (h *Handlers) handleBrief(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, brief)
+}
+
+func (h *Handlers) handleEdgesVerify(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		WorkspaceID        string `json:"workspace_id"`
+		DryRun             bool   `json:"dry_run"`
+		IncludeImplemented bool   `json:"include_implemented"`
+		NodeID             string `json:"node_id"`
+	}
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	ws, ok := resolveWS(r, req.WorkspaceID)
+	if !ok {
+		httputil.WriteError(w, http.StatusBadRequest, "workspace_id is required")
+		return
+	}
+	if h.edgeVerifier == nil {
+		httputil.WriteError(w, http.StatusServiceUnavailable, "edge verification service not configured")
+		return
+	}
+	rep, err := h.edgeVerifier.Verify(r.Context(), app.VerifyEdgesInput{
+		WorkspaceID:        ws,
+		DryRun:             req.DryRun,
+		IncludeImplemented: req.IncludeImplemented,
+		NodeID:             req.NodeID,
+	})
+	if err != nil {
+		writeOntoErr(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, rep)
 }

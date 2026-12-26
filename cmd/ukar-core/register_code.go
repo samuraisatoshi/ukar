@@ -43,10 +43,12 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 	s6Adapter := newOntologySprint6Adapter(deps.pool, deps.ontologySvc, deps.wsRepo)
 	var ontoBS *ontoapp.DeterministicBootstrapper
 	var ontoQP *ontoapp.QuarantinePromotionService
+	var ontoEdgeVerifier *ontoapp.EdgeVerificationService
 	var ontoMiner *ontoapp.MiningService
 	if deps.ontologySvc != nil {
 		ontoBS = ontoapp.NewDeterministicBootstrapper(deps.ontologySvc, s6Adapter).WithDomainMapSource(s6Adapter)
-		ontoQP = ontoapp.NewQuarantinePromotionService(deps.ontologySvc)
+		ontoEdgeVerifier = ontoapp.NewEdgeVerificationService(deps.ontologySvc, newPgOntologyEdgeEvidenceAdapter(deps.pool, deps.wsRepo))
+		ontoQP = ontoapp.NewQuarantinePromotionService(deps.ontologySvc).WithEdgeVerifier(ontoEdgeVerifier)
 		var proposalInf ontoapp.ProposalInference
 		if llm := infselect.SelectCompleterOrNil(); llm != nil {
 			proposalInf = newOntologyLLMProposalAdapter(llm)
@@ -56,7 +58,7 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 			WithHashStore(postgres.NewPgOntologyMineHashStore(deps.pool))
 	}
 	ontoBrief := ontoapp.NewBriefService(deps.ontologySvc)
-	ontohttp.NewHandlers(deps.ontologySvc).SetSprint6(ontoBS, ontoQP).SetMiner(ontoMiner).SetBrief(ontoBrief).Register(mux)
+	ontohttp.NewHandlers(deps.ontologySvc).SetSprint6(ontoBS, ontoQP).SetEdgeVerifier(ontoEdgeVerifier).SetMiner(ontoMiner).SetBrief(ontoBrief).Register(mux)
 	formalSpecHandlers := vaulthttp.NewFormalSpecHandlers(tlcrs.NewRunner(os.Getenv(tlcrs.EnvBin))) // CD-TLC-RS-NATIVE
 	formalSpecHandlers.Register(mux)
 	formalSpecHandlers.RegisterTLC(mux) // formal-spec.tlc-run/tlc-status (tlc-rs, async)

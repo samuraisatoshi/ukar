@@ -218,7 +218,8 @@ export const PROFILE_TOOL_COUNTS: Record<Profile, number> = {
   // Bumped 428->430 (CD-SWARM-14): +2 for formal-spec.verify-scaffold/-drift.
   // Bumped 429->454 (CD-MCP-01): +25 from six missing code/infra groups.
   // Bumped 454->456 (CD-ONTO-KNOW-03): +2 for ontology.mine and ontology.brief.
-  all: 456,
+  // Bumped 456->457 (CD-ONTO-EV-04): +1 for ontology.edges-verify.
+  all: 457,
 
   kanban: KANBAN_TOOL_COUNT + KANBAN_CARD_TOOL_COUNT + CARDTASK_TOOL_COUNT + KANBAN_INTEL_TOOL_COUNT + SIDETASK_TOOL_COUNT + KANBAN_AGENT_CONTEXT_TOOL_COUNT + KANBAN_STACK_TOOL_COUNT,
   // workspace = lifecycle/memory/session/metrics groups migrated out of kanban (EP-070 W1)

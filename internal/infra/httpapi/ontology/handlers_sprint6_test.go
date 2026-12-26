@@ -48,4 +48,18 @@ func TestHandlers_MineAndBriefDegradeGracefullyWhenUnconfigured(t *testing.T) {
 	if mr.InferenceAvailable {
 		t.Fatal("default MineReport.InferenceAvailable must be false")
 	}
+
+	// Unconfigured edges-verify returns 503 with workspace_id, 400 without.
+	evReq := httptest.NewRequest(http.MethodPost, "/tools/ontology.edges-verify", bytes.NewBufferString(`{"workspace_id":"ukar"}`))
+	evRec := httptest.NewRecorder()
+	mux.ServeHTTP(evRec, evReq)
+	if evRec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503 for unconfigured edges-verify, got %d body=%s", evRec.Code, evRec.Body.String())
+	}
+	evBad := httptest.NewRequest(http.MethodPost, "/tools/ontology.edges-verify", bytes.NewBufferString(`{}`))
+	evBadRec := httptest.NewRecorder()
+	mux.ServeHTTP(evBadRec, evBad)
+	if evBadRec.Code != http.StatusBadRequest {
+		t.Fatalf("expected 400 for missing workspace_id, got %d", evBadRec.Code)
+	}
 }

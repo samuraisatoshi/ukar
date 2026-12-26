@@ -8,7 +8,7 @@ import { type CoreClient, type CoreResult } from "../coreClient.js";
 import { isMcpToolError } from "../errors.js";
 
 /** Number of tools registered by registerOntologyTools. */
-export const ONTOLOGY_TOOL_COUNT = 10;
+export const ONTOLOGY_TOOL_COUNT = 11;
 
 function toResult(r: CoreResult): CallToolResult {
   if (isMcpToolError(r)) return { isError: true, content: r.content } as CallToolResult;
@@ -232,5 +232,24 @@ export function registerOntologyTools(server: McpServer, client: CoreClient): vo
     },
     async (input): Promise<CallToolResult> =>
       toResult(await client.callTool("ontology.brief", input)),
+  );
+
+  server.registerTool(
+    "ontology.edges-verify",
+    {
+      description:
+        "Verify ontology edges deterministically against DomainMap content hashes, roles, and workspace file SHA-256.",
+      inputSchema: {
+        workspace_id: z.string().optional().describe("Target workspace identifier"),
+        dry_run: z.boolean().optional().describe("Report outcomes without mutating edges"),
+        include_implemented: z
+          .boolean()
+          .optional()
+          .describe("Also verify implemented edges in addition to proposed and verified"),
+        node_id: z.string().optional().describe("Optional source ontology node ID to scope verification"),
+      },
+    },
+    async (input): Promise<CallToolResult> =>
+      toResult(await client.callTool("ontology.edges-verify", input)),
   );
 }
