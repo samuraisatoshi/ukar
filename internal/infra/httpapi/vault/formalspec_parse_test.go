@@ -130,11 +130,11 @@ func TestHandleValidate_RealEngine_GoodAndBadSpec(t *testing.T) {
 
 func TestHandleValidate_RealEngine_RepoSpecCD669IsValid(t *testing.T) {
 	h := NewFormalSpecHandlers(realEngine(t))
-	raw, err := os.ReadFile(filepath.Join(repoRoot, "obsidian-vault", "13-Formal-Specs", "CD-669", "spec.tla"))
+	raw, err := os.ReadFile(filepath.Join(repoRoot, "internal", "infra", "httpapi", "vault", "testdata", "simple_counter", "spec.tla"))
 	if err != nil {
 		t.Fatalf("read spec: %v", err)
 	}
 	if body := decodeBody(t, callFormalSpec(h, "validate", specBody(string(raw)))); body["valid"] != true {
-		t.Fatalf("CD-669 spec: %v", body)
+		t.Fatalf("simple_counter spec: %v", body)
 	}
 }

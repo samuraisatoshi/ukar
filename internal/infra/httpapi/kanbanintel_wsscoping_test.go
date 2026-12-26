@@ -109,6 +109,7 @@ func buildWSScopingServer(t *testing.T, bootWS, cardWS, cardID, sprintWS, sprint
 	d := httpapi.KanbanIntelDeps{
 		WorkspaceID: bootWS,
 		Gates:       &stubGateRepo21{},
+		Completer:   alwaysErrInference{},
 		CardsFactory: func(ws string) kanban.CardReader {
 			if r, ok := cardsByWS[ws]; ok {
 				return r

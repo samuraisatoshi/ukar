@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -103,16 +105,44 @@ func (c *client) call(ctx context.Context, tool string, req, out any) error {
 }
 
 // callRaw POSTs a raw JSON body to a tool and returns the raw response body.
-// Used by the generic `ukar-cli tool` passthrough.
+// If the server returns 405 Method Not Allowed, retries once as GET with flat
+// JSON keys encoded as query parameters (for GET-only endpoints).
 func (c *client) callRaw(ctx context.Context, tool string, jsonBody []byte) ([]byte, error) {
 	if len(jsonBody) == 0 {
 		jsonBody = []byte("{}")
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, c.base+"/tools/"+tool, bytes.NewReader(jsonBody))
+	raw, status, err := c.doToolReq(ctx, http.MethodPost, c.base+"/tools/"+tool, jsonBody)
 	if err != nil {
-		return nil, fmt.Errorf("build %s: %w", tool, err)
+		return nil, fmt.Errorf("%s: %w", tool, err)
 	}
-	httpReq.Header.Set("Content-Type", "application/json")
+	if status == http.StatusMethodNotAllowed {
+		target := c.base + "/tools/" + tool
+		if q := flatJSONQuery(jsonBody); q != "" {
+			target += "?" + q
+		}
+		raw, status, err = c.doToolReq(ctx, http.MethodGet, target, nil)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", tool, err)
+		}
+	}
+	if status >= 300 {
+		return raw, fmt.Errorf("%s: HTTP %d", tool, status)
+	}
+	return raw, nil
+}
+
+func (c *client) doToolReq(ctx context.Context, method, target string, body []byte) ([]byte, int, error) {
+	var reader io.Reader
+	if body != nil {
+		reader = bytes.NewReader(body)
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, method, target, reader)
+	if err != nil {
+		return nil, 0, err
+	}
+	if body != nil {
+		httpReq.Header.Set("Content-Type", "application/json")
+	}
 	if c.token != "" {
 		httpReq.Header.Set("Authorization", "Bearer "+c.token)
 	}
@@ -121,14 +151,30 @@ func (c *client) callRaw(ctx context.Context, tool string, jsonBody []byte) ([]b
 	}
 	resp, err := c.hc.Do(httpReq)
 	if err != nil {
-		return nil, fmt.Errorf("%s: %w", tool, err)
+		return nil, 0, err
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(resp.Body)
-	if resp.StatusCode >= 300 {
-		return raw, fmt.Errorf("%s: HTTP %d", tool, resp.StatusCode)
+	return raw, resp.StatusCode, nil
+}
+
+func flatJSONQuery(jsonBody []byte) string {
+	var m map[string]any
+	if err := json.Unmarshal(jsonBody, &m); err != nil || len(m) == 0 {
+		return ""
 	}
-	return raw, nil
+	vals := url.Values{}
+	for k, v := range m {
+		switch tv := v.(type) {
+		case string:
+			vals.Set(k, tv)
+		case bool:
+			vals.Set(k, strconv.FormatBool(tv))
+		case float64:
+			vals.Set(k, strconv.FormatFloat(tv, 'f', -1, 64))
+		}
+	}
+	return vals.Encode()
 }
 
 // showRunbook fetches a single runbook by id.

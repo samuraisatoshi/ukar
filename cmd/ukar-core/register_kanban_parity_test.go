@@ -112,12 +112,18 @@ type fakeRosterLister struct{ entries []arapp.RosterEntry }
 
 func (f fakeRosterLister) List() []arapp.RosterEntry { return f.entries }
 
+type fakeActorGate struct{ allowSecret string }
+
+func (g fakeActorGate) Authorize(_ context.Context, _, _, secret, _ string) bool {
+	return secret == g.allowSecret
+}
+
 func TestNewVerifiedActorResolver_APIKeyAndLiveRosterOnly(t *testing.T) {
 	roster := fakeRosterLister{entries: []arapp.RosterEntry{
-		{SessionID: "sess-live", Alias: "judge-bot", Online: true},
-		{SessionID: "sess-offline", Alias: "stale-bot", Online: false},
+		{SessionID: "sess-live", WorkspaceID: "ukar", Alias: "judge-bot", Online: true},
+		{SessionID: "sess-offline", WorkspaceID: "ukar", Alias: "stale-bot", Online: false},
 	}}
-	resolve := newVerifiedActorResolver(roster)
+	resolve := newVerifiedActorResolver(roster, nil)
 
 	// 1. Authenticated API key takes precedence over session header.
 	reqKey := httptest.NewRequest("POST", "/", nil)
@@ -144,5 +150,40 @@ func TestNewVerifiedActorResolver_APIKeyAndLiveRosterOnly(t *testing.T) {
 	reqSpoof.Header.Set("X-Ukar-Agent", "spoofed")
 	if got := resolve(reqSpoof); got != "" {
 		t.Fatalf("expected empty actor for unverified header, got %q", got)
+	}
+
+	// 4. IdentityGate fails closed without valid X-Ukar-Identity-Secret.
+	gated := newVerifiedActorResolver(roster, fakeActorGate{allowSecret: "sec-ok"})
+	reqNoSec := httptest.NewRequest("POST", "/", nil)
+	reqNoSec.Header.Set("X-Ukar-Session-ID", "sess-live")
+	if got := gated(reqNoSec); got != "" {
+		t.Fatalf("expected empty actor without identity secret, got %q", got)
+	}
+	reqBadSec := httptest.NewRequest("POST", "/", nil)
+	reqBadSec.Header.Set("X-Ukar-Session-ID", "sess-live")
+	reqBadSec.Header.Set("X-Ukar-Identity-Secret", "wrong")
+	if got := gated(reqBadSec); got != "" {
+		t.Fatalf("expected empty actor with wrong identity secret, got %q", got)
+	}
+	reqGoodSec := httptest.NewRequest("POST", "/", nil)
+	reqGoodSec.Header.Set("X-Ukar-Session-ID", "sess-live")
+	reqGoodSec.Header.Set("X-Ukar-Identity-Secret", "sec-ok")
+	if got := gated(reqGoodSec); got != "judge-bot" {
+		t.Fatalf("expected judge-bot with valid identity secret, got %q", got)
+	}
+
+	// 5. Missing workspace_id or alias fails closed when IdentityGate is enabled.
+	incompleteRoster := fakeRosterLister{entries: []arapp.RosterEntry{
+		{SessionID: "sess-no-ws", Alias: "judge-bot", Online: true},
+		{SessionID: "sess-no-alias", WorkspaceID: "ukar", Online: true},
+	}}
+	gatedIncomplete := newVerifiedActorResolver(incompleteRoster, fakeActorGate{allowSecret: "sec-ok"})
+	for _, sid := range []string{"sess-no-ws", "sess-no-alias"} {
+		req := httptest.NewRequest("POST", "/", nil)
+		req.Header.Set("X-Ukar-Session-ID", sid)
+		req.Header.Set("X-Ukar-Identity-Secret", "sec-ok")
+		if got := gatedIncomplete(req); got != "" {
+			t.Fatalf("expected empty actor for incomplete roster entry %s, got %q", sid, got)
+		}
 	}
 }

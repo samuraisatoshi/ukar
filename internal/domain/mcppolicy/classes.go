@@ -60,7 +60,7 @@ var (
 		spawn subscribe unsubscribe announce iam broadcast message submit teardown bootstrap manage sync
 		ingest scaffold snapshot ask answer decide think invoke logout auth trust feedback depends
 		mark annotate comment commit tag label upload copy restore backup baseline reap drain open setup
-		retype reassign op groom track unset patch retire revoke`)
+		retype reassign op groom track unset patch retire revoke relocate waive`)
 
 	getVerbs = wordSet(`get show inspect status info view brief context profile health where
 		resolve report stats metrics history summary wip field schema coverage frontier why compare diff

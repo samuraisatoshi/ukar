@@ -109,7 +109,11 @@ type agentRosterLister interface {
 	List() []arapp.RosterEntry
 }
 
-func newVerifiedActorResolver(roster agentRosterLister) func(*http.Request) string {
+type actorIdentityAuthorizer interface {
+	Authorize(ctx context.Context, workspaceID, alias, secret, action string) bool
+}
+
+func newVerifiedActorResolver(roster agentRosterLister, gate actorIdentityAuthorizer) func(*http.Request) string {
 	return func(r *http.Request) string {
 		if claims, ok := rbac.APIKeyClaimsFromContext(r.Context()); ok && strings.TrimSpace(claims.KeyID) != "" {
 			return strings.TrimSpace(claims.KeyID)
@@ -118,12 +122,20 @@ func newVerifiedActorResolver(roster agentRosterLister) func(*http.Request) stri
 		if sid == "" || roster == nil {
 			return ""
 		}
+		secret := strings.TrimSpace(r.Header.Get("X-Ukar-Identity-Secret"))
 		for _, e := range roster.List() {
 			if !e.Online || e.SessionID != sid {
 				continue
 			}
-			if a := strings.TrimSpace(e.Alias); a != "" {
-				return a
+			alias := strings.TrimSpace(e.Alias)
+			ws := strings.TrimSpace(e.WorkspaceID)
+			if gate != nil {
+				if alias == "" || ws == "" || !gate.Authorize(r.Context(), ws, alias, secret, "kanban.actor") {
+					return ""
+				}
+			}
+			if alias != "" {
+				return alias
 			}
 			return e.SessionID
 		}

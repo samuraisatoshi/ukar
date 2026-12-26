@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -46,7 +47,15 @@ type HealthcheckResponse struct {
 // HealthcheckHandlers exposes GET /tools/healthcheck.
 type HealthcheckHandlers struct {
 	ollamaURL    string
+	version      string
+	execPathFn   func() (string, error)
 	pluginProber extplugin.ProbePort
+}
+
+// WithVersion sets the running daemon build version reported by the daemon probe.
+func (h *HealthcheckHandlers) WithVersion(v string) *HealthcheckHandlers {
+	h.version = strings.TrimSpace(v)
+	return h
 }
 
 // WithPluginProber attaches an optional cached external plugin prober.
@@ -60,7 +69,7 @@ func NewHealthcheckHandlers(ollamaURL string) *HealthcheckHandlers {
 	if ollamaURL == "" {
 		ollamaURL = "http://localhost:11434"
 	}
-	return &HealthcheckHandlers{ollamaURL: ollamaURL}
+	return &HealthcheckHandlers{ollamaURL: ollamaURL, execPathFn: os.Executable}
 }
 
 func (h *HealthcheckHandlers) Register(mux *http.ServeMux) {
@@ -77,6 +86,7 @@ func (h *HealthcheckHandlers) handle(w http.ResponseWriter, r *http.Request) {
 	}
 
 	probes := []namedProbe{
+		{"daemon", h.probeDaemon},
 		{"pg", h.probePG},
 		{"ollama", h.probeOllama},
 		{"mcp", h.probeMCP},
@@ -144,6 +154,43 @@ func (h *HealthcheckHandlers) handle(w http.ResponseWriter, r *http.Request) {
 }
 
 // ── probes ────────────────────────────────────────────────────────────────────
+
+func (h *HealthcheckHandlers) probeDaemon(_ context.Context) HealthStatus {
+	fn := h.execPathFn
+	if fn == nil {
+		fn = os.Executable
+	}
+	exe, err := fn()
+	resolved := exe
+	verDisplay := h.version
+	if verDisplay == "" {
+		verDisplay = "unset"
+	}
+	if err != nil {
+		detail := fmt.Sprintf("pid=%d version=%s bin=unknown (%v)", os.Getpid(), verDisplay, err)
+		return HealthStatus{Status: "warn", Detail: detail}
+	}
+	if r, rerr := filepath.EvalSymlinks(exe); rerr == nil {
+		resolved = r
+	}
+	detail := fmt.Sprintf("pid=%d version=%s bin=%s", os.Getpid(), verDisplay, resolved)
+	if h.version == "dev" {
+		return HealthStatus{Status: "warn", Detail: detail + " (dev build)"}
+	}
+	if strings.HasSuffix(filepath.ToSlash(resolved), "/dist/ukar-core") {
+		return HealthStatus{Status: "warn", Detail: detail + " (running from /dist/)"}
+	}
+	if expected := strings.TrimSpace(os.Getenv("UKAR_EXPECTED_BIN")); expected != "" {
+		expResolved := expected
+		if r, rerr := filepath.EvalSymlinks(expected); rerr == nil {
+			expResolved = r
+		}
+		if resolved != expResolved {
+			return HealthStatus{Status: "warn", Detail: detail + " (expected " + expResolved + ")"}
+		}
+	}
+	return HealthStatus{Status: "ok", Detail: detail}
+}
 
 func (h *HealthcheckHandlers) probePG(ctx context.Context) HealthStatus {
 	dsn := os.Getenv("UKAR_PG_DSN")

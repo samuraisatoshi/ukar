@@ -55,6 +55,7 @@ func (h *WorkspaceHandlers) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /tools/workspace.info", h.handleInfo)
 	mux.HandleFunc("POST /tools/workspace.register", h.handleRegister)
 	mux.HandleFunc("POST /tools/workspace.update", h.handleUpdate)
+	mux.HandleFunc("POST /tools/workspace.relocate", h.handleRelocate)
 	mux.HandleFunc("POST /tools/workspace.link", h.handleLink)
 	mux.HandleFunc("POST /tools/workspace.rename", h.handleRename)
 	mux.HandleFunc("POST /tools/workspace.get-context", h.handleGetContext)
@@ -117,6 +118,7 @@ type wsRegisterReq struct {
 type wsUpdateReq struct {
 	ID                string   `json:"id"`
 	Name              string   `json:"name,omitempty"`
+	Directory         string   `json:"directory,omitempty"`
 	Description       string   `json:"description,omitempty"`
 	PrimaryLanguage   string   `json:"primaryLanguage,omitempty"`
 	TechStack         []string `json:"techStack,omitempty"`
@@ -311,6 +313,12 @@ func (h *WorkspaceHandlers) handleUpdate(w http.ResponseWriter, r *http.Request)
 		writeError(w, wsErrStatus(err), err.Error())
 		return
 	}
+	if req.Directory != "" {
+		if _, err = h.svc.Relocate(r.Context(), req.ID, req.Directory, req.GitRoot); err != nil {
+			writeError(w, relocateErrStatus(err), err.Error())
+			return
+		}
+	}
 	ws, err := h.svc.UpdateFields(r.Context(), req.ID, req.Name, req.Description,
 		req.PrimaryLanguage, techStack,
 		workspace.DeployTarget(req.DeployTarget), workspace.RepoType(req.RepoType))
@@ -326,7 +334,7 @@ func (h *WorkspaceHandlers) handleUpdate(w http.ResponseWriter, r *http.Request)
 			return
 		}
 	}
-	if req.GitRoot != "" {
+	if req.GitRoot != "" && req.Directory == "" {
 		ws, err = h.svc.SetGitRoot(r.Context(), req.ID, req.GitRoot)
 		if err != nil {
 			writeError(w, http.StatusBadRequest, err.Error())
