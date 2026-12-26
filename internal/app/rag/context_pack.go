@@ -3,9 +3,12 @@ package ragapp
 import (
 	"context"
 	"strings"
+	"time"
 
 	domrag "github.com/samuraisatoshi/ukar/internal/domain/rag"
 )
+
+const defaultEpisodicPackTimeout = 150 * time.Millisecond
 
 // PackCardReader loads summary context for a Kanban card.
 type PackCardReader interface {
@@ -32,6 +35,12 @@ type PackKnowledgeSearcher interface {
 	SearchPackItems(ctx context.Context, workspaceID, query string, maxTokens int) ([]domrag.PackItem, error)
 }
 
+// PackEpisodicReader optionally fetches consolidated episodic memory lessons.
+// Callers leave it nil to run fully standalone with zero external dependency.
+type PackEpisodicReader interface {
+	LoadEpisodicPackItems(ctx context.Context, workspaceID, query string, maxTokens int) ([]domrag.PackItem, error)
+}
+
 // ContextPackPorts groups the minimal ports required by ContextPackService.
 type ContextPackPorts struct {
 	Cards     PackCardReader
@@ -39,6 +48,7 @@ type ContextPackPorts struct {
 	Blast     PackBlastRadiusReader
 	KB        PackKBReader
 	Knowledge PackKnowledgeSearcher
+	Episodic  PackEpisodicReader
 }
 
 // ContextPackService assembles a single-call, strictly budgeted ContextPack.
@@ -116,6 +126,15 @@ func (s *ContextPackService) Assemble(ctx context.Context, req domrag.ContextPac
 		items, err := s.ports.Knowledge.SearchPackItems(ctx, ws, kbQuery, budget)
 		warn("knowledge", err)
 		candidates = append(candidates, items...)
+	}
+	if kbQuery != "" && s.ports.Episodic != nil {
+		epCtx, cancel := context.WithTimeout(ctx, defaultEpisodicPackTimeout)
+		items, err := s.ports.Episodic.LoadEpisodicPackItems(epCtx, ws, kbQuery, budget)
+		cancel()
+		warn("episodic", err)
+		if err == nil {
+			candidates = append(candidates, items...)
+		}
 	}
 
 	kept, trimmed, total, refs := domrag.AssembleBudgetedPack(candidates, budget)

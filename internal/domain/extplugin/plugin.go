@@ -12,8 +12,13 @@ var ErrUnavailable = errors.New("external plugin unavailable")
 // PluginDescriptor declares an external plugin binary, floor version, and contract links.
 type PluginDescriptor struct {
 	Name             string   `json:"name" yaml:"name"`
-	Binary           string   `json:"binary" yaml:"binary"`
+	Binary           string   `json:"binary,omitempty" yaml:"binary,omitempty"`
 	EnvBin           string   `json:"env_bin,omitempty" yaml:"env_bin,omitempty"`
+	EnvMCPCmd        string   `json:"env_mcp_cmd,omitempty" yaml:"env_mcp_cmd,omitempty"`
+	EnvHTTPURL       string   `json:"env_http_url,omitempty" yaml:"env_http_url,omitempty"`
+	CapabilitiesURI  string   `json:"capabilities_uri,omitempty" yaml:"capabilities_uri,omitempty"`
+	CapabilitiesPath string   `json:"capabilities_path,omitempty" yaml:"capabilities_path,omitempty"`
+	EnableEnvVar     string   `json:"enable_env_var,omitempty" yaml:"enable_env_var,omitempty"`
 	MinVersion       string   `json:"min_version" yaml:"min_version"`
 	RequiredFeatures []string `json:"required_features,omitempty" yaml:"required_features,omitempty"`
 	InstallHint      string   `json:"install_hint,omitempty" yaml:"install_hint,omitempty"`
@@ -47,12 +52,15 @@ type Binary struct {
 // PluginStatus summarizes optional plugin availability for healthcheck without failing core health.
 type PluginStatus struct {
 	State       string   `json:"state"` // "installed" | "outdated" | "not_installed" | "error"
+	Enabled     bool     `json:"enabled,omitempty"`
+	Transport   string   `json:"transport,omitempty"` // "binary" | "mcp-stdio" | "http"
 	Path        string   `json:"path,omitempty"`
 	Version     string   `json:"version,omitempty"`
 	MinVersion  string   `json:"min_version"`
 	Transports  []string `json:"transports,omitempty"`
 	Features    []string `json:"features,omitempty"`
 	Detail      string   `json:"detail,omitempty"`
+	Suggestion  string   `json:"suggestion,omitempty"`
 	InstallHint string   `json:"install_hint,omitempty"`
 	CheckedAt   string   `json:"checked_at,omitempty"`
 }

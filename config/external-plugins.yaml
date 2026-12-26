@@ -19,3 +19,19 @@ plugins:
       - docs/contracts/plugin-cli-contract.md
       - docs/contracts/mcp-transport-and-workspace-contract.md
       - docs/contracts/governance-export-and-refs-contract.md
+  - name: mans
+    binary: mans-node
+    env_bin: UKAR_MANS_BIN
+    env_mcp_cmd: UKAR_MANS_MCP_CMD
+    env_http_url: UKAR_MANS_HTTP_URL
+    capabilities_uri: "mans://capabilities"
+    capabilities_path: "/v1/capabilities"
+    enable_env_var: UKAR_EPISODIC_MEMORY_PLUGIN
+    min_version: "0.13.0"
+    required_features:
+      - episodic_memory
+      - mans.ukar.memory.v1
+    install_hint: "Install MANS >= 0.13.0 or set UKAR_MANS_MCP_CMD / UKAR_MANS_HTTP_URL (optional; Ukar runs fully standalone without it)"
+    default_http_url: "http://127.0.0.1:8787"
+    contract_ids:
+      - schemas/contracts/mans_ukar_memory_v1.schema.json
