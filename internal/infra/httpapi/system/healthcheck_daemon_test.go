@@ -58,4 +58,14 @@ func TestProbeDaemon_Statuses(t *testing.T) {
 			t.Fatalf("want warn for mismatched UKAR_EXPECTED_BIN, got %+v", st)
 		}
 	})
+
+	t.Run("executable lookup error warns", func(t *testing.T) {
+		t.Setenv("UKAR_EXPECTED_BIN", "")
+		h := NewHealthcheckHandlers("").WithVersion("v1.17.0")
+		h.execPathFn = func() (string, error) { return "", filepath.ErrBadPattern }
+		st := h.probeDaemon(context.Background())
+		if st.Status != "warn" || !strings.Contains(st.Detail, "bin=unknown") {
+			t.Fatalf("want warn on executable error, got %+v", st)
+		}
+	})
 }

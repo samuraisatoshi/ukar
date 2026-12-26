@@ -129,8 +129,10 @@ func newVerifiedActorResolver(roster agentRosterLister, gate actorIdentityAuthor
 			}
 			alias := strings.TrimSpace(e.Alias)
 			ws := strings.TrimSpace(e.WorkspaceID)
-			if gate != nil && alias != "" && ws != "" && !gate.Authorize(r.Context(), ws, alias, secret, "kanban.actor") {
-				return ""
+			if gate != nil {
+				if alias == "" || ws == "" || !gate.Authorize(r.Context(), ws, alias, secret, "kanban.actor") {
+					return ""
+				}
 			}
 			if alias != "" {
 				return alias

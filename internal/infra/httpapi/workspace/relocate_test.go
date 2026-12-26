@@ -31,6 +31,14 @@ func (r *relocateHTTPFakeRepo) FindByDirectory(_ context.Context, dir string) (*
 	return nil, workspace.ErrNotFound
 }
 
+func (r *relocateHTTPFakeRepo) List(_ context.Context, _ string) ([]*workspace.Workspace, error) {
+	out := make([]*workspace.Workspace, 0, len(r.byID))
+	for _, w := range r.byID {
+		out = append(out, w)
+	}
+	return out, nil
+}
+
 func doRelocate(t *testing.T, h *wshttp.WorkspaceHandlers, payload map[string]any) *httptest.ResponseRecorder {
 	t.Helper()
 	raw, _ := json.Marshal(payload)
@@ -70,7 +78,8 @@ func TestHandleRelocate_HappyPathAndConflict(t *testing.T) {
 		t.Fatalf("status=%d want 200 body=%s", rec.Code, rec.Body.String())
 	}
 	got := repo.byID["WS-REL"]
-	if got.Directory != filepath.Clean(newDir) || got.GitRoot != filepath.Clean(newDir) || got.VaultRel != "vault" || got.Metadata["k"] != "v" {
+	wantDir, _ := filepath.EvalSymlinks(newDir)
+	if got.Directory != wantDir || got.GitRoot != wantDir || got.VaultRel != "vault" || got.Metadata["k"] != "v" {
 		t.Fatalf("unexpected relocated workspace: %+v", got)
 	}
 
@@ -95,7 +104,33 @@ func TestHandleUpdate_WithDirectoryRelocates(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("status=%d want 200 body=%s", rec.Code, rec.Body.String())
 	}
-	if repo.byID["WS-UPD-DIR"].Directory != filepath.Clean(newDir) || repo.byID["WS-UPD-DIR"].Metadata["keep"] != true {
+	wantDir, _ := filepath.EvalSymlinks(newDir)
+	if repo.byID["WS-UPD-DIR"].Directory != wantDir || repo.byID["WS-UPD-DIR"].Metadata["keep"] != true {
 		t.Fatalf("update directory failed: %+v", repo.byID["WS-UPD-DIR"])
+	}
+}
+
+func TestHandleUpdate_FailedRelocateDoesNotMutateFields(t *testing.T) {
+	oldDir := t.TempDir()
+	repo := newRelocateHTTPFakeRepo()
+	_ = repo.Save(context.Background(), &workspace.Workspace{
+		ID:              workspace.MustWorkspaceID("WS-ATOMIC"),
+		Name:            "Original",
+		Directory:       oldDir,
+		PrimaryLanguage: "go",
+	})
+	h := wshttp.NewWorkspaceHandlers(appworkspace.NewWorkspaceService(repo, nil), nil)
+	rec := doUpdate(t, h, map[string]any{
+		"id":              "WS-ATOMIC",
+		"name":            "ShouldNotPersist",
+		"primaryLanguage": "rust",
+		"directory":       filepath.Join(oldDir, "does-not-exist"),
+	})
+	if rec.Code != http.StatusBadRequest {
+		t.Fatalf("want 400, got %d body=%s", rec.Code, rec.Body.String())
+	}
+	got := repo.byID["WS-ATOMIC"]
+	if got.Name != "Original" || got.PrimaryLanguage != "go" || got.Directory != oldDir {
+		t.Fatalf("partial mutation persisted despite failed relocate: %+v", got)
 	}
 }

@@ -114,8 +114,9 @@ func TestRelocate_PreservesMetadataAndUpdatesGitRoot(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Relocate unexpected error: %v", err)
 	}
-	if got.Directory != filepath.Clean(newDir) || got.GitRoot != filepath.Clean(newDir) {
-		t.Fatalf("got dir=%q git_root=%q, want %q", got.Directory, got.GitRoot, newDir)
+	wantDir, _ := filepath.EvalSymlinks(newDir)
+	if got.Directory != wantDir || got.GitRoot != wantDir {
+		t.Fatalf("got dir=%q git_root=%q, want %q", got.Directory, got.GitRoot, wantDir)
 	}
 	if got.VaultRel != "vault" || got.PrimaryLanguage != "rust" || got.Metadata["version"] != "1.6.0" {
 		t.Fatalf("metadata/fields not preserved: %+v", got)

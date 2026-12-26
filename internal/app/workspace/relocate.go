@@ -31,17 +31,43 @@ func (s *WorkspaceService) Relocate(ctx context.Context, id, newDir, newGitRoot 
 	if !info.IsDir() {
 		return nil, fmt.Errorf("workspace.Relocate: %q is not a directory", cleanDir)
 	}
+	if realDir, rerr := filepath.EvalSymlinks(cleanDir); rerr == nil {
+		cleanDir = realDir
+	}
 	w, err := s.repo.FindByID(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	if other, ferr := s.repo.FindByDirectory(ctx, cleanDir); ferr == nil && other != nil &&
-		!strings.EqualFold(other.ID.String(), w.ID.String()) {
+	other, ferr := s.repo.FindByDirectory(ctx, cleanDir)
+	if ferr != nil && !errors.Is(ferr, workspace.ErrNotFound) {
+		return nil, fmt.Errorf("workspace.Relocate: check directory conflict: %w", ferr)
+	}
+	if ferr == nil && other != nil && !strings.EqualFold(other.ID.String(), w.ID.String()) {
 		return nil, fmt.Errorf("%w: directory %q is already assigned to workspace %q",
 			ErrDirectoryConflict, cleanDir, other.ID.String())
 	}
+	all, lerr := s.repo.List(ctx, "")
+	if lerr != nil {
+		return nil, fmt.Errorf("workspace.Relocate: list workspaces for conflict check: %w", lerr)
+	}
+	for _, ex := range all {
+		if ex == nil || strings.EqualFold(ex.ID.String(), w.ID.String()) {
+			continue
+		}
+		exDir := filepath.Clean(ex.Directory)
+		if realEx, rerr := filepath.EvalSymlinks(exDir); rerr == nil {
+			exDir = realEx
+		}
+		if exDir == cleanDir {
+			return nil, fmt.Errorf("%w: directory %q is already assigned to workspace %q",
+				ErrDirectoryConflict, cleanDir, ex.ID.String())
+		}
+	}
 
 	oldDir := filepath.Clean(w.Directory)
+	if realOld, rerr := filepath.EvalSymlinks(oldDir); rerr == nil {
+		oldDir = realOld
+	}
 	w.Directory = cleanDir
 	if strings.TrimSpace(newGitRoot) != "" {
 		cleanGit := filepath.Clean(strings.TrimSpace(newGitRoot))
@@ -50,7 +76,11 @@ func (s *WorkspaceService) Relocate(ctx context.Context, id, newDir, newGitRoot 
 		}
 		w.GitRoot = cleanGit
 	} else if w.GitRoot != "" {
-		if filepath.Clean(w.GitRoot) == oldDir {
+		curGit := filepath.Clean(w.GitRoot)
+		if realGit, rerr := filepath.EvalSymlinks(curGit); rerr == nil {
+			curGit = realGit
+		}
+		if curGit == oldDir {
 			if _, verr := validateRepoRoot(cleanDir, cleanDir); verr == nil {
 				w.GitRoot = cleanDir
 			} else {

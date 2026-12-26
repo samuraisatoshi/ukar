@@ -162,20 +162,22 @@ func (h *HealthcheckHandlers) probeDaemon(_ context.Context) HealthStatus {
 	}
 	exe, err := fn()
 	resolved := exe
-	if err != nil {
-		resolved = fmt.Sprintf("unknown (%v)", err)
-	} else if r, rerr := filepath.EvalSymlinks(exe); rerr == nil {
-		resolved = r
-	}
 	verDisplay := h.version
 	if verDisplay == "" {
 		verDisplay = "unset"
+	}
+	if err != nil {
+		detail := fmt.Sprintf("pid=%d version=%s bin=unknown (%v)", os.Getpid(), verDisplay, err)
+		return HealthStatus{Status: "warn", Detail: detail}
+	}
+	if r, rerr := filepath.EvalSymlinks(exe); rerr == nil {
+		resolved = r
 	}
 	detail := fmt.Sprintf("pid=%d version=%s bin=%s", os.Getpid(), verDisplay, resolved)
 	if h.version == "dev" {
 		return HealthStatus{Status: "warn", Detail: detail + " (dev build)"}
 	}
-	if strings.Contains(filepath.ToSlash(resolved), "/dist/") {
+	if strings.HasSuffix(filepath.ToSlash(resolved), "/dist/ukar-core") {
 		return HealthStatus{Status: "warn", Detail: detail + " (running from /dist/)"}
 	}
 	if expected := strings.TrimSpace(os.Getenv("UKAR_EXPECTED_BIN")); expected != "" {

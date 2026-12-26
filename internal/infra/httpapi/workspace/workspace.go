@@ -313,6 +313,12 @@ func (h *WorkspaceHandlers) handleUpdate(w http.ResponseWriter, r *http.Request)
 		writeError(w, wsErrStatus(err), err.Error())
 		return
 	}
+	if req.Directory != "" {
+		if _, err = h.svc.Relocate(r.Context(), req.ID, req.Directory, req.GitRoot); err != nil {
+			writeError(w, relocateErrStatus(err), err.Error())
+			return
+		}
+	}
 	ws, err := h.svc.UpdateFields(r.Context(), req.ID, req.Name, req.Description,
 		req.PrimaryLanguage, techStack,
 		workspace.DeployTarget(req.DeployTarget), workspace.RepoType(req.RepoType))
@@ -325,13 +331,6 @@ func (h *WorkspaceHandlers) handleUpdate(w http.ResponseWriter, r *http.Request)
 			workspace.WorkspaceType(req.WorkspaceType), req.ADOOrg, req.ADOProject, req.ADORepoID, req.ParentWorkspaceID)
 		if err != nil {
 			writeError(w, wsErrStatus(err), err.Error())
-			return
-		}
-	}
-	if req.Directory != "" {
-		ws, err = h.svc.Relocate(r.Context(), req.ID, req.Directory, req.GitRoot)
-		if err != nil {
-			writeError(w, relocateErrStatus(err), err.Error())
 			return
 		}
 	}
