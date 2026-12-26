@@ -1,0 +1,266 @@
+// Deterministic ontology edge verification and non-regressing bootstrap (v1.18.0).
+// Models node curation, bootstrap idempotence, reject/merge edge deprecation,
+// hash-based verification, missing targets, security role checks, and drift.
+
+type NodeStatus =
+    | NProposed
+    | NImplemented
+    | NDeprecated
+
+type EdgeStatus =
+    | EProposed
+    | EImplemented
+    | EVerified
+    | EDrifted
+    | EDeprecated
+
+type Hash = 0..=2;
+
+const BUG_BOOTSTRAP_RESETS_CURATION: Bool;
+const BUG_VERIFY_QUARANTINED_SOURCE: Bool;
+const BUG_VERIFY_MISSING_CODE: Bool;
+const BUG_IGNORE_HASH_DRIFT: Bool;
+const BUG_REJECT_LEAVES_PROPOSED_EDGE: Bool;
+
+struct State {
+    node_status: NodeStatus,
+    edge_status: EdgeStatus,
+    code_exists: Bool,
+    code_hash: Hash,
+    edge_hash: Hash,
+    has_hash: Bool,
+    is_security_role: Bool,
+    role_match: Bool,
+    curated_node: Bool,
+    curated_edge: Bool,
+}
+
+impl State {
+    action init() -> State {
+        let sec = one_of({ false, true });
+        let rraw = one_of({ false, true });
+        let rmatch = if sec { rraw } else { true };
+        let ch = one_of(0..=2);
+        State {
+            node_status: NProposed,
+            edge_status: EProposed,
+            code_exists: true,
+            code_hash: ch,
+            edge_hash: 0,
+            has_hash: false,
+            is_security_role: sec,
+            role_match: rmatch,
+            curated_node: false,
+            curated_edge: false,
+        }
+    }
+
+    action promote_node(self) -> State {
+        require self.node_status == NProposed;
+        Self {
+            ..self,
+            node_status: NImplemented,
+            curated_node: true,
+        }
+    }
+
+    action reject_node(self) -> State {
+        require self.node_status == NProposed;
+        let next_edge = if BUG_REJECT_LEAVES_PROPOSED_EDGE {
+            self.edge_status
+        } else {
+            EDeprecated
+        };
+        let next_curated_edge = if BUG_REJECT_LEAVES_PROPOSED_EDGE {
+            self.curated_edge
+        } else {
+            true
+        };
+        Self {
+            ..self,
+            node_status: NDeprecated,
+            edge_status: next_edge,
+            curated_node: true,
+            curated_edge: next_curated_edge,
+        }
+    }
+
+    action bootstrap_run(self) -> State {
+        let next_node = if BUG_BOOTSTRAP_RESETS_CURATION || self.node_status == NProposed {
+            NProposed
+        } else {
+            self.node_status
+        };
+        let next_edge = if BUG_BOOTSTRAP_RESETS_CURATION || (self.node_status == NProposed && self.edge_status == EProposed) {
+            EProposed
+        } else if next_node == NDeprecated {
+            EDeprecated
+        } else {
+            self.edge_status
+        };
+        let next_has_hash = if next_edge == EProposed && BUG_BOOTSTRAP_RESETS_CURATION {
+            false
+        } else {
+            self.has_hash
+        };
+        Self {
+            ..self,
+            node_status: next_node,
+            edge_status: next_edge,
+            has_hash: next_has_hash,
+        }
+    }
+
+    action code_change_hash(self) -> State {
+        require self.code_exists;
+        let h = one_of(0..=2);
+        require h != self.code_hash;
+        let next_edge = if !BUG_IGNORE_HASH_DRIFT && (self.edge_status == EVerified || self.edge_status == EImplemented) {
+            EDrifted
+        } else {
+            self.edge_status
+        };
+        Self {
+            ..self,
+            code_hash: h,
+            edge_status: next_edge,
+        }
+    }
+
+    action code_remove(self) -> State {
+        require self.code_exists;
+        let next_edge = if self.edge_status == EVerified || self.edge_status == EImplemented {
+            EDrifted
+        } else if self.edge_status == EProposed {
+            EDeprecated
+        } else {
+            self.edge_status
+        };
+        let next_curated = if self.edge_status == EProposed && !BUG_VERIFY_MISSING_CODE { true } else { self.curated_edge };
+        Self {
+            ..self,
+            code_exists: false,
+            edge_status: if BUG_VERIFY_MISSING_CODE { self.edge_status } else { next_edge },
+            curated_edge: next_curated,
+        }
+    }
+
+    action verify_edge(self) -> State {
+        require self.edge_status != EDeprecated;
+        if self.node_status == NDeprecated {
+            Self {
+                ..self,
+                edge_status: EDeprecated,
+                curated_edge: true,
+            }
+        } else if self.node_status == NProposed && !BUG_VERIFY_QUARANTINED_SOURCE {
+            self
+        } else if !self.code_exists && !BUG_VERIFY_MISSING_CODE {
+            Self {
+                ..self,
+                edge_status: if self.edge_status == EProposed { EDeprecated } else { EDrifted },
+                curated_edge: true,
+            }
+        } else if self.is_security_role && !self.role_match {
+            Self {
+                ..self,
+                edge_status: if self.edge_status == EProposed { EDeprecated } else { EDrifted },
+                curated_edge: true,
+            }
+        } else {
+            Self {
+                ..self,
+                edge_status: EVerified,
+                edge_hash: self.code_hash,
+                has_hash: true,
+                curated_edge: true,
+            }
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            self.promote_node(),
+            self.reject_node(),
+            self.bootstrap_run(),
+            self.code_change_hash(),
+            self.code_remove(),
+            self.verify_edge(),
+            self.stutter(),
+        }
+    }
+
+    fn inv_bootstrap_preserves_curation(self) -> Bool {
+        (!self.curated_node || self.node_status != NProposed) &&
+        (!self.curated_edge || self.edge_status != EProposed)
+    }
+
+    fn inv_verified_requires_live_evidence(self) -> Bool {
+        self.edge_status == EVerified ==> (
+            (self.node_status == NImplemented || BUG_VERIFY_QUARANTINED_SOURCE) &&
+            self.code_exists &&
+            self.has_hash &&
+            self.edge_hash == self.code_hash &&
+            (!self.is_security_role || self.role_match)
+        )
+    }
+
+    fn inv_quarantined_never_verified(self) -> Bool {
+        (self.node_status == NProposed || self.node_status == NDeprecated) ==> self.edge_status != EVerified
+    }
+
+    fn inv_reject_deprecates_edge(self) -> Bool {
+        self.node_status == NDeprecated ==> self.edge_status != EProposed
+    }
+}
+
+model safe_edge_verification {
+    const BUG_BOOTSTRAP_RESETS_CURATION = false;
+    const BUG_VERIFY_QUARANTINED_SOURCE = false;
+    const BUG_VERIFY_MISSING_CODE = false;
+    const BUG_IGNORE_HASH_DRIFT = false;
+    const BUG_REJECT_LEAVES_PROPOSED_EDGE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_bootstrap_preserves_curation,
+        State::inv_verified_requires_live_evidence,
+        State::inv_quarantined_never_verified,
+        State::inv_reject_deprecates_edge,
+    ];
+    deadlock = false;
+}
+
+model bug_bootstrap_resets_curation {
+    ..safe_edge_verification;
+    const BUG_BOOTSTRAP_RESETS_CURATION = true;
+    expect = invariant(State::inv_bootstrap_preserves_curation);
+}
+
+model bug_verify_quarantined_source {
+    ..safe_edge_verification;
+    const BUG_VERIFY_QUARANTINED_SOURCE = true;
+    expect = invariant(State::inv_quarantined_never_verified);
+}
+
+model bug_verify_missing_code {
+    ..safe_edge_verification;
+    const BUG_VERIFY_MISSING_CODE = true;
+    expect = invariant(State::inv_verified_requires_live_evidence);
+}
+
+model bug_ignore_hash_drift {
+    ..safe_edge_verification;
+    const BUG_IGNORE_HASH_DRIFT = true;
+    expect = invariant(State::inv_verified_requires_live_evidence);
+}
+
+model bug_reject_leaves_proposed_edge {
+    ..safe_edge_verification;
+    const BUG_REJECT_LEAVES_PROPOSED_EDGE = true;
+    expect = invariant(State::inv_reject_deprecates_edge);
+}

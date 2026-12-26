@@ -107,7 +107,7 @@ describe("Streamable HTTP MCP end-to-end (CD-MCP-05)", () => {
     const allConn = await connectClient(`${baseUrl}/mcp/all?workspace_id=ukar`);
     try {
       const allTools = await allConn.client.listTools();
-      expect(allTools.tools.length).toBe(456);
+      expect(allTools.tools.length).toBe(457);
       const names = new Set(allTools.tools.map((t) => t.name));
       for (const n of [
         "config.get",

@@ -104,4 +104,36 @@ func TestSprint6_BootstrapQuarantineAndDrift(t *testing.T) {
 	if err != nil || len(drifted) != 1 {
 		t.Fatalf("expected 1 drifted edge, got %+v err=%v", drifted, err)
 	}
+
+	// 5. Reject cascades outgoing proposed edges to deprecated; Promote with edgeVerifier verifies immediately.
+	_, _ = svc.UpsertNode(ctx, apponto.UpsertNodeInput{ID: "CAP-REJ", WorkspaceID: "ws-1", Kind: domain.NodeCapability, Title: "Rej", Status: domain.StatusProposed})
+	_, _ = svc.LinkEdge(ctx, apponto.LinkEdgeInput{
+		ID: "e-rej", WorkspaceID: "ws-1", FromKind: domain.EndpointOntology, FromID: "CAP-REJ",
+		ToKind: domain.EndpointCodeEntity, ToID: "pkg.Gone", Kind: domain.RelRealizedBy,
+		Status: domain.StatusProposed, Provenance: domain.ProvenanceExtractedAST,
+	})
+	if _, err := qp.Reject(ctx, "ws-1", "CAP-REJ", "curator", "unused"); err != nil {
+		t.Fatalf("Reject: %v", err)
+	}
+	if e, _ := svc.GetEdge(ctx, "ws-1", "e-rej"); e.Status != domain.StatusDeprecated {
+		t.Fatalf("expected e-rej deprecated on reject, got %+v", e)
+	}
+
+	_, _ = svc.UpsertNode(ctx, apponto.UpsertNodeInput{ID: "CAP-PROM", WorkspaceID: "ws-1", Kind: domain.NodeCapability, Title: "Prom", Status: domain.StatusProposed})
+	_, _ = svc.LinkEdge(ctx, apponto.LinkEdgeInput{
+		ID: "e-prom", WorkspaceID: "ws-1", FromKind: domain.EndpointOntology, FromID: "CAP-PROM",
+		ToKind: domain.EndpointCodeEntity, ToID: "pkg.Live", Kind: domain.RelRealizedBy,
+		Status: domain.StatusProposed, Provenance: domain.ProvenanceExtractedAST,
+	})
+	qpWithVerifier := apponto.NewQuarantinePromotionService(svc).WithEdgeVerifier(
+		apponto.NewEdgeVerificationService(svc, stubEdgeEvidence{
+			code: map[string]apponto.CodeEntityEvidence{"pkg.Live": {FQN: "pkg.Live", ContentHash: "hlive"}},
+		}),
+	)
+	if _, err := qpWithVerifier.Promote(ctx, "ws-1", "CAP-PROM", "curator", ""); err != nil {
+		t.Fatalf("Promote with verifier: %v", err)
+	}
+	if e, _ := svc.GetEdge(ctx, "ws-1", "e-prom"); e.Status != domain.StatusVerified || e.TargetHash != "hlive" {
+		t.Fatalf("expected e-prom verified on promote, got %+v", e)
+	}
 }

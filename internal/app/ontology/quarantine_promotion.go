@@ -12,12 +12,19 @@ import (
 // QuarantinePromotionService manages proposed ontology nodes awaiting human
 // or governance promotion, merge, or rejection with full audit metadata.
 type QuarantinePromotionService struct {
-	svc *Service
+	svc          *Service
+	edgeVerifier *EdgeVerificationService
 }
 
 // NewQuarantinePromotionService constructs a QuarantinePromotionService.
 func NewQuarantinePromotionService(svc *Service) *QuarantinePromotionService {
 	return &QuarantinePromotionService{svc: svc}
+}
+
+// WithEdgeVerifier attaches deterministic outgoing-edge verification on Promote.
+func (s *QuarantinePromotionService) WithEdgeVerifier(v *EdgeVerificationService) *QuarantinePromotionService {
+	s.edgeVerifier = v
+	return s
 }
 
 // ListProposed returns all nodes currently marked metadata.quarantine="proposed".
@@ -51,14 +58,15 @@ func (s *QuarantinePromotionService) Promote(ctx context.Context, workspaceID, n
 	meta["promoted_at"] = s.svc.now().Format(time.RFC3339)
 
 	status := domain.StatusImplemented
-	if strings.TrimSpace(targetMergeID) != "" {
+	merged := strings.TrimSpace(targetMergeID) != ""
+	if merged {
 		meta["quarantine"] = "merged"
 		meta["merged_into"] = targetMergeID
 		status = domain.StatusDeprecated
 	} else {
 		meta["quarantine"] = "promoted"
 	}
-	return s.svc.UpsertNode(ctx, UpsertNodeInput{
+	updated, err := s.svc.UpsertNode(ctx, UpsertNodeInput{
 		ID:          node.ID,
 		WorkspaceID: workspaceID,
 		Kind:        node.Kind,
@@ -69,6 +77,19 @@ func (s *QuarantinePromotionService) Promote(ctx context.Context, workspaceID, n
 		Owner:       actor,
 		Metadata:    meta,
 	})
+	if err != nil {
+		return domain.OntologyNode{}, err
+	}
+	if merged {
+		s.deprecateOutgoingEdges(ctx, workspaceID, node.ID)
+	} else if s.edgeVerifier != nil {
+		_, _ = s.edgeVerifier.Verify(ctx, VerifyEdgesInput{
+			WorkspaceID:        workspaceID,
+			NodeID:             node.ID,
+			IncludeImplemented: false,
+		})
+	}
+	return updated, nil
 }
 
 // Reject marks a quarantined node as deprecated and records rejection audit fields.
@@ -87,7 +108,7 @@ func (s *QuarantinePromotionService) Reject(ctx context.Context, workspaceID, no
 	meta["rejected_reason"] = reason
 	meta["rejected_at"] = s.svc.now().Format(time.RFC3339)
 
-	return s.svc.UpsertNode(ctx, UpsertNodeInput{
+	updated, err := s.svc.UpsertNode(ctx, UpsertNodeInput{
 		ID:          node.ID,
 		WorkspaceID: workspaceID,
 		Kind:        node.Kind,
@@ -98,4 +119,26 @@ func (s *QuarantinePromotionService) Reject(ctx context.Context, workspaceID, no
 		Owner:       node.Owner,
 		Metadata:    meta,
 	})
+	if err != nil {
+		return domain.OntologyNode{}, err
+	}
+	s.deprecateOutgoingEdges(ctx, workspaceID, node.ID)
+	return updated, nil
+}
+
+func (s *QuarantinePromotionService) deprecateOutgoingEdges(ctx context.Context, workspaceID, nodeID string) {
+	edges, err := s.svc.ListEdges(ctx, workspaceID, domain.EdgeFilter{
+		FromKind: domain.EndpointOntology,
+		FromID:   nodeID,
+		Limit:    2000,
+	})
+	if err != nil {
+		return
+	}
+	for _, e := range edges {
+		if e.Status == domain.StatusDeprecated {
+			continue
+		}
+		_ = s.svc.UpdateEdgeStatus(ctx, workspaceID, e.ID, domain.StatusDeprecated, e.TargetHash)
+	}
 }

@@ -2,6 +2,21 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.18.0] - 2026-12-26
+
+Deterministic ontology edge verification, non-regressing bootstrap, and quarantine edge lifecycle cascade (`EP-ONTO-EDGE-VERIFICATION-01`).
+
+### Added
+- Add `spec/ontology_edge_verification.spock` proving non-regressing bootstrap, evidence-backed verification, quarantine isolation, and reject edge deprecation (`59/59` Z3 obligations, `6/6` symbolic models).
+- Add pure `EdgeVerificationService` (`internal/app/ontology/edge_verifier.go`) verifying `code_entity` targets against batched `dm_entities` content hashes and `dm_entity_roles`, and `tla_spec`/`vault_doc` targets against workspace-confined SHA-256 hashes, with `dry_run` support and fail-closed quarantine/role/missing rules.
+- Add `pgOntologyEdgeEvidenceAdapter` (`cmd/ukar-core/ontology_edge_evidence_adapter.go`) with symlink-confined `HashWorkspaceFile`, `POST /tools/ontology.edges-verify`, and MCP tool `ontology.edges-verify` (catalog `1.18.0`, `678` tools).
+- Add `Service.GetEdge` in `internal/app/ontology/service.go`.
+
+### Changed
+- Update `DeterministicBootstrapper` (`internal/app/ontology/bootstrapper.go`) to preserve existing non-proposed node statuses, owners, curation metadata, and curated/verified edge statuses, `TargetHash`, and provenance across re-runs, and never revive edges on deprecated nodes.
+- Extend `QuarantinePromotionService` (`internal/app/ontology/quarantine_promotion.go`) to cascade `Reject` and merge-`Promote` outgoing edges to `deprecated`, and optionally trigger immediate verification on standard `Promote`.
+- Extend `DetectHashDrift` (`internal/domain/ontology/drift_detector.go`) to cover `realized_by` edges alongside `enforced_by` and `verified_by`.
+
 ## [1.17.0] - 2026-12-25
 
 Core operational hardening, formal specification, and deterministic test suite release (`EP-CORE-OPS-HARDENING-01`).

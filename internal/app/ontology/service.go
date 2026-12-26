@@ -155,6 +155,17 @@ func (s *Service) UpdateEdgeStatus(ctx context.Context, workspaceID, id string, 
 	return s.edges.UpdateEdgeStatus(ctx, workspaceID, id, status, targetHash)
 }
 
+// GetEdge fetches a single ontology edge by (workspaceID, id).
+func (s *Service) GetEdge(ctx context.Context, workspaceID, id string) (domain.OntologyEdge, error) {
+	if workspaceID == "" {
+		return domain.OntologyEdge{}, domain.ErrEmptyWorkspace
+	}
+	if id == "" {
+		return domain.OntologyEdge{}, domain.ErrEmptyID
+	}
+	return s.edges.GetEdge(ctx, workspaceID, id)
+}
+
 // ListEdges returns edges matching filter inside workspaceID.
 func (s *Service) ListEdges(ctx context.Context, workspaceID string, filter domain.EdgeFilter) ([]domain.OntologyEdge, error) {
 	if workspaceID == "" {

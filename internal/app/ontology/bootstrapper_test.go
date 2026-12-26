@@ -75,4 +75,43 @@ func TestBootstrapper_MinesADRsSpecsModulesRolesAndEdges(t *testing.T) {
 	if modNode.Status != domonto.StatusProposed || modNode.Metadata["quarantine"] != "proposed" {
 		t.Fatalf("module node must enter quarantine: %+v", modNode)
 	}
+
+	// Promote module node, verify its edge with hash, reject http_handler constraint, and re-run bootstrap.
+	ctx := context.Background()
+	qp := apponto.NewQuarantinePromotionService(svc)
+	if _, err := qp.Promote(ctx, "ws1", "CAP-MOD-INTERNAL-DOMAIN-BILLING", "curator", ""); err != nil {
+		t.Fatalf("Promote: %v", err)
+	}
+	edgeID := "boot:CAP-MOD-INTERNAL-DOMAIN-BILLING->realized_by->billing.Charge"
+	if err := svc.UpdateEdgeStatus(ctx, "ws1", edgeID, domonto.StatusVerified, "hash123"); err != nil {
+		t.Fatalf("UpdateEdgeStatus: %v", err)
+	}
+	if _, err := qp.Reject(ctx, "ws1", "CONST-SEC-HTTP_HANDLER", "curator", "test noise"); err != nil {
+		t.Fatalf("Reject: %v", err)
+	}
+
+	rep2, err := bs.Run(ctx, "ws1")
+	if err != nil {
+		t.Fatalf("re-Run: %v", err)
+	}
+	// Only CONST-SEC-DB_ACCESS remains newly quarantined (1 instead of 3).
+	if rep2.Quarantined != 1 {
+		t.Fatalf("expected only 1 remaining quarantined node on re-run, got %d", rep2.Quarantined)
+	}
+	modAfter, _ := svc.GetNode(ctx, "ws1", "CAP-MOD-INTERNAL-DOMAIN-BILLING")
+	if modAfter.Status != domonto.StatusImplemented || modAfter.Metadata["promoted_by"] != "curator" || modAfter.Owner != "curator" {
+		t.Fatalf("re-run regressed promoted node: %+v", modAfter)
+	}
+	edgeAfter, _ := svc.GetEdge(ctx, "ws1", edgeID)
+	if edgeAfter.Status != domonto.StatusVerified || edgeAfter.TargetHash != "hash123" {
+		t.Fatalf("re-run regressed verified edge: %+v", edgeAfter)
+	}
+	rejNode, _ := svc.GetNode(ctx, "ws1", "CONST-SEC-HTTP_HANDLER")
+	if rejNode.Status != domonto.StatusDeprecated || rejNode.Metadata["rejected_by"] != "curator" {
+		t.Fatalf("re-run regressed rejected node: %+v", rejNode)
+	}
+	rejEdge, _ := svc.GetEdge(ctx, "ws1", "boot:CONST-SEC-HTTP_HANDLER->enforced_by->billing.HandleCharge")
+	if rejEdge.Status != domonto.StatusDeprecated {
+		t.Fatalf("re-run revived edge on rejected node: %+v", rejEdge)
+	}
 }

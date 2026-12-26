@@ -21,7 +21,7 @@ type DriftFinding struct {
 	DetectedAt  time.Time       `json:"detected_at"`
 }
 
-// DetectHashDrift inspects enforced_by and verified_by edges targeting code
+// DetectHashDrift inspects realized_by, enforced_by, and verified_by edges targeting code
 // entities and returns sorted DriftFindings for every implemented or verified
 // edge whose stored TargetHash mismatches currentHashes[ToID].
 func DetectHashDrift(edges []OntologyEdge, currentHashes map[string]string, now time.Time) []DriftFinding {
@@ -33,7 +33,7 @@ func DetectHashDrift(edges []OntologyEdge, currentHashes map[string]string, now 
 		if e.ToKind != EndpointCodeEntity {
 			continue
 		}
-		if e.Kind != RelEnforcedBy && e.Kind != RelVerifiedBy {
+		if e.Kind != RelRealizedBy && e.Kind != RelEnforcedBy && e.Kind != RelVerifiedBy {
 			continue
 		}
 		if e.Status != StatusImplemented && e.Status != StatusVerified {

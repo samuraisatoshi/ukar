@@ -3,6 +3,7 @@ package ontology
 import (
 	"context"
 	"fmt"
+	"maps"
 	"strings"
 
 	domain "github.com/samuraisatoshi/ukar/internal/domain/ontology"
@@ -202,26 +203,31 @@ func (b *DeterministicBootstrapper) mineDomainMapModules(ctx context.Context, ws
 		}
 		nodeID := "CAP-MOD-" + slugID(key)
 		desc := fmt.Sprintf("DomainMap module %s (%d analyzed entities).", key, m.EntityCount)
+		nodeMeta := map[string]string{
+			"source":       "domainmap_module",
+			"bootstrapped": "true",
+			"quarantine":   quarantineStateProposed,
+			"module":       key,
+			"entity_count": fmt.Sprintf("%d", m.EntityCount),
+		}
+		nodeStatus, mergedMeta, owner, newlyQuarantined := b.preserveCuratedNode(ctx, ws, nodeID, domain.StatusProposed, nodeMeta)
 		if _, err := b.svc.UpsertNode(ctx, UpsertNodeInput{
 			ID:          nodeID,
 			WorkspaceID: ws,
 			Kind:        domain.NodeCapability,
 			Title:       "Module: " + label,
 			Description: desc,
-			Status:      domain.StatusProposed,
+			Status:      nodeStatus,
 			Criticality: domain.CriticalityMedium,
-			Metadata: map[string]string{
-				"source":       "domainmap_module",
-				"bootstrapped": "true",
-				"quarantine":   quarantineStateProposed,
-				"module":       key,
-				"entity_count": fmt.Sprintf("%d", m.EntityCount),
-			},
+			Owner:       owner,
+			Metadata:    mergedMeta,
 		}); err != nil {
 			continue
 		}
 		rep.DomainModules++
-		rep.Quarantined++
+		if newlyQuarantined {
+			rep.Quarantined++
+		}
 
 		limit := min(len(m.TopEntityFQNs), maxEntitiesPerModule)
 		for _, fqn := range m.TopEntityFQNs[:limit] {
@@ -229,19 +235,25 @@ func (b *DeterministicBootstrapper) mineDomainMapModules(ctx context.Context, ws
 			if fqn == "" {
 				continue
 			}
+			edgeID := "boot:" + nodeID + "->realized_by->" + fqn
+			edgeStatus, targetHash, edgeProv, edgeMeta := b.preserveCuratedEdge(
+				ctx, ws, edgeID, nodeStatus, domain.StatusProposed, domain.ProvenanceExtractedAST,
+				map[string]string{"quarantine": quarantineStateProposed},
+			)
 			if _, err := b.svc.LinkEdge(ctx, LinkEdgeInput{
-				ID:          "boot:" + nodeID + "->realized_by->" + fqn,
+				ID:          edgeID,
 				WorkspaceID: ws,
 				FromKind:    domain.EndpointOntology,
 				FromID:      nodeID,
 				ToKind:      domain.EndpointCodeEntity,
 				ToID:        fqn,
 				Kind:        domain.RelRealizedBy,
-				Status:      domain.StatusProposed,
-				Provenance:  domain.ProvenanceExtractedAST,
+				Status:      edgeStatus,
+				Provenance:  edgeProv,
 				Confidence:  defaultModuleConfidence,
 				EvidenceRef: key,
-				Metadata:    map[string]string{"quarantine": quarantineStateProposed},
+				TargetHash:  targetHash,
+				Metadata:    edgeMeta,
 			}); err == nil {
 				rep.EdgesLinked++
 			}
@@ -270,25 +282,30 @@ func (b *DeterministicBootstrapper) mineSecurityRoles(ctx context.Context, ws st
 		nodeID := "CONST-SEC-" + strings.ToUpper(strings.ReplaceAll(role, "-", "_"))
 		title := securityRoleTitle(role)
 		desc := fmt.Sprintf("Critical %s surface detected by DomainMap (%d bindings).", role, len(list))
+		nodeMeta := map[string]string{
+			"source":       "domainmap_role",
+			"bootstrapped": "true",
+			"quarantine":   quarantineStateProposed,
+			"role":         role,
+		}
+		nodeStatus, mergedMeta, owner, newlyQuarantined := b.preserveCuratedNode(ctx, ws, nodeID, domain.StatusProposed, nodeMeta)
 		if _, err := b.svc.UpsertNode(ctx, UpsertNodeInput{
 			ID:          nodeID,
 			WorkspaceID: ws,
 			Kind:        domain.NodeConstraint,
 			Title:       title,
 			Description: desc,
-			Status:      domain.StatusProposed,
+			Status:      nodeStatus,
 			Criticality: domain.CriticalityHigh,
-			Metadata: map[string]string{
-				"source":       "domainmap_role",
-				"bootstrapped": "true",
-				"quarantine":   quarantineStateProposed,
-				"role":         role,
-			},
+			Owner:       owner,
+			Metadata:    mergedMeta,
 		}); err != nil {
 			continue
 		}
 		rep.SecurityConstraints++
-		rep.Quarantined++
+		if newlyQuarantined {
+			rep.Quarantined++
+		}
 
 		limit := min(len(list), maxRoleBindingsPerRole)
 		for _, rb := range list[:limit] {
@@ -296,19 +313,25 @@ func (b *DeterministicBootstrapper) mineSecurityRoles(ctx context.Context, ws st
 			if rb.File != "" && rb.Line > 0 {
 				ev = fmt.Sprintf("%s:%d", rb.File, rb.Line)
 			}
+			edgeID := "boot:" + nodeID + "->enforced_by->" + rb.EntityFQN
+			edgeStatus, targetHash, edgeProv, edgeMeta := b.preserveCuratedEdge(
+				ctx, ws, edgeID, nodeStatus, domain.StatusProposed, domain.ProvenanceExtractedAST,
+				map[string]string{"quarantine": quarantineStateProposed, "rule_id": rb.RuleID},
+			)
 			if _, err := b.svc.LinkEdge(ctx, LinkEdgeInput{
-				ID:          "boot:" + nodeID + "->enforced_by->" + rb.EntityFQN,
+				ID:          edgeID,
 				WorkspaceID: ws,
 				FromKind:    domain.EndpointOntology,
 				FromID:      nodeID,
 				ToKind:      domain.EndpointCodeEntity,
 				ToID:        rb.EntityFQN,
 				Kind:        domain.RelEnforcedBy,
-				Status:      domain.StatusProposed,
-				Provenance:  domain.ProvenanceExtractedAST,
+				Status:      edgeStatus,
+				Provenance:  edgeProv,
 				Confidence:  defaultRoleConfidence,
 				EvidenceRef: ev,
-				Metadata:    map[string]string{"quarantine": quarantineStateProposed, "rule_id": rb.RuleID},
+				TargetHash:  targetHash,
+				Metadata:    edgeMeta,
 			}); err == nil {
 				rep.EdgesLinked++
 			}
@@ -342,6 +365,65 @@ func (b *DeterministicBootstrapper) mineEpicCardLinks(ctx context.Context, ws st
 			rep.EdgesLinked++
 		}
 	}
+}
+
+func (b *DeterministicBootstrapper) preserveCuratedNode(
+	ctx context.Context, ws, nodeID string, defaultStatus domain.LifecycleStatus, defaultMeta map[string]string,
+) (domain.LifecycleStatus, map[string]string, string, bool) {
+	merged := make(map[string]string, len(defaultMeta)+8)
+	maps.Copy(merged, defaultMeta)
+	existing, err := b.svc.GetNode(ctx, ws, nodeID)
+	if err != nil || existing.Status == domain.StatusProposed {
+		return defaultStatus, merged, "", true
+	}
+	for _, k := range []string{"quarantine", "promoted_by", "promoted_at", "rejected_by", "rejected_reason", "rejected_at", "merged_into"} {
+		if v, ok := existing.Metadata[k]; ok {
+			merged[k] = v
+		}
+	}
+	return existing.Status, merged, existing.Owner, false
+}
+
+func (b *DeterministicBootstrapper) preserveCuratedEdge(
+	ctx context.Context, ws, edgeID string, nodeStatus, defaultStatus domain.LifecycleStatus,
+	defaultProv domain.Provenance, defaultMeta map[string]string,
+) (domain.LifecycleStatus, string, domain.Provenance, map[string]string) {
+	merged := make(map[string]string, len(defaultMeta)+4)
+	maps.Copy(merged, defaultMeta)
+	existing, err := b.svc.GetEdge(ctx, ws, edgeID)
+	if nodeStatus == domain.StatusDeprecated {
+		targetHash := ""
+		prov := defaultProv
+		if err == nil {
+			targetHash = existing.TargetHash
+			if existing.Provenance != "" {
+				prov = existing.Provenance
+			}
+			for _, k := range []string{"verified_at", "verified_by", "quarantine"} {
+				if v, ok := existing.Metadata[k]; ok {
+					merged[k] = v
+				}
+			}
+		}
+		delete(merged, "quarantine")
+		return domain.StatusDeprecated, targetHash, prov, merged
+	}
+	if err != nil || existing.Status == domain.StatusProposed {
+		return defaultStatus, "", defaultProv, merged
+	}
+	prov := defaultProv
+	if existing.Provenance != "" {
+		prov = existing.Provenance
+	}
+	for _, k := range []string{"verified_at", "verified_by", "quarantine"} {
+		if v, ok := existing.Metadata[k]; ok {
+			merged[k] = v
+		}
+	}
+	if existing.Status == domain.StatusVerified || existing.Status == domain.StatusImplemented || existing.Status == domain.StatusDrifted || existing.Status == domain.StatusDeprecated {
+		delete(merged, "quarantine")
+	}
+	return existing.Status, existing.TargetHash, prov, merged
 }
 
 func securityRoleTitle(role string) string {

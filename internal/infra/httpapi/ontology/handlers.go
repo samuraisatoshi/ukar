@@ -15,6 +15,7 @@ type Handlers struct {
 	svc          *app.Service
 	bootstrapper *app.DeterministicBootstrapper
 	quarantine   *app.QuarantinePromotionService
+	edgeVerifier *app.EdgeVerificationService
 	miner        *app.MiningService
 	brief        *app.BriefService
 }
