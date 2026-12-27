@@ -1,0 +1,179 @@
+// Config-driven AI provider and fail-closed role model resolution (EP-AI-CONFIG-01).
+// Guarantees: unconfigured role/model/provider fails closed without hardcoded fallback,
+// inline secrets in YAML are rejected at load time, unknown providers fail closed,
+// and think=false is honored when invoking inference.
+
+type ProviderKind =
+    | PKUnconfigured
+    | PKUnknown
+    | PKOllama
+    | PKOpenAICompat
+    | PKCLIHeadless
+
+type ResolutionOutcome =
+    | ROIdle
+    | ROInvoked
+    | ROErrNotConfigured
+    | ROErrInlineSecret
+    | ROErrUnknownProvider
+
+const BUG_HARDCODED_FALLBACK_ON_MISSING: Bool;
+const BUG_ALLOW_INLINE_SECRET: Bool;
+const BUG_ALLOW_UNKNOWN_PROVIDER: Bool;
+const BUG_IGNORE_THINK_FALSE: Bool;
+
+struct State {
+    provider_kind: ProviderKind,
+    provider_defined: Bool,
+    has_model: Bool,
+    has_inline_secret: Bool,
+    role_think_false: Bool,
+    invoked: Bool,
+    invoked_with_think_on: Bool,
+    config_accepted: Bool,
+    outcome: ResolutionOutcome,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            provider_kind: PKUnconfigured,
+            provider_defined: false,
+            has_model: false,
+            has_inline_secret: false,
+            role_think_false: false,
+            invoked: false,
+            invoked_with_think_on: false,
+            config_accepted: false,
+            outcome: ROIdle,
+        }
+    }
+
+    action resolve_and_call(self) -> State {
+        let pk = one_of({ PKUnconfigured, PKUnknown, PKOllama, PKOpenAICompat, PKCLIHeadless });
+        let pdef = one_of({ false, true });
+        let hm = one_of({ false, true });
+        let secret = one_of({ false, true });
+        let tf = one_of({ false, true });
+
+        let kind_known = pk == PKOllama || pk == PKOpenAICompat || pk == PKCLIHeadless;
+
+        if secret && !BUG_ALLOW_INLINE_SECRET {
+            Self {
+                provider_kind: pk,
+                provider_defined: pdef,
+                has_model: hm,
+                has_inline_secret: true,
+                role_think_false: tf,
+                invoked: false,
+                invoked_with_think_on: false,
+                config_accepted: false,
+                outcome: ROErrInlineSecret,
+            }
+        } else if (!pdef || !kind_known) && !BUG_ALLOW_UNKNOWN_PROVIDER {
+            Self {
+                provider_kind: pk,
+                provider_defined: pdef,
+                has_model: hm,
+                has_inline_secret: secret,
+                role_think_false: tf,
+                invoked: false,
+                invoked_with_think_on: false,
+                config_accepted: false,
+                outcome: if pk == PKUnconfigured { ROErrNotConfigured } else { ROErrUnknownProvider },
+            }
+        } else if !hm && !BUG_HARDCODED_FALLBACK_ON_MISSING {
+            Self {
+                provider_kind: pk,
+                provider_defined: pdef,
+                has_model: false,
+                has_inline_secret: secret,
+                role_think_false: tf,
+                invoked: false,
+                invoked_with_think_on: false,
+                config_accepted: true,
+                outcome: ROErrNotConfigured,
+            }
+        } else {
+            let think_on = if tf { BUG_IGNORE_THINK_FALSE } else { true };
+            Self {
+                provider_kind: pk,
+                provider_defined: pdef,
+                has_model: hm,
+                has_inline_secret: secret,
+                role_think_false: tf,
+                invoked: true,
+                invoked_with_think_on: think_on,
+                config_accepted: true,
+                outcome: ROInvoked,
+            }
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            self.resolve_and_call(),
+            self.stutter(),
+        }
+    }
+
+    fn inv_fail_closed_unconfigured(self) -> Bool {
+        !self.has_model ==> !self.invoked
+    }
+
+    fn inv_no_inline_secret(self) -> Bool {
+        self.has_inline_secret ==> !self.config_accepted
+    }
+
+    fn inv_unknown_provider_denied(self) -> Bool {
+        (!self.provider_defined || self.provider_kind == PKUnknown || self.provider_kind == PKUnconfigured) ==> !self.invoked
+    }
+
+    fn inv_think_flag_honored(self) -> Bool {
+        (self.invoked && self.role_think_false) ==> !self.invoked_with_think_on
+    }
+}
+
+model safe_ai_provider_config_gate {
+    const BUG_HARDCODED_FALLBACK_ON_MISSING = false;
+    const BUG_ALLOW_INLINE_SECRET = false;
+    const BUG_ALLOW_UNKNOWN_PROVIDER = false;
+    const BUG_IGNORE_THINK_FALSE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_fail_closed_unconfigured,
+        State::inv_no_inline_secret,
+        State::inv_unknown_provider_denied,
+        State::inv_think_flag_honored,
+    ];
+    deadlock = false;
+}
+
+model bug_hardcoded_fallback_on_missing {
+    ..safe_ai_provider_config_gate;
+    const BUG_HARDCODED_FALLBACK_ON_MISSING = true;
+    expect = invariant(State::inv_fail_closed_unconfigured);
+}
+
+model bug_allow_inline_secret {
+    ..safe_ai_provider_config_gate;
+    const BUG_ALLOW_INLINE_SECRET = true;
+    expect = invariant(State::inv_no_inline_secret);
+}
+
+model bug_allow_unknown_provider {
+    ..safe_ai_provider_config_gate;
+    const BUG_ALLOW_UNKNOWN_PROVIDER = true;
+    expect = invariant(State::inv_unknown_provider_denied);
+}
+
+model bug_ignore_think_false {
+    ..safe_ai_provider_config_gate;
+    const BUG_IGNORE_THINK_FALSE = true;
+    expect = invariant(State::inv_think_flag_honored);
+}

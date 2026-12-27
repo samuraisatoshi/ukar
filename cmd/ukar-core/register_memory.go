@@ -8,13 +8,12 @@ import (
 
 	appmi "github.com/samuraisatoshi/ukar/internal/app/memoryindex"
 	wsapp "github.com/samuraisatoshi/ukar/internal/app/workspace"
+	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
 	dsmi "github.com/samuraisatoshi/ukar/internal/domain/memoryindex"
 	memoryhttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/memory"
+	infselect "github.com/samuraisatoshi/ukar/internal/infra/inference"
 	inframi "github.com/samuraisatoshi/ukar/internal/infra/memoryindex"
 )
-
-// memoryEmbedModel is the local model that the retrieval check of the memory tools uses.
-const memoryEmbedModel = "embeddinggemma-2:latest"
 
 // memoryOptions holds the ports that buildMemory needs. The tests replace each one.
 type memoryOptions struct {
@@ -70,9 +69,9 @@ func memoryOptionsFromDeps(deps coreDeps) (memoryOptions, error) {
 	if err != nil {
 		return memoryOptions{}, fmt.Errorf("memory wiring: find the user home: %w", err)
 	}
-	model := os.Getenv("OLLAMA_EMBED_MODEL")
-	if model == "" {
-		model = memoryEmbedModel
+	model, err := infselect.ResolveRoleModel(domaininference.RoleEmbed)
+	if err != nil {
+		return memoryOptions{}, fmt.Errorf("memory wiring: %w", err)
 	}
 	return memoryOptions{
 		Roots:     wsapp.NewGroupRootsResolver(deps.wsRepo),

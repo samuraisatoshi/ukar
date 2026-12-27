@@ -15,6 +15,7 @@ import (
 	swarmapp "github.com/samuraisatoshi/ukar/internal/app/swarm"
 	wsapp "github.com/samuraisatoshi/ukar/internal/app/workspace"
 	cardtaskdomain "github.com/samuraisatoshi/ukar/internal/domain/cardtask"
+	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
 	"github.com/samuraisatoshi/ukar/internal/domain/kanban"
 	sessionqadomain "github.com/samuraisatoshi/ukar/internal/domain/sessionqa"
 	wsdomain "github.com/samuraisatoshi/ukar/internal/domain/workspace"
@@ -65,13 +66,15 @@ func buildAntagonistService() *kbapp.AntagonistService {
 			ollamaModel = strings.TrimSpace(os.Getenv("OLLAMA_SIMPLE_MODEL"))
 		}
 		if ollamaModel == "" {
-			ollamaModel = "gemma4:12b-mlx"
+			ollamaModel, _ = infselect.ResolveRoleModel(domaininference.RoleAntagonist)
 		}
-		backends = append(backends, kbapp.AntagonistBackend{
-			Vendor:    kbapp.VendorOllama,
-			Model:     ollamaModel,
-			Inference: ollamainfra.NewLocalInferenceForModelNoThink(ollamainfra.NewClient(), ollamaModel),
-		})
+		if ollamaModel != "" {
+			backends = append(backends, kbapp.AntagonistBackend{
+				Vendor:    kbapp.VendorOllama,
+				Model:     ollamaModel,
+				Inference: ollamainfra.NewLocalInferenceForModelNoThink(ollamainfra.NewClient(), ollamaModel),
+			})
+		}
 	}
 	if claudecli.Available() {
 		backends = append(backends, kbapp.AntagonistBackend{

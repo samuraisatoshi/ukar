@@ -62,6 +62,18 @@ type Client struct {
 	coolingUntil time.Time
 }
 
+// NewClientWithURL builds a Client bound to an explicit baseURL without mutating env.
+func NewClientWithURL(baseURL string) *Client {
+	base := strings.TrimSpace(baseURL)
+	if base == "" {
+		base = defaultBaseURL
+	}
+	return &Client{
+		baseURL: base,
+		http:    &http.Client{Timeout: 300 * time.Second},
+	}
+}
+
 // NewClient builds a Client. baseURL falls back to $OLLAMA_URL, then the
 // default localhost endpoint. If an ollama.cloud credential file exists
 // (path overridable via $UKAR_OLLAMA_CLOUD_FILE), a cloud sibling client is

@@ -2,6 +2,20 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.19.0] - 2026-12-27
+
+Config-driven AI providers with fail-closed role models (`EP-AI-CONFIG-01`) and zero-extract cross-machine workspace export and import over Tipiti and NFSv3 (`EP-WS-PORTABILITY-01`).
+
+### Added
+- Add `spec/ai_provider_config_gate.spock`, `config/ai-providers.yaml`, `internal/domain/inference`, `internal/infra/inference`, and `internal/archtest/no_hardcoded_models_test.go` for config-driven AI provider selection and fail-closed role models (`CD-AICFG-01..04`).
+- Add `spec/workspace_portability.spock`, `internal/domain/portability`, `internal/app/portability`, `internal/infra/tipiti` (including pure-Go ONC-RPC/MOUNT/NFSv3 client `nfs3_client.go` over `tipiti mount --serve-only`), and `internal/infra/postgres/portability_{export,import}.go` for streaming workspace export into `.tipiti` archives and zero-extract import directly into PostgreSQL (`CD-WSP-01..04`).
+- Add `POST /tools/workspace.export` and `POST /tools/workspace.import` (plus `/api/workspace/{export,import}`), MCP tools `workspace.export` and `workspace.import` (catalog `1.19.0`, `680` tools), `ukar-cli workspace export|import`, and `tipiti` + NFSv3 readiness probe in `GET /tools/healthcheck`.
+
+### Changed
+- Remove hardcoded local model literals across inference, Ollama, doc summary, reflexion, and antagonist wiring in favor of `ai-providers.yaml` role resolution (`EP-AI-CONFIG-01`).
+- Add `workspace.import` to workspace-free tool lists in `internal/infra/httpapi/workspace_free_tools.go` and `ukar-mcp/src/workspaceGuard.ts` so target machines can import workspaces before registering them.
+- Ignore runtime `.ukar/commands/candidates/` staging files in `.gitignore`.
+
 ## [1.18.0] - 2026-12-26
 
 Deterministic ontology edge verification, non-regressing bootstrap, and quarantine edge lifecycle cascade (`EP-ONTO-EDGE-VERIFICATION-01`).

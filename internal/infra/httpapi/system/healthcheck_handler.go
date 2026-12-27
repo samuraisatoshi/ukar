@@ -15,7 +15,9 @@ import (
 
 	"github.com/samuraisatoshi/ukar/internal/domain/extplugin"
 	"github.com/samuraisatoshi/ukar/internal/domain/lsp"
+	"github.com/samuraisatoshi/ukar/internal/domain/portability"
 	"github.com/samuraisatoshi/ukar/internal/infra/magnitude"
+	"github.com/samuraisatoshi/ukar/internal/infra/tipiti"
 )
 
 const healthcheckTimeout = 5 * time.Second
@@ -50,6 +52,13 @@ type HealthcheckHandlers struct {
 	version      string
 	execPathFn   func() (string, error)
 	pluginProber extplugin.ProbePort
+	tipitiProber func(context.Context) portability.ProbeResult
+}
+
+// WithTipitiProber overrides the default Tipiti CLI readiness probe.
+func (h *HealthcheckHandlers) WithTipitiProber(p func(context.Context) portability.ProbeResult) *HealthcheckHandlers {
+	h.tipitiProber = p
+	return h
 }
 
 // WithVersion sets the running daemon build version reported by the daemon probe.
@@ -92,6 +101,7 @@ func (h *HealthcheckHandlers) handle(w http.ResponseWriter, r *http.Request) {
 		{"mcp", h.probeMCP},
 		{"broker", h.probeBroker},
 		{"lsp_servers", h.probeLSPServers},
+		{"tipiti", h.probeTipiti},
 	}
 	if strings.TrimSpace(os.Getenv("MAGNITUDE_URL")) != "" || strings.EqualFold(strings.TrimSpace(os.Getenv("UKAR_AI_PROVIDER")), "magnitude") {
 		probes = append(probes, namedProbe{"magnitude", h.probeMagnitude})
@@ -333,6 +343,21 @@ func (h *HealthcheckHandlers) buildLSPStatuses() []LSPServerStatus {
 }
 
 // extractPGHost parses a postgres DSN and returns "host:port" for TCP probing.
+func (h *HealthcheckHandlers) probeTipiti(ctx context.Context) HealthStatus {
+	fn := h.tipitiProber
+	if fn == nil {
+		fn = tipiti.NewCLIAdapter().Probe
+	}
+	res := fn(ctx)
+	if !res.Available {
+		return HealthStatus{Status: "warn", Detail: "tipiti binary not found — " + res.InstallHint}
+	}
+	if !res.NFSv3Ready {
+		return HealthStatus{Status: "warn", Detail: fmt.Sprintf("%s present, OS NFSv3 mount tool missing", res.Version)}
+	}
+	return HealthStatus{Status: "ok", Detail: fmt.Sprintf("%s (nfsv3=%s)", res.Version, res.MountTool)}
+}
+
 func extractPGHost(dsn string) string {
 	if idx := strings.Index(dsn, "@"); idx != -1 {
 		rest := dsn[idx+1:]

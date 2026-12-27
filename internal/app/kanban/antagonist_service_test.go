@@ -204,23 +204,22 @@ func TestAntagonistService_PromptCarriesOnlyTheThreeFields(t *testing.T) {
 		"GroomingVerdict", "requires_sdd_tla", "complexity_profile",
 		kbapp.AntagonistModel,
 	} {
-		if strings.Contains(prompt, leaked) {
+		if leaked != "" && strings.Contains(prompt, leaked) {
 			t.Errorf("prompt leaked out-of-contract context %q: %s", leaked, prompt)
 		}
 	}
 }
 
-// TestAntagonistService_ModelIsPinnedNotInherited covers AC3.
+// TestAntagonistService_ModelIsPinnedNotInherited verifies no vendor snapshot is hardcoded.
 func TestAntagonistService_ModelIsPinnedNotInherited(t *testing.T) {
-	if !strings.Contains(strings.ToLower(kbapp.AntagonistModel), "haiku") {
-		t.Fatalf("AntagonistModel = %q, want a Haiku model", kbapp.AntagonistModel)
+	if kbapp.AntagonistModel != "" {
+		t.Fatalf("AntagonistModel = %q, want empty (configured via config/ai-providers.yaml)", kbapp.AntagonistModel)
 	}
 	spy := &antagonistSpy{response: `{"refuted":false,"findings":[],"confidence":0.5}`}
 	_ = kbapp.NewAntagonistService(spy).Challenge(context.Background(), antagonistFixtures()[1].req)
 
 	if spy.lastReq.Model != kbapp.AntagonistModel {
-		t.Errorf("request model = %q, want the pinned %q — the gate's rigour must not vary with the calling session's model",
-			spy.lastReq.Model, kbapp.AntagonistModel)
+		t.Errorf("request model = %q, want %q", spy.lastReq.Model, kbapp.AntagonistModel)
 	}
 }
 

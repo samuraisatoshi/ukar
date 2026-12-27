@@ -107,6 +107,9 @@ func newDsRig(t *testing.T, o dsRigOptions) *dsRig {
 	if o.allow == nil {
 		o.allow = func() (bool, error) { return false, nil }
 	}
+	if o.model == "" {
+		o.model = "test-summary-model"
+	}
 	inf := &dsFakeInference{reply: o.reply}
 	roots, err := docsummaryhttp.NewWorkspaceRoots(&dsFakeGroupRoots{roots: []string{root}})
 	if err != nil {
@@ -231,15 +234,15 @@ func TestDocSummaryWiringOverview(t *testing.T) {
 	r.write(r.root, "docs/guide.md", "# Guide\n\nThe tool reads a config file.\n")
 	body := r.expect(http.StatusOK, "docs/guide.md", "overview", "")
 	got := dsDecode(t, body)
-	if got.Type != "overview" || got.Model != "gemma4:12b-mlx" || len(got.Text) != 3 || got.WhenToRead == "" {
+	if got.Type != "overview" || got.Model != "test-summary-model" || len(got.Text) != 3 || got.WhenToRead == "" {
 		t.Fatalf("overview = %+v", got)
 	}
 	if !strings.Contains(body, `"ste":{"ok":true`) {
 		t.Fatalf("the style check is not ok: %s", body)
 	}
 	r.wantCalls(1)
-	if m := r.inf.request(0).Model; m != "gemma4:12b-mlx" {
-		t.Fatalf("the model of the request = %q, want the default", m)
+	if m := r.inf.request(0).Model; m != "test-summary-model" {
+		t.Fatalf("the model of the request = %q, want test-summary-model", m)
 	}
 }
 
@@ -403,6 +406,7 @@ func TestDocSummaryBuildRejectsBadOptions(t *testing.T) {
 		Inference:  &dsFakeInference{reply: dsAnswer(dsOverviewAnswer)},
 		Roots:      roots,
 		AllowCloud: func() (bool, error) { return false, nil },
+		ModelName:  "test-summary-model",
 	}
 	if _, err := buildDocSummary(good); err != nil {
 		t.Fatalf("good options: %v", err)
@@ -486,6 +490,7 @@ func TestDocSummaryRegisterSkipsTheRouteWhenADependencyIsMissing(t *testing.T) {
 }
 
 func TestDocSummaryRegisterAddsTheRoute(t *testing.T) {
+	t.Setenv("UKAR_AI_CONFIG_PATH", filepath.Join("..", "..", "config", "ai-providers.yaml"))
 	t.Setenv("OLLAMA_URL", "http://127.0.0.1:1")
 	t.Setenv("UKAR_OLLAMA_CLOUD_FILE", filepath.Join(t.TempDir(), "none"))
 	var logs bytes.Buffer

@@ -3,6 +3,7 @@ package inference
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
@@ -84,9 +85,11 @@ func TestFallbackInference_PrimaryErrFallsBack(t *testing.T) {
 }
 
 func TestSummaryModel_DefaultAndEnv(t *testing.T) {
+	t.Setenv("UKAR_AI_CONFIG_PATH", filepath.Join(t.TempDir(), "absent.yaml"))
 	t.Setenv("OLLAMA_SUMMARY_MODEL", "")
-	if got := summaryModel(); got != defaultSummaryModel {
-		t.Fatalf("expected default %q, got %q", defaultSummaryModel, got)
+	t.Setenv("UKAR_AI_ROLE_SUMMARY_MODEL", "")
+	if got := summaryModel(); got != "" {
+		t.Fatalf("expected empty fail-closed model when unconfigured, got %q", got)
 	}
 	t.Setenv("OLLAMA_SUMMARY_MODEL", "custom:1b")
 	if got := summaryModel(); got != "custom:1b" {

@@ -12,6 +12,7 @@ import (
 	wsapp "github.com/samuraisatoshi/ukar/internal/app/workspace"
 	ds "github.com/samuraisatoshi/ukar/internal/domain/docsummary"
 	"github.com/samuraisatoshi/ukar/internal/domain/inference"
+	infselect "github.com/samuraisatoshi/ukar/internal/infra/inference"
 	infraukarconfig "github.com/samuraisatoshi/ukar/internal/infra/ukarconfig"
 	"github.com/samuraisatoshi/ukar/internal/infra/docsummary/gosections"
 	dsguard "github.com/samuraisatoshi/ukar/internal/infra/docsummary/guard"
@@ -20,7 +21,6 @@ import (
 	dssupport "github.com/samuraisatoshi/ukar/internal/infra/docsummary/support"
 	"github.com/samuraisatoshi/ukar/internal/infra/fsconfine"
 	docsummaryhttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/docsummary"
-	"github.com/samuraisatoshi/ukar/internal/infra/ollama"
 )
 
 const (
@@ -171,11 +171,15 @@ func docSummaryOptionsFromDeps(deps coreDeps) (docSummaryOptions, error) {
 	if err != nil {
 		return docSummaryOptions{}, fmt.Errorf("docsummary wiring: build the workspace roots: %w", err)
 	}
+	modelName, merr := infselect.ResolveRoleModel(inference.RoleSummary)
+	if merr != nil {
+		return docSummaryOptions{}, fmt.Errorf("docsummary wiring: %w", merr)
+	}
 	return docSummaryOptions{
-		Inference:  ollama.NewLocalInferenceForModelNoThink(deps.ollamaClient, dsmodel.DefaultModel), // reasoning off: a thinking model can spend the whole budget on it
+		Inference:  infselect.SelectRole(inference.RoleSummary),
 		Roots:      roots,
 		AllowCloud: func() (bool, error) { return docSummaryAllowCloud(docSummaryConfigPath) },
-		ModelName:  dsmodel.DefaultModel,
+		ModelName:  modelName,
 	}, nil
 }
 

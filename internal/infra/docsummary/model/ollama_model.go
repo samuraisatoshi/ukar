@@ -14,8 +14,8 @@ import (
 )
 
 const (
-	// DefaultModel is the local model that Name returns unless WithDefaultModel changes it.
-	DefaultModel = "gemma4:12b-mlx"
+	// DefaultModel is intentionally empty so unconfigured docsummary fails closed.
+	DefaultModel = ""
 	// CallTimeout is the longest time that one Generate call may take. The slowest call of the live check took 39 s
 	// on a 6k-token document, and the largest source (60,000 characters, about 15k tokens) takes about 75 s: 90 s covers it.
 	CallTimeout = 90 * time.Second

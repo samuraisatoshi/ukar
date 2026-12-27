@@ -4,13 +4,13 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/samuraisatoshi/ukar/internal/domain/inference"
 )
 
 const (
-	defaultEmbedModel = "embeddinggemma-2:latest"
-	defaultEmbedDims  = 768
+	defaultEmbedDims = 768
 )
 
 // OllamaEmbedder implements inference.Embedder via Ollama's /api/embed.
@@ -22,14 +22,15 @@ type OllamaEmbedder struct {
 
 var _ inference.Embedder = (*OllamaEmbedder)(nil)
 
-// NewEmbedder builds an OllamaEmbedder. Model falls back to
-// $OLLAMA_EMBED_MODEL, then embeddinggemma-2:latest (768 dims).
+// NewEmbedder builds an OllamaEmbedder from $OLLAMA_EMBED_MODEL. If empty,
+// Embed and EmbedBatch fail closed with inference.ErrNotConfigured.
 func NewEmbedder(client *Client) *OllamaEmbedder {
-	model := os.Getenv("OLLAMA_EMBED_MODEL")
-	if model == "" {
-		model = defaultEmbedModel
-	}
-	return &OllamaEmbedder{client: client, model: model, dims: defaultEmbedDims}
+	return &OllamaEmbedder{client: client, model: strings.TrimSpace(os.Getenv("OLLAMA_EMBED_MODEL")), dims: defaultEmbedDims}
+}
+
+// NewEmbedderForModel builds an OllamaEmbedder pinned to an explicit model ID.
+func NewEmbedderForModel(client *Client, model string) *OllamaEmbedder {
+	return &OllamaEmbedder{client: client, model: strings.TrimSpace(model), dims: defaultEmbedDims}
 }
 
 // Dimensions reports the embedding vector length.
@@ -48,6 +49,9 @@ type embedResponse struct {
 func (e *OllamaEmbedder) Embed(ctx context.Context, text string) ([]float32, error) {
 	if text == "" {
 		return nil, inference.ErrEmptyInput
+	}
+	if strings.TrimSpace(e.model) == "" {
+		return nil, fmt.Errorf("%w: embedding model is not configured (set roles.embed.model in config/ai-providers.yaml or OLLAMA_EMBED_MODEL)", inference.ErrNotConfigured)
 	}
 	var out embedResponse
 	if err := e.client.postJSON(ctx, "/api/embed", embedRequest{Model: e.model, Input: text}, &out); err != nil {
@@ -75,6 +79,9 @@ func (e *OllamaEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][]fl
 		if t == "" {
 			return nil, inference.ErrEmptyInput
 		}
+	}
+	if strings.TrimSpace(e.model) == "" {
+		return nil, fmt.Errorf("%w: embedding model is not configured (set roles.embed.model in config/ai-providers.yaml or OLLAMA_EMBED_MODEL)", inference.ErrNotConfigured)
 	}
 	var out embedResponse
 	if err := e.client.postJSON(ctx, "/api/embed", batchEmbedRequest{Model: e.model, Input: texts}, &out); err != nil {

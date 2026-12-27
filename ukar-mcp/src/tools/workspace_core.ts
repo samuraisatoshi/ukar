@@ -21,7 +21,7 @@ function toResult(r: CoreResult): CallToolResult {
 
 
 /** Number of workspace.* core tools registered. */
-export const WORKSPACE_CORE_TOOL_COUNT = 15;
+export const WORKSPACE_CORE_TOOL_COUNT = 17;
 
 /** Registers all workspace.* core tools on `server`. */
 export function registerWorkspaceCoreTools(server: McpServer, client: CoreClient): void {
@@ -277,5 +277,41 @@ export function registerWorkspaceCoreTools(server: McpServer, client: CoreClient
       },
     },
     fwd("workspace.delete"),
+  );
+  server.registerTool(
+    "workspace.export",
+    {
+      description:
+        "Export a workspace (PostgreSQL tables as NDJSON and vault files) into a verified Tipiti archive (.tipiti).",
+      inputSchema: {
+        workspace_id: z.string(),
+        output_path: z.string(),
+        profile: z.enum(["fast", "balanced", "max-stream", "archival"]).optional(),
+        recipient: z.string().optional(),
+        passphrase_file: z.string().optional(),
+        include_secrets: z.boolean().optional(),
+        include_embeddings: z.boolean().optional(),
+      },
+    },
+    fwd("workspace.export"),
+  );
+  server.registerTool(
+    "workspace.import",
+    {
+      description:
+        "Import a Tipiti workspace bundle directly over a read-only loopback NFSv3 mount with zero disk extraction.",
+      inputSchema: {
+        archive_path: z.string(),
+        target_dir: z.string(),
+        target_workspace_id: z.string().optional(),
+        target_git_root: z.string().optional(),
+        conflict_policy: z.enum(["fail", "rename"]).optional(),
+        identity: z.string().optional(),
+        passphrase_file: z.string().optional(),
+        buffer_size: z.string().optional(),
+        overwrite_vault: z.boolean().optional(),
+      },
+    },
+    fwd("workspace.import"),
   );
 }

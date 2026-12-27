@@ -38,7 +38,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	fs.Float64Var(&o.minTop3, "min-top3", app.DefaultMinTop3, "minimum share of memories that the index lines find again")
 	fs.Float64Var(&o.maxDrop, "max-drop", -1, "largest fall of the retrieval, as a share, that is accepted (off when negative)")
 	fs.StringVar(&o.ollama, "ollama-url", "http://localhost:11434", "URL of the local Ollama server")
-	fs.StringVar(&o.model, "model", "embeddinggemma-2:latest", "embedding model")
+	fs.StringVar(&o.model, "model", os.Getenv("OLLAMA_EMBED_MODEL"), "embedding model (required; or set OLLAMA_EMBED_MODEL)")
 	fs.StringVar(&o.shape, "shape", string(ds.ShapePlain), "shape of the lines of the index: plain (file name, hook) or link ([label](file), hook)")
 	if err := fs.Parse(args); err != nil {
 		return 2

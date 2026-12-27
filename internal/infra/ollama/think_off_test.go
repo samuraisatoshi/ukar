@@ -46,6 +46,7 @@ func TestNewLocalInferenceForModelNoThinkSendsThinkFalse(t *testing.T) {
 
 // The other constructors send no think field, so no existing caller changes.
 func TestOtherConstructorsSendNoThinkField(t *testing.T) {
+	t.Setenv("OLLAMA_SIMPLE_MODEL", "test-model")
 	builders := map[string]func(c *ollama.Client) *ollama.OllamaLocalInference{
 		"NewLocalInference": func(c *ollama.Client) *ollama.OllamaLocalInference { return ollama.NewLocalInference(c) },
 		// NewReasoningInference is not listed: its default model is a cloud model and needs a credential file.

@@ -11,14 +11,7 @@ import (
 )
 
 const (
-	defaultSimpleModel = "llama3.2"
-	// defaultReasoningModel roda no Ollama Cloud (sufixo -cloud → gateway com
-	// Bearer; CD-REASONING-CLOUD-DEFAULT, aceito pelo PO 2026-08-15): 20B local
-	// é inviável no hardware alvo (M2 32GB) e o cloud mediu 3.7s p50 < 4.9s
-	// local nos bake-offs (vault judge 100%, grooming eval 88%). Em cooldown de
-	// limite, o gateway cai para FALLBACK_MODEL do ollama.cloud com slog.Warn.
-	defaultReasoningModel = "gpt-oss:20b-cloud"
-	defaultKeepAlive      = "10m"
+	defaultKeepAlive = "10m"
 )
 
 // OllamaLocalInference implements inference.LocalInference via /api/generate.
@@ -34,25 +27,27 @@ type OllamaLocalInference struct {
 var _ inference.LocalInference = (*OllamaLocalInference)(nil)
 
 // NewLocalInference builds an OllamaLocalInference for summarisation and
-// classification tasks. Model falls back to $OLLAMA_SIMPLE_MODEL, then llama3.2.
+// classification tasks from $OLLAMA_SIMPLE_MODEL. If empty, Complete fails
+// closed with inference.ErrNotConfigured (never falls back to a hardcoded model).
 func NewLocalInference(client *Client) *OllamaLocalInference {
-	model := os.Getenv("OLLAMA_SIMPLE_MODEL")
-	if model == "" {
-		model = defaultSimpleModel
-	}
-	return &OllamaLocalInference{client: client, model: model}
+	return &OllamaLocalInference{client: client, model: strings.TrimSpace(os.Getenv("OLLAMA_SIMPLE_MODEL"))}
 }
 
 // NewReasoningInference builds an OllamaLocalInference for structured reasoning
-// tasks that require a more capable model (formal analysis, spec generation,
-// SDD+TLA classification). Model falls back to $OLLAMA_REASONING_MODEL, then
-// gpt-oss:20b.
+// tasks from $OLLAMA_REASONING_MODEL. If empty, Complete fails closed with
+// inference.ErrNotConfigured (never falls back to a hardcoded model).
 func NewReasoningInference(client *Client) *OllamaLocalInference {
-	model := os.Getenv("OLLAMA_REASONING_MODEL")
-	if model == "" {
-		model = defaultReasoningModel
+	return &OllamaLocalInference{client: client, model: strings.TrimSpace(os.Getenv("OLLAMA_REASONING_MODEL"))}
+}
+
+// NewLocalInferenceWithOptions builds an OllamaLocalInference pinned to an
+// explicit model with optional num_ctx cap and think-off mode.
+func NewLocalInferenceWithOptions(client *Client, model string, numCtx int, noThink bool) *OllamaLocalInference {
+	li := &OllamaLocalInference{client: client, model: strings.TrimSpace(model), noThink: noThink}
+	if numCtx > 0 {
+		li.numCtx = numCtx
 	}
-	return &OllamaLocalInference{client: client, model: model}
+	return li
 }
 
 // NewLocalInferenceForModel builds an OllamaLocalInference pinned to an
@@ -135,7 +130,14 @@ func (l *OllamaLocalInference) Complete(ctx context.Context, req inference.Compl
 	if req.Prompt == "" {
 		return "", inference.ErrEmptyInput
 	}
-	client, model, err := l.client.ForModel(l.model)
+	targetModel := strings.TrimSpace(req.Model)
+	if targetModel == "" {
+		targetModel = strings.TrimSpace(l.model)
+	}
+	if targetModel == "" {
+		return "", fmt.Errorf("%w: ollama model is not configured (set roles.<role>.model in config/ai-providers.yaml or OLLAMA_SIMPLE_MODEL/OLLAMA_REASONING_MODEL)", inference.ErrNotConfigured)
+	}
+	client, model, err := l.client.ForModel(targetModel)
 	if err != nil {
 		return "", err
 	}

@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"os"
@@ -17,7 +18,6 @@ import (
 
 const (
 	fileQueryOllamaDefault = "http://localhost:11434/api/generate"
-	fileQueryModel         = "qwen2.5-coder"
 	fileQueryRagThreshold  = float32(0.65)
 	fileQueryMaxLines      = 200
 	fileQueryOllamaTimeout = 60 * time.Second
@@ -25,9 +25,16 @@ const (
 
 // FileQueryHandlers dispatches POST /tools/file.query.
 type FileQueryHandlers struct {
-	svc        RAGService
-	ollamaURL  string
-	httpClient *http.Client
+	svc           RAGService
+	ollamaURL     string
+	modelResolver func() (string, error)
+	httpClient    *http.Client
+}
+
+// WithModelResolver injects a config-driven model resolver from the composition root.
+func (h *FileQueryHandlers) WithModelResolver(fn func() (string, error)) *FileQueryHandlers {
+	h.modelResolver = fn
+	return h
 }
 
 // NewFileQueryHandlers constructs the handler.
@@ -173,7 +180,14 @@ func (h *FileQueryHandlers) callOllama(ctx context.Context, prompt, path, conten
 	} else {
 		full = fmt.Sprintf("File: %s\n\n```\n%s\n```\n\nQuestion: %s\n\nAnswer concisely:", path, content, prompt)
 	}
-	body, _ := json.Marshal(ollamaGenerateReq{Model: fileQueryModel, Prompt: full, Stream: false})
+	if h.modelResolver == nil {
+		return "", errors.New("file.query: model is not configured (set roles.file_query.model in config/ai-providers.yaml)")
+	}
+	modelName, err := h.modelResolver()
+	if err != nil {
+		return "", err
+	}
+	body, _ := json.Marshal(ollamaGenerateReq{Model: modelName, Prompt: full, Stream: false})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.ollamaURL, bytes.NewReader(body))
 	if err != nil {
 		return "", err

@@ -12,18 +12,15 @@ import (
 	ollamainfra "github.com/samuraisatoshi/ukar/internal/infra/ollama"
 )
 
-// defaultSummaryModel is the model elected for log summarisation by the ACVC
-// campaign runbook-summary-model (CD-SUMMARIZER-ACVC-MODELSEL): gemma4:31b-cloud
-// was the sole Pareto-frontier variant (fastest + best fact-recall/faithfulness).
-const defaultSummaryModel = "gemma4:31b-cloud"
-
-// summaryModel resolves the summariser model: $OLLAMA_SUMMARY_MODEL when set,
-// otherwise the ACVC-elected default (gemma4:31b-cloud).
+// summaryModel resolves the summariser model strictly from config/env (fail-closed if empty).
 func summaryModel() string {
 	if m := strings.TrimSpace(os.Getenv("OLLAMA_SUMMARY_MODEL")); m != "" {
 		return m
 	}
-	return defaultSummaryModel
+	if m, err := ResolveRoleModel(domaininference.RoleSummary); err == nil {
+		return m
+	}
+	return ""
 }
 
 // fixedModelInference forces req.Model when the caller left it empty, so a
@@ -83,7 +80,9 @@ func SelectSummarizer(logger *slog.Logger) domaininference.LocalInference {
 		}
 		primary = magnitude.NewLocalInferenceForModel(magnitude.NewClient(), model)
 	case provider != "claude-cli" && strings.TrimSpace(os.Getenv("OLLAMA_URL")) != "":
-		primary = ollamainfra.NewLocalInferenceForModel(ollamainfra.NewClient(), summaryModel())
+		if m := summaryModel(); m != "" {
+			primary = ollamainfra.NewLocalInferenceForModel(ollamainfra.NewClient(), m)
+		}
 	case provider != "claude-cli" && strings.TrimSpace(os.Getenv("MAGNITUDE_URL")) != "":
 		model := strings.TrimSpace(os.Getenv("MAGNITUDE_SUMMARY_MODEL"))
 		if model == "" {
@@ -91,18 +90,22 @@ func SelectSummarizer(logger *slog.Logger) domaininference.LocalInference {
 		}
 		primary = magnitude.NewLocalInferenceForModel(magnitude.NewClient(), model)
 	}
-	var haiku domaininference.LocalInference
+	var secondary domaininference.LocalInference
 	if claudecli.Available() {
-		haiku = fixedModelInference{inner: claudecli.New(), model: "haiku"}
+		if model := strings.TrimSpace(os.Getenv("UKAR_AI_SUMMARY_FALLBACK_MODEL")); model != "" {
+			secondary = fixedModelInference{inner: claudecli.New(), model: model}
+		} else {
+			secondary = claudecli.New()
+		}
 	}
 
 	switch {
-	case primary != nil && haiku != nil:
-		return fallbackInference{primary: primary, secondary: haiku, log: logger}
+	case primary != nil && secondary != nil:
+		return fallbackInference{primary: primary, secondary: secondary, log: logger}
 	case primary != nil:
 		return primary
-	case haiku != nil:
-		return haiku
+	case secondary != nil:
+		return secondary
 	default:
 		return noopCompleter{}
 	}

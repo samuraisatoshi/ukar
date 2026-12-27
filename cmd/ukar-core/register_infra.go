@@ -26,6 +26,7 @@ import (
 	"github.com/samuraisatoshi/ukar/internal/domain/iac"
 	"github.com/samuraisatoshi/ukar/internal/domain/ibom"
 	icgdomain "github.com/samuraisatoshi/ukar/internal/domain/icg"
+	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
 	terraformdomain "github.com/samuraisatoshi/ukar/internal/domain/terraform"
 	"github.com/samuraisatoshi/ukar/internal/infra/azuread"
 	"github.com/samuraisatoshi/ukar/internal/infra/cloud"
@@ -38,7 +39,6 @@ import (
 	iachttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/iac"
 	vaulthttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/vault"
 	ibominfra "github.com/samuraisatoshi/ukar/internal/infra/ibom"
-	"github.com/samuraisatoshi/ukar/internal/infra/ollama"
 	"github.com/samuraisatoshi/ukar/internal/infra/postgres"
 	rbacinfra "github.com/samuraisatoshi/ukar/internal/infra/rbacinfra"
 	"github.com/samuraisatoshi/ukar/internal/infra/terraform"
@@ -478,15 +478,10 @@ func registerInfra(ctx context.Context, deps coreDeps, mux *http.ServeMux) {
 	dedupEngine := vaultdedup.NewEngine(deps.ragSvc, 0)
 	dedupLister := postgres.NewVaultChunkLister(deps.pool)
 	var dedupJudge vaultdedup.Judge
-	if os.Getenv("OLLAMA_URL") != "" {
-		dedupOllamaClient := ollama.NewClient()
-		triageModel := os.Getenv("OLLAMA_DEDUP_TRIAGE_MODEL")
-		if triageModel == "" {
-			triageModel = "granite4.1:3b"
-		}
+	if triageLLM := infselect.SelectRoleOrNil(domaininference.RoleTriage); triageLLM != nil {
 		dedupJudge = vaultdedup.NewLLMJudge(
-			ollama.NewLocalInferenceForModel(dedupOllamaClient, triageModel),
-			ollama.NewReasoningInference(dedupOllamaClient),
+			triageLLM,
+			infselect.SelectReasoner(),
 		)
 	}
 	dedupJobs := vaultdedup.NewDedupJobManager(dedupLister, dedupEngine, dedupJudge, nil)

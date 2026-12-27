@@ -1899,9 +1899,11 @@
       "workspace.cloud-project-add",
       "workspace.cloud-project-remove",
       "workspace.delete",
+      "workspace.export",
       "workspace.external-path-add",
       "workspace.external-path-remove",
       "workspace.get-context",
+      "workspace.import",
       "workspace.info",
       "workspace.kb-add",
       "workspace.kb-delete",
@@ -2175,7 +2177,7 @@
     "system": "ukar-system",
     "workspace": "ukar-workspace"
   },
-  "server_version": "1.18.0",
+  "server_version": "1.19.0",
   "static_resources": [
     {
       "description": "Canonical UKAR governance, MCP topology, kanban lifecycle and guardrails (on-demand depth).",
@@ -21506,6 +21508,51 @@
       },
       "name": "workspace.delete"
     },
+    "workspace.export": {
+      "description": "Export a workspace (PostgreSQL tables as NDJSON and vault files) into a verified Tipiti archive (.tipiti).",
+      "dispatch": {
+        "endpoint": "workspace.export",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "include_embeddings": {
+            "type": "boolean"
+          },
+          "include_secrets": {
+            "type": "boolean"
+          },
+          "output_path": {
+            "type": "string"
+          },
+          "passphrase_file": {
+            "type": "string"
+          },
+          "profile": {
+            "enum": [
+              "fast",
+              "balanced",
+              "max-stream",
+              "archival"
+            ],
+            "type": "string"
+          },
+          "recipient": {
+            "type": "string"
+          },
+          "workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "workspace_id",
+          "output_path"
+        ],
+        "type": "object"
+      },
+      "name": "workspace.export"
+    },
     "workspace.external-path-add": {
       "description": "Register an approved external filesystem path (outside the workspace directory) that file/vault tools may read and edit, e.g. /tmp logs written by system_bash/pty_session-*.",
       "dispatch": {
@@ -21603,6 +21650,55 @@
         "type": "object"
       },
       "name": "workspace.get-git-context"
+    },
+    "workspace.import": {
+      "description": "Import a Tipiti workspace bundle directly over a read-only loopback NFSv3 mount with zero disk extraction.",
+      "dispatch": {
+        "endpoint": "workspace.import",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "archive_path": {
+            "type": "string"
+          },
+          "buffer_size": {
+            "type": "string"
+          },
+          "conflict_policy": {
+            "enum": [
+              "fail",
+              "rename"
+            ],
+            "type": "string"
+          },
+          "identity": {
+            "type": "string"
+          },
+          "overwrite_vault": {
+            "type": "boolean"
+          },
+          "passphrase_file": {
+            "type": "string"
+          },
+          "target_dir": {
+            "type": "string"
+          },
+          "target_git_root": {
+            "type": "string"
+          },
+          "target_workspace_id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "archive_path",
+          "target_dir"
+        ],
+        "type": "object"
+      },
+      "name": "workspace.import"
     },
     "workspace.info": {
       "description": "Get detailed info for a workspace by id or directory path.",

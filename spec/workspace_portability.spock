@@ -1,0 +1,248 @@
+// Formal safety spec for Tipiti workspace export and NFSv3 import (CD-WSP-01).
+// Guarantees: verify before mount, zero leaked mounts, atomic DB commit, collision fail-closed, path confinement.
+
+type BundleState =
+    | BSIdle
+    | BSVerified
+    | BSMounted
+    | BSImporting
+    | BSCommitted
+    | BSRolledBack
+    | BSUnmounted
+
+const BUG_LEAKED_MOUNT_ON_ERROR: Bool;
+const BUG_COLLISION_OVERWRITE: Bool;
+const BUG_PARTIAL_DB_COMMIT: Bool;
+const BUG_MOUNT_WITHOUT_VERIFY: Bool;
+const BUG_PATH_TRAVERSAL_WRITE: Bool;
+
+struct State {
+    state: BundleState,
+    tipiti_present: Bool,
+    checksum_valid: Bool,
+    schema_compatible: Bool,
+    workspace_collision: Bool,
+    path_traversal: Bool,
+    db_write_ok: Bool,
+    cancelled: Bool,
+    mounted: Bool,
+    db_committed: Bool,
+    vault_written: Bool,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            state: BSIdle,
+            tipiti_present: false,
+            checksum_valid: false,
+            schema_compatible: false,
+            workspace_collision: false,
+            path_traversal: false,
+            db_write_ok: false,
+            cancelled: false,
+            mounted: false,
+            db_committed: false,
+            vault_written: false,
+        }
+    }
+
+    action verify(self) -> State {
+        require(self.state == BSIdle);
+        let tp = one_of({ false, true });
+        let cv = one_of({ false, true });
+        let sc = one_of({ false, true });
+        let wc = one_of({ false, true });
+        let pt = one_of({ false, true });
+        let db = one_of({ false, true });
+        let cx = one_of({ false, true });
+        if tp && cv {
+            Self {
+                state: BSVerified,
+                tipiti_present: tp,
+                checksum_valid: cv,
+                schema_compatible: sc,
+                workspace_collision: wc,
+                path_traversal: pt,
+                db_write_ok: db,
+                cancelled: cx,
+                mounted: false,
+                db_committed: false,
+                vault_written: false,
+            }
+        } else if BUG_MOUNT_WITHOUT_VERIFY {
+            Self {
+                state: BSMounted,
+                tipiti_present: tp,
+                checksum_valid: cv,
+                schema_compatible: sc,
+                workspace_collision: wc,
+                path_traversal: pt,
+                db_write_ok: db,
+                cancelled: cx,
+                mounted: true,
+                db_committed: false,
+                vault_written: false,
+            }
+        } else {
+            Self {
+                state: BSUnmounted,
+                tipiti_present: tp,
+                checksum_valid: cv,
+                schema_compatible: sc,
+                workspace_collision: wc,
+                path_traversal: pt,
+                db_write_ok: db,
+                cancelled: cx,
+                mounted: false,
+                db_committed: false,
+                vault_written: false,
+            }
+        }
+    }
+
+    action mount(self) -> State {
+        require(self.state == BSVerified);
+        Self {
+            ..self,
+            state: BSMounted,
+            mounted: true,
+        }
+    }
+
+    action validate_and_begin_import(self) -> State {
+        require(self.state == BSMounted);
+        let collision_blocked = self.workspace_collision && !BUG_COLLISION_OVERWRITE;
+        let traversal_blocked = self.path_traversal && !BUG_PATH_TRAVERSAL_WRITE;
+        if self.schema_compatible && !collision_blocked && !traversal_blocked && !self.cancelled {
+            Self {
+                ..self,
+                state: BSImporting,
+            }
+        } else {
+            Self {
+                ..self,
+                state: BSUnmounted,
+                mounted: BUG_LEAKED_MOUNT_ON_ERROR,
+            }
+        }
+    }
+
+    action finish_import(self) -> State {
+        require(self.state == BSImporting);
+        let write_ok = self.db_write_ok && !self.cancelled;
+        let safe_guards = self.checksum_valid && self.schema_compatible;
+        if write_ok && safe_guards {
+            Self {
+                ..self,
+                state: BSCommitted,
+                mounted: false,
+                db_committed: true,
+                vault_written: true,
+            }
+        } else {
+            Self {
+                ..self,
+                state: BSRolledBack,
+                mounted: BUG_LEAKED_MOUNT_ON_ERROR,
+                db_committed: BUG_PARTIAL_DB_COMMIT,
+                vault_written: false,
+            }
+        }
+    }
+
+    action abort_mounted(self) -> State {
+        require(self.state == BSMounted || self.state == BSImporting);
+        Self {
+            ..self,
+            state: BSUnmounted,
+            mounted: BUG_LEAKED_MOUNT_ON_ERROR,
+            db_committed: false,
+            vault_written: false,
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            self.verify(),
+            self.mount(),
+            self.validate_and_begin_import(),
+            self.finish_import(),
+            self.abort_mounted(),
+            self.stutter(),
+        }
+    }
+
+    fn inv_verified_before_mount(self) -> Bool {
+        self.mounted ==> (self.tipiti_present && self.checksum_valid)
+    }
+
+    fn inv_no_leaked_mount(self) -> Bool {
+        (self.state == BSCommitted || self.state == BSRolledBack || self.state == BSUnmounted) ==> !self.mounted
+    }
+
+    fn inv_no_partial_commit(self) -> Bool {
+        (self.db_committed ==> (self.checksum_valid && self.schema_compatible && self.db_write_ok && !self.cancelled))
+            && (self.state == BSRolledBack ==> !self.db_committed)
+    }
+
+    fn inv_collision_fails_closed(self) -> Bool {
+        self.workspace_collision ==> !self.db_committed
+    }
+
+    fn inv_path_confinement(self) -> Bool {
+        self.vault_written ==> !self.path_traversal
+    }
+}
+
+model safe_workspace_portability {
+    const BUG_LEAKED_MOUNT_ON_ERROR = false;
+    const BUG_COLLISION_OVERWRITE = false;
+    const BUG_PARTIAL_DB_COMMIT = false;
+    const BUG_MOUNT_WITHOUT_VERIFY = false;
+    const BUG_PATH_TRAVERSAL_WRITE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_verified_before_mount,
+        State::inv_no_leaked_mount,
+        State::inv_no_partial_commit,
+        State::inv_collision_fails_closed,
+        State::inv_path_confinement,
+    ];
+    deadlock = false;
+}
+
+model bug_leaked_mount_on_error {
+    ..safe_workspace_portability;
+    const BUG_LEAKED_MOUNT_ON_ERROR = true;
+    expect = invariant(State::inv_no_leaked_mount);
+}
+
+model bug_collision_overwrite {
+    ..safe_workspace_portability;
+    const BUG_COLLISION_OVERWRITE = true;
+    expect = invariant(State::inv_collision_fails_closed);
+}
+
+model bug_partial_db_commit {
+    ..safe_workspace_portability;
+    const BUG_PARTIAL_DB_COMMIT = true;
+    expect = invariant(State::inv_no_partial_commit);
+}
+
+model bug_mount_without_verify {
+    ..safe_workspace_portability;
+    const BUG_MOUNT_WITHOUT_VERIFY = true;
+    expect = invariant(State::inv_verified_before_mount);
+}
+
+model bug_path_traversal_write {
+    ..safe_workspace_portability;
+    const BUG_PATH_TRAVERSAL_WRITE = true;
+    expect = invariant(State::inv_path_confinement);
+}
