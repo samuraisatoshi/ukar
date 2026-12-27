@@ -38,8 +38,8 @@ var (
 		"ctx_checkpoints":        `session_id IN (SELECT id FROM ctx_sessions WHERE workspace_id=$1)`,
 		"deploy_gates":           `pipeline_id IN (SELECT id FROM deploy_pipelines WHERE workspace_id=$1)`,
 		"deploy_pipeline_events": `pipeline_id IN (SELECT id FROM deploy_pipelines WHERE workspace_id=$1)`,
-		"env_snapshots":          `config_id IN (SELECT id FROM env_configs WHERE workspace_id=$1)`,
-		"env_merge_resolutions":  `snapshot_id IN (SELECT id FROM env_snapshots WHERE config_id IN (SELECT id FROM env_configs WHERE workspace_id=$1))`,
+		"env_snapshots":          `env_config_id IN (SELECT id FROM env_configs WHERE workspace_id=$1)`,
+		"env_merge_resolutions":  `snapshot_hash IN (SELECT hash FROM env_snapshots WHERE env_config_id IN (SELECT id FROM env_configs WHERE workspace_id=$1))`,
 	}
 )
 

@@ -195,9 +195,12 @@ func (a *CLIAdapter) Probe(ctx context.Context) portability.ProbeResult {
 	}
 	res.Available = true
 	res.Version = strings.TrimSpace(string(out))
-	if res.NFSv3Ready {
-		res.InstallHint = ""
+	// Built-in loopback NFSv3 RPC (--serve-only) works even without OS mount_nfs.
+	res.NFSv3Ready = true
+	if res.MountTool == "" {
+		res.MountTool = "nfsv3-rpc"
 	}
+	res.InstallHint = ""
 	return res
 }
 

@@ -6,7 +6,7 @@ var workspaceFreeTools = map[string]struct{}{
 	// Server state and workspace discovery.
 	"healthcheck": {}, "bootstrap": {},
 	"workspace.list": {}, "workspace.register": {}, "workspace.resolve": {}, "workspace.resolve-path": {},
-	"workspace.info": {},
+	"workspace.info": {}, "workspace.import": {},
 	// A2A identity and messaging: scoped by the session identity, not by a workspace.
 	"agent.roster": {}, "agent.roster-announce": {}, "agent.roster-deregister": {}, "agent.iam": {},
 	"agent.send": {}, "agent.receive": {}, "agent.broadcast": {}, "agent.inbox-drain": {},

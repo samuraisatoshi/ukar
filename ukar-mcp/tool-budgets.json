@@ -2542,6 +2542,10 @@
       "class": "other",
       "tokens": 1500
     },
+    "workspace_export": {
+      "class": "exec",
+      "tokens": 1500
+    },
     "workspace_external-path-add": {
       "class": "other",
       "tokens": 1500
@@ -2557,6 +2561,10 @@
     "workspace_get-git-context": {
       "class": "get",
       "tokens": 300
+    },
+    "workspace_import": {
+      "class": "other",
+      "tokens": 1500
     },
     "workspace_info": {
       "class": "get",

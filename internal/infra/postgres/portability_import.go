@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"sort"
@@ -84,11 +85,24 @@ func (s *PgPortabilityStore) ImportWorkspaceTx(ctx context.Context, req portabil
 		if len(cols) == 0 {
 			continue
 		}
-		ndjsonPath, err := portability.ConfineJoin(req.MountPoint, entry.RelPath)
-		if err != nil {
-			return portability.ImportTxResult{}, err
+		var rc io.ReadCloser
+		if req.Archive != nil {
+			if err := portability.ValidateRelativePath(entry.RelPath); err != nil {
+				return portability.ImportTxResult{}, err
+			}
+			rc, err = req.Archive.Open(entry.RelPath)
+		} else {
+			var ndjsonPath string
+			ndjsonPath, err = portability.ConfineJoin(req.MountPoint, entry.RelPath)
+			if err == nil {
+				rc, err = os.Open(ndjsonPath)
+			}
 		}
-		loaded, err := loadTableFromNDJSON(ctx, tx, entry.Name, ndjsonPath, cols, req)
+		if err != nil {
+			return portability.ImportTxResult{}, fmt.Errorf("portability: open table %s: %w", entry.Name, err)
+		}
+		loaded, err := loadTableFromNDJSON(ctx, tx, entry.Name, rc, cols, req)
+		_ = rc.Close()
 		if err != nil {
 			return portability.ImportTxResult{}, fmt.Errorf("portability: load table %s: %w", entry.Name, err)
 		}
@@ -132,14 +146,8 @@ func liveTableColumns(ctx context.Context, tx pgx.Tx, table string) (map[string]
 	return cols, rows.Err()
 }
 
-func loadTableFromNDJSON(ctx context.Context, tx pgx.Tx, table, path string, liveCols map[string]bool, req portability.ImportTxRequest) (int64, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return 0, err
-	}
-	defer f.Close()
-
-	sc := bufio.NewScanner(f)
+func loadTableFromNDJSON(ctx context.Context, tx pgx.Tx, table string, r io.Reader, liveCols map[string]bool, req portability.ImportTxRequest) (int64, error) {
+	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
 	tableIdent := pgx.Identifier{table}.Sanitize()
 	var count int64

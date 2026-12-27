@@ -78,7 +78,7 @@ func (im *Importer) Import(ctx context.Context, req ImportRequest) (ImportResult
 		}
 	}
 
-	// Verify archive integrity before mounting NFSv3.
+	// Verify archive integrity before starting NFSv3 streaming.
 	if err := im.archive.Verify(ctx, req.ArchivePath, req.Crypto); err != nil {
 		return ImportResult{}, err
 	}
@@ -100,7 +100,7 @@ func (im *Importer) Import(ctx context.Context, req ImportRequest) (ImportResult
 		}
 	}()
 
-	manifest, err := readAndValidateManifest(mnt.MountPoint())
+	manifest, err := readAndValidateManifest(mnt)
 	if err != nil {
 		return ImportResult{}, err
 	}
@@ -112,7 +112,7 @@ func (im *Importer) Import(ctx context.Context, req ImportRequest) (ImportResult
 		return ImportResult{}, fmt.Errorf("%w: bundle=%d local=%d",
 			dom.ErrSchemaMismatch, manifest.SchemaVersion, localSchema)
 	}
-	if err := verifyMountedDigests(mnt.MountPoint(), manifest); err != nil {
+	if err := verifyMountedDigests(mnt, manifest); err != nil {
 		return ImportResult{}, err
 	}
 
@@ -150,6 +150,7 @@ func (im *Importer) Import(ctx context.Context, req ImportRequest) (ImportResult
 	var writtenFiles []string
 	txRes, err := im.store.ImportWorkspaceTx(ctx, dom.ImportTxRequest{
 		MountPoint:           mnt.MountPoint(),
+		Archive:              mnt,
 		Manifest:             manifest,
 		EffectiveWorkspaceID: effectiveID,
 		TargetDir:            targetDir,
@@ -160,7 +161,7 @@ func (im *Importer) Import(ctx context.Context, req ImportRequest) (ImportResult
 				return nil
 			}
 			var copyErr error
-			writtenFiles, copyErr = copyVaultFromMount(mnt.MountPoint(), targetVaultDir, manifest.VaultFiles)
+			writtenFiles, copyErr = copyVaultFromMount(mnt, targetVaultDir, manifest.VaultFiles)
 			if copyErr != nil {
 				removeFiles(writtenFiles)
 				return copyErr
@@ -193,12 +194,13 @@ func (im *Importer) Import(ctx context.Context, req ImportRequest) (ImportResult
 	}, nil
 }
 
-func readAndValidateManifest(mountPoint string) (dom.BundleManifest, error) {
-	path, err := dom.ConfineJoin(mountPoint, "manifest.json")
+func readAndValidateManifest(mnt dom.MountedArchive) (dom.BundleManifest, error) {
+	rc, err := mnt.Open("manifest.json")
 	if err != nil {
-		return dom.BundleManifest{}, err
+		return dom.BundleManifest{}, fmt.Errorf("%w: open manifest: %v", dom.ErrInvalidBundle, err)
 	}
-	raw, err := os.ReadFile(path)
+	defer rc.Close()
+	raw, err := io.ReadAll(rc)
 	if err != nil {
 		return dom.BundleManifest{}, fmt.Errorf("%w: read manifest: %v", dom.ErrInvalidBundle, err)
 	}
@@ -212,41 +214,39 @@ func readAndValidateManifest(mountPoint string) (dom.BundleManifest, error) {
 	return m, nil
 }
 
-func verifyMountedDigests(mountPoint string, m dom.BundleManifest) error {
+func verifyMountedDigests(mnt dom.MountedArchive, m dom.BundleManifest) error {
 	for _, t := range m.Tables {
-		p, err := dom.ConfineJoin(mountPoint, t.RelPath)
-		if err != nil {
+		if err := dom.ValidateRelativePath(t.RelPath); err != nil {
 			return err
 		}
-		if err := checkFileSHA256(p, t.SHA256); err != nil {
+		if err := checkStreamSHA256(mnt, t.RelPath, t.SHA256); err != nil {
 			return fmt.Errorf("table %s: %w", t.Name, err)
 		}
 	}
 	for _, f := range m.VaultFiles {
-		p, err := dom.ConfineJoin(mountPoint, f.RelPath)
-		if err != nil {
+		if err := dom.ValidateRelativePath(f.RelPath); err != nil {
 			return err
 		}
-		if err := checkFileSHA256(p, f.SHA256); err != nil {
+		if err := checkStreamSHA256(mnt, f.RelPath, f.SHA256); err != nil {
 			return fmt.Errorf("vault file %s: %w", f.RelPath, err)
 		}
 	}
 	return nil
 }
 
-func checkFileSHA256(path, want string) error {
-	f, err := os.Open(path)
+func checkStreamSHA256(mnt dom.MountedArchive, relPath, want string) error {
+	f, err := mnt.Open(relPath)
 	if err != nil {
-		return fmt.Errorf("%w: open %s: %v", dom.ErrCorruptArchive, path, err)
+		return fmt.Errorf("%w: open %s: %v", dom.ErrCorruptArchive, relPath, err)
 	}
 	defer f.Close()
 	h := sha256.New()
 	if _, err := io.Copy(h, f); err != nil {
-		return fmt.Errorf("%w: read %s: %v", dom.ErrCorruptArchive, path, err)
+		return fmt.Errorf("%w: read %s: %v", dom.ErrCorruptArchive, relPath, err)
 	}
 	got := hex.EncodeToString(h.Sum(nil))
 	if got != want {
-		return fmt.Errorf("%w: sha256 mismatch for %s (got %s, want %s)", dom.ErrCorruptArchive, path, got, want)
+		return fmt.Errorf("%w: sha256 mismatch for %s (got %s, want %s)", dom.ErrCorruptArchive, relPath, got, want)
 	}
 	return nil
 }
@@ -265,14 +265,13 @@ func ensureDirEmptyOrMissing(dir string) error {
 	return nil
 }
 
-func copyVaultFromMount(mountPoint, targetVaultDir string, files []dom.VaultFileEntry) ([]string, error) {
+func copyVaultFromMount(mnt dom.MountedArchive, targetVaultDir string, files []dom.VaultFileEntry) ([]string, error) {
 	var written []string
 	for _, vf := range files {
-		relInside := strings.TrimPrefix(vf.RelPath, "vault/")
-		src, err := dom.ConfineJoin(mountPoint, vf.RelPath)
-		if err != nil {
+		if err := dom.ValidateRelativePath(vf.RelPath); err != nil {
 			return written, err
 		}
+		relInside := strings.TrimPrefix(vf.RelPath, "vault/")
 		dst, err := dom.ConfineJoin(targetVaultDir, relInside)
 		if err != nil {
 			return written, err
@@ -280,7 +279,7 @@ func copyVaultFromMount(mountPoint, targetVaultDir string, files []dom.VaultFile
 		if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
 			return written, err
 		}
-		in, err := os.Open(src)
+		in, err := mnt.Open(vf.RelPath)
 		if err != nil {
 			return written, err
 		}
@@ -290,7 +289,7 @@ func copyVaultFromMount(mountPoint, targetVaultDir string, files []dom.VaultFile
 		}
 		out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode)
 		if err != nil {
-			in.Close()
+			_ = in.Close()
 			return written, err
 		}
 		_, cpErr := io.Copy(out, in)

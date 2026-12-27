@@ -2,6 +2,7 @@ package portability
 
 import (
 	"context"
+	"io"
 	"time"
 )
 
@@ -42,10 +43,11 @@ type MountOpts struct {
 // MountedArchive represents an active read-only Tipiti NFSv3 mount.
 type MountedArchive interface {
 	MountPoint() string
+	Open(relPath string) (io.ReadCloser, error)
 	Unmount(ctx context.Context) error
 }
 
-// ProbeResult reports Tipiti binary and OS NFSv3 mount readiness.
+// ProbeResult reports Tipiti binary and loopback NFSv3 readiness.
 type ProbeResult struct {
 	Available   bool   `json:"available"`
 	Version     string `json:"version,omitempty"`
@@ -101,6 +103,7 @@ type ExportStorePort interface {
 // ImportTxRequest configures an atomic workspace database import from a mounted archive.
 type ImportTxRequest struct {
 	MountPoint           string
+	Archive              MountedArchive
 	Manifest             BundleManifest
 	EffectiveWorkspaceID string
 	TargetDir            string
@@ -122,4 +125,3 @@ type ImportStorePort interface {
 	DirectoryOwner(ctx context.Context, dir string) (string, bool, error)
 	ImportWorkspaceTx(ctx context.Context, req ImportTxRequest) (ImportTxResult, error)
 }
-

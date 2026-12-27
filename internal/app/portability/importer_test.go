@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"io"
 	"errors"
 	"os"
 	"path/filepath"
@@ -21,6 +22,13 @@ type fakeMount struct {
 }
 
 func (m *fakeMount) MountPoint() string { return m.dir }
+func (m *fakeMount) Open(relPath string) (io.ReadCloser, error) {
+	p, err := dom.ConfineJoin(m.dir, relPath)
+	if err != nil {
+		return nil, err
+	}
+	return os.Open(p)
+}
 func (m *fakeMount) Unmount(_ context.Context) error {
 	m.unmounted++
 	return nil

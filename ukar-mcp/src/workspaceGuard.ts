@@ -6,7 +6,7 @@ import type { McpToolError } from "./errors.js";
 /** Exact names of the tools that need no workspace. Default deny: a prefix is not allowed. */
 export const WORKSPACE_FREE_TOOLS: ReadonlySet<string> = new Set([
   "healthcheck", "bootstrap",
-  "workspace.list", "workspace.register", "workspace.resolve", "workspace.resolve-path", "workspace.info",
+  "workspace.list", "workspace.register", "workspace.resolve", "workspace.resolve-path", "workspace.info", "workspace.import",
   "agent.roster", "agent.roster-announce", "agent.roster-deregister", "agent.iam",
   "agent.send", "agent.receive", "agent.broadcast", "agent.inbox-drain",
   "agent.inbox-status", "agent.credential-bootstrap", "agent.health", "agent.list",

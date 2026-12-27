@@ -3,6 +3,7 @@ package tipiti_test
 import (
 	"context"
 	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -12,44 +13,63 @@ import (
 	"github.com/samuraisatoshi/ukar/internal/infra/tipiti"
 )
 
-func TestCLIAdapter_MountReadinessAndIdempotentUnmount(t *testing.T) {
-	bin := writeFakeTipiti(t, `
-if [ "$1" = "mount" ]; then
-  MNT="$3"
-  echo '{"magic":"ukar.bundle.v1"}' > "$MNT/manifest.json"
-  echo "mounted $2 -> $MNT (1 entries, 26 B raw, ro NFSv3 127.0.0.1:2049)"
-  trap 'exit 0' TERM INT
-  while true; do sleep 1; done
-fi
-exit 1
-`)
-	archive := filepath.Join(t.TempDir(), "ws.tipiti")
-	if err := os.WriteFile(archive, []byte("fake"), 0o644); err != nil {
+func TestCLIAdapter_MountLiveServeOnlyReadsManifest(t *testing.T) {
+	a := tipiti.NewCLIAdapter()
+	if _, err := a.ResolveBinary(); err != nil {
+		t.Skipf("tipiti not installed: %v", err)
+	}
+	stage := t.TempDir()
+	wantManifest := `{"magic":"ukar.bundle.v1","bundle_version":1}` + "\n"
+	wantTable := `{"id":"ws-live"}` + "\n"
+	if err := os.MkdirAll(filepath.Join(stage, "tables"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	a := tipiti.NewCLIAdapter(tipiti.WithBinary(bin), tipiti.WithTimeouts(0, 0, 5*time.Second))
-	mnt, err := a.Mount(context.Background(), archive, portability.MountOpts{})
+	if err := os.WriteFile(filepath.Join(stage, "manifest.json"), []byte(wantManifest), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(stage, "tables", "workspaces.ndjson"), []byte(wantTable), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	archive := filepath.Join(t.TempDir(), "live.tipiti")
+	if _, err := a.Create(context.Background(), archive, stage, portability.CreateOpts{Profile: portability.ProfileBalanced}); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+
+	mnt, err := a.Mount(context.Background(), archive, portability.MountOpts{Timeout: 5 * time.Second})
 	if err != nil {
-		t.Fatalf("Mount: %v", err)
+		t.Fatalf("Mount --serve-only: %v", err)
 	}
-	dir := mnt.MountPoint()
-	if _, err := os.Stat(filepath.Join(dir, "manifest.json")); err != nil {
-		t.Fatalf("expected manifest.json on mountpoint: %v", err)
+	defer func() { _ = mnt.Unmount(context.Background()) }()
+
+	for rel, want := range map[string]string{
+		"manifest.json":            wantManifest,
+		"tables/workspaces.ndjson": wantTable,
+	} {
+		rc, err := mnt.Open(rel)
+		if err != nil {
+			t.Fatalf("Open(%s): %v", rel, err)
+		}
+		got, err := io.ReadAll(rc)
+		_ = rc.Close()
+		if err != nil {
+			t.Fatalf("ReadAll(%s): %v", rel, err)
+		}
+		if string(got) != want {
+			t.Fatalf("content %s = %q, want %q", rel, string(got), want)
+		}
 	}
+
 	if err := mnt.Unmount(context.Background()); err != nil {
 		t.Fatalf("Unmount: %v", err)
 	}
 	if err := mnt.Unmount(context.Background()); err != nil {
 		t.Fatalf("second Unmount should be idempotent: %v", err)
 	}
-	if _, err := os.Stat(dir); !os.IsNotExist(err) {
-		t.Fatalf("expected ephemeral mountpoint removed, stat err=%v", err)
-	}
 }
 
 func TestCLIAdapter_MountEarlyExitReturnsError(t *testing.T) {
 	bin := writeFakeTipiti(t, `
-echo "mount_nfs failed: permission denied" >&2
+echo "nfs3 bind failed" >&2
 exit 1
 `)
 	archive := filepath.Join(t.TempDir(), "ws.tipiti")
