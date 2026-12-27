@@ -76,6 +76,7 @@ context oraclemiss
 context oraclestale
 technical pathsafe path safety helper of the domain layer, no business rule
 context pipeline
+context portability
 technical postgres Postgres adapters of many contexts
 context prompts
 context provision
@@ -104,6 +105,7 @@ technical swarmopencode OpenCode swarm runner
 technical swarmremote Remote cloud bot swarm worker driver
 context terraform
 context tip
+technical tipiti Tipiti CLI and NFSv3 mount adapter
 
 technical tlcrs tlc-rs runner
 context tokenmetrics
