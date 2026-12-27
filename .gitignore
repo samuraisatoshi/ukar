@@ -69,6 +69,7 @@ internal/infra/webui/e2e/node_modules/
 internal/infra/webui/e2e/test-results/
 /.ukar/*
 !/.ukar/commands/
+/.ukar/commands/candidates/
 !/.ukar/skills/
 !/.ukar/release-policy.yaml
 !/.ukar/security-surface/
