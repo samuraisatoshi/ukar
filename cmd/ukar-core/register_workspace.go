@@ -19,6 +19,7 @@ import (
 	usermodelapp "github.com/samuraisatoshi/ukar/internal/app/usermodel"
 	wsapp "github.com/samuraisatoshi/ukar/internal/app/workspace"
 	"github.com/samuraisatoshi/ukar/internal/domain/deploy"
+	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
 	kbdomain "github.com/samuraisatoshi/ukar/internal/domain/kb"
 	sessionqadomain "github.com/samuraisatoshi/ukar/internal/domain/sessionqa"
 	tipdomain "github.com/samuraisatoshi/ukar/internal/domain/tip"
@@ -30,7 +31,6 @@ import (
 	runbookforgehttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/runbookforge"
 	skillforgehttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/skillforge"
 	wshttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/workspace"
-	ollamainfra "github.com/samuraisatoshi/ukar/internal/infra/ollama"
 	"github.com/samuraisatoshi/ukar/internal/infra/postgres"
 	wsraginfra "github.com/samuraisatoshi/ukar/internal/infra/rag"
 	sessionqainfra "github.com/samuraisatoshi/ukar/internal/infra/sessionqa"
@@ -185,7 +185,9 @@ func registerWorkspace(deps coreDeps, mux *http.ServeMux) (httpapi.KBVocabPriors
 	// on any error the detector logs and falls back to exact-hash matching, so a
 	// missing/overloaded Ollama never breaks capture.
 	runbookforgeDetector.SetEmbedder(deps.embedder)
-	runbookforgeDetector.SetLLM(ollamainfra.NewLocalInferenceForModelWithCtx(ollamainfra.NewClient(), "granite4.1:3b", 2048))
+	if triageLLM := infselect.SelectRoleOrNil(domaininference.RoleTriage); triageLLM != nil {
+		runbookforgeDetector.SetLLM(triageLLM)
+	}
 	wsBashHandlers.SetOpObserver(runbookforgeDetector)
 	// CD-RUNBOOKFORGE-NATIVE-BASH-CAPTURE: also capture native Claude Code Bash
 	// ops (which bypass system_bash) via the runbookforge.observe endpoint, fed by

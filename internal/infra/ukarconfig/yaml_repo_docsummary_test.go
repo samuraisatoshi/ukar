@@ -102,3 +102,32 @@ func TestYAMLConfigRepo_FileWithKeyTrueLoadsTrue(t *testing.T) {
 		t.Fatal("file with key true loaded DocSummaryAllowCloud = false, want true")
 	}
 }
+
+func TestYAMLConfigRepo_SavePreservesExtraSections(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "ukar.yaml")
+	initial := "ollama:\n  url: http://localhost:11434\nkanban:\n  minTransitionIntervalSecs: 5\ninteraction:\n  verbosity: concise\n"
+	if err := os.WriteFile(path, []byte(initial), 0o600); err != nil {
+		t.Fatalf("write fixture: %v", err)
+	}
+	repo := infra.NewYAMLConfigRepo(path)
+	cfg, err := repo.Load()
+	if err != nil {
+		t.Fatalf("Load error: %v", err)
+	}
+	if err := cfg.Set("default_model", "test-model:1b"); err != nil {
+		t.Fatalf("Set error: %v", err)
+	}
+	if err := repo.Save(cfg); err != nil {
+		t.Fatalf("Save error: %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read saved file: %v", err)
+	}
+	text := string(raw)
+	for _, want := range []string{"default_model: test-model:1b", "kanban:", "minTransitionIntervalSecs: 5", "interaction:", "verbosity: concise"} {
+		if !strings.Contains(text, want) {
+			t.Fatalf("saved YAML dropped %q:\n%s", want, text)
+		}
+	}
+}

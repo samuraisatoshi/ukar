@@ -40,6 +40,7 @@ func captureGenerateRequest(t *testing.T, handler func(body map[string]any)) *ht
 // payload sent to /api/generate contains keep_alive="10m".
 func TestKeepAliveDefault(t *testing.T) {
 	t.Setenv("OLLAMA_KEEP_ALIVE", "") // ensure unset
+	t.Setenv("OLLAMA_SIMPLE_MODEL", "test-model")
 
 	var got string
 	srv := captureGenerateRequest(t, func(body map[string]any) {
@@ -64,6 +65,7 @@ func TestKeepAliveDefault(t *testing.T) {
 // and the overridden value reaches the /api/generate payload.
 func TestKeepAliveEnvOverride(t *testing.T) {
 	t.Setenv("OLLAMA_KEEP_ALIVE", "30m")
+	t.Setenv("OLLAMA_SIMPLE_MODEL", "test-model")
 
 	var got string
 	srv := captureGenerateRequest(t, func(body map[string]any) {

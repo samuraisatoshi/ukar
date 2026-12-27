@@ -24,6 +24,7 @@ import (
 	infrabroker "github.com/samuraisatoshi/ukar/internal/infra/broker"
 	"github.com/samuraisatoshi/ukar/internal/infra/chunker"
 	"github.com/samuraisatoshi/ukar/internal/infra/httpapi"
+	infselect "github.com/samuraisatoshi/ukar/internal/infra/inference"
 	mcpcatalog "github.com/samuraisatoshi/ukar/internal/infra/mcphttp/catalog"
 	"github.com/samuraisatoshi/ukar/internal/infra/ollama"
 	"github.com/samuraisatoshi/ukar/internal/infra/postgres"
@@ -180,7 +181,7 @@ func buildCoreDeps(ctx context.Context, logger *slog.Logger) coreDeps {
 		logger.Warn("ollama: server not reachable — RAG embeddings will be unavailable",
 			"url", os.Getenv("OLLAMA_URL"))
 	}
-	embedder := ollama.NewEmbedder(ollamaClient)
+	embedder := infselect.SelectEmbedder(ollamaClient)
 	chk := chunker.New(512, 0)
 	oracleStore := postgres.NewOracleStore(pool)
 	ragSvc := ragapp.NewService(chk, embedder, postgres.NewVectorStore(pool)).

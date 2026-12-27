@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -14,7 +16,6 @@ import (
 
 const (
 	summarizerOllamaURL   = "http://localhost:11434/api/generate"
-	summarizerModel       = "gpt-oss"
 	summarizerTemperature = 0.1
 	summarizerTimeout     = 60 * time.Second
 )
@@ -22,25 +23,37 @@ const (
 // OllamaPTYSummarizer implements domainpty.PTYSummarizerPort using a local Ollama instance.
 type OllamaPTYSummarizer struct {
 	ollamaURL  string
+	model      string
 	httpClient *http.Client
 }
 
 // NewOllamaPTYSummarizer returns a new summarizer; pass empty ollamaURL to use the default.
+// Model is read from $OLLAMA_SUMMARY_MODEL or WithModel; empty fails closed.
 func NewOllamaPTYSummarizer(ollamaURL string) *OllamaPTYSummarizer {
 	if ollamaURL == "" {
 		ollamaURL = summarizerOllamaURL
 	}
 	return &OllamaPTYSummarizer{
 		ollamaURL:  ollamaURL,
+		model:      strings.TrimSpace(os.Getenv("OLLAMA_SUMMARY_MODEL")),
 		httpClient: &http.Client{Timeout: summarizerTimeout},
 	}
+}
+
+// WithModel configures the explicit model name used by Summarize.
+func (s *OllamaPTYSummarizer) WithModel(model string) *OllamaPTYSummarizer {
+	s.model = strings.TrimSpace(model)
+	return s
 }
 
 // Summarize calls Ollama to interpret raw PTY output in light of the session context.
 // Returns PTYReadResult{Raw, Summary, Verdict} where Verdict ∈ {ok, warn, error}.
 func (s *OllamaPTYSummarizer) Summarize(ctx context.Context, raw, sessionContext, expectedResult string) (*domainpty.PTYReadResult, error) {
+	if s.model == "" {
+		return nil, errors.New("pty summarizer: model is not configured (set roles.summary.model in config/ai-providers.yaml or OLLAMA_SUMMARY_MODEL)")
+	}
 	prompt := buildPTYSummarizePrompt(raw, sessionContext, expectedResult)
-	resp, err := s.callOllama(ctx, summarizerModel, prompt)
+	resp, err := s.callOllama(ctx, s.model, prompt)
 	if err != nil {
 		return nil, fmt.Errorf("pty summarizer: ollama call failed: %w", err)
 	}

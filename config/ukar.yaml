@@ -2,19 +2,18 @@
 # Tunable settings per bounded context. ConfigService deep-merges
 # these overrides over hardcoded defaults.
 
-# ── Ollama (shared LLM infrastructure) ──────────────────────────────────────
-# Three prerequisite models — install with:
-#   ollama pull embeddinggemma-2:latest
-#   ollama pull gpt-oss:20b
-#   ollama pull llama3.2:latest
+# ── AI Providers & Role Models ───────────────────────────────────────────────
+# Configure providers and role models declaratively in config/ai-providers.yaml
+# (or override via UKAR_AI_PROVIDER / UKAR_AI_ROLE_<ROLE>_MODEL).
+# Unconfigured roles fail closed with ErrNotConfigured (no hardcoded model fallback).
 ollama:
   url: "http://localhost:11434"
   embeddingDimensions: 768
   models:
-    embedding: "embeddinggemma-2:latest"   # RAG index + context-search
-    reasoning: "gpt-oss"          # specs, formal analysis, SDD, domain-map
-    simple: "llama3.2"            # intent classification, summarisation, deploy-log
-    summary: "llama3.2"           # short text summaries (vault enricher, doc previews)
+    embedding: ""
+    reasoning: ""
+    simple: ""
+    summary: ""
 
 # ── Magnitude (OpenAI-compatible local AI provider) ─────────────────────────
 # Select with UKAR_AI_PROVIDER=magnitude (or leave unset for auto fallback).

@@ -68,6 +68,7 @@ func newCloudClientAgainst(t *testing.T, srv *httptest.Server) *ollama.Client {
 // "unexpected end of JSON input" truncation bug) and resolve to the reasoning
 // default (gpt-oss:20b-cloud) routed to the Ollama Cloud sibling.
 func TestProduce_SetsNumPredict_DefaultModel(t *testing.T) {
+	t.Setenv("OLLAMA_REASONING_MODEL", "gpt-oss:20b-cloud")
 	srv := newCapturingServer(t, validThinkJSON)
 	defer srv.Close()
 	client := newCloudClientAgainst(t, srv.Server)
@@ -127,6 +128,7 @@ func TestProduce_ExplicitModel_RoutesLocal(t *testing.T) {
 
 // TestReview_SetsNumPredict mirrors the producer coverage for the reviewer path.
 func TestReview_SetsNumPredict(t *testing.T) {
+	t.Setenv("OLLAMA_REASONING_MODEL", "gpt-oss:20b-cloud")
 	srv := newCapturingServer(t, validReviewJSON)
 	defer srv.Close()
 	client := newCloudClientAgainst(t, srv.Server)

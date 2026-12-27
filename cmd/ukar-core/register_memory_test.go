@@ -324,6 +324,7 @@ func TestMemoryOptionsFromDepsUseTheOllamaAndTheHomeOfTheCore(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("OLLAMA_URL", "http://127.0.0.1:1")
+	t.Setenv("UKAR_AI_CONFIG_PATH", filepath.Join("..", "..", "config", "ai-providers.yaml"))
 	if _, err := memoryOptionsFromDeps(coreDeps{}); err == nil || !strings.Contains(err.Error(), "Ollama client") {
 		t.Fatalf("no client: error = %v", err)
 	}
@@ -338,6 +339,7 @@ func TestMemoryOptionsFromDepsUseTheOllamaAndTheHomeOfTheCore(t *testing.T) {
 }
 
 func TestRegisterMemoryAddsBothRoutesOrLogsWhyNot(t *testing.T) {
+	t.Setenv("UKAR_AI_CONFIG_PATH", filepath.Join("..", "..", "config", "ai-providers.yaml"))
 	var logs bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logs, nil))
 	bare := http.NewServeMux()

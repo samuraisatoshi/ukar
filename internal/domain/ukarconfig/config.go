@@ -40,10 +40,11 @@ type UkarConfig struct {
 }
 
 // Defaults returns an UkarConfig populated with sensible defaults.
+// DefaultModel is intentionally empty so unconfigured inference fails closed.
 func Defaults() UkarConfig {
 	return UkarConfig{
 		OllamaURL:            "http://localhost:11434",
-		DefaultModel:         "llama3.2",
+		DefaultModel:         "",
 		ThinkingTier:         ThinkingNone,
 		ToolOutputFormat:     FormatJSON,
 		RAGEnabled:           true,

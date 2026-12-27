@@ -150,10 +150,8 @@ func NewKanbanIntelHandlers(d KanbanIntelDeps) *KanbanIntelHandlers {
 		completer = d.Completer
 		reasoner = d.Completer
 	} else {
-		// OLLAMA_URL → claude-cli → noop fallback, shared with every other
-		// composition root that needs local inference (CD-INSTALLER-LOW-RESOURCE-HOST-ADVISORY).
 		completer = infrainference.SelectCompleter()
-		reasoner = infrainference.SelectReasoner()
+		reasoner = infrainference.SelectGroomer()
 	}
 
 	// The Classifier ports.Meta is a construction-time fallback only. The handler

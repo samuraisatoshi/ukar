@@ -2,6 +2,7 @@ package ollama_test
 
 import (
 	"context"
+	"os"
 	"testing"
 	"time"
 
@@ -22,6 +23,9 @@ func newClientOrSkip(t *testing.T) *ollama.Client {
 }
 
 func TestOllamaEmbedderIntegration(t *testing.T) {
+	if testing.Short() || os.Getenv("OLLAMA_EMBED_MODEL") == "" {
+		t.Skip("skipping live Ollama embedder integration test (requires -short=false and OLLAMA_EMBED_MODEL)")
+	}
 	c := newClientOrSkip(t)
 	var e inference.Embedder = ollama.NewEmbedder(c)
 
@@ -42,6 +46,9 @@ func TestOllamaEmbedderIntegration(t *testing.T) {
 }
 
 func TestOllamaLocalInferenceIntegration(t *testing.T) {
+	if testing.Short() || os.Getenv("OLLAMA_SIMPLE_MODEL") == "" {
+		t.Skip("skipping live Ollama inference integration test (requires -short=false and OLLAMA_SIMPLE_MODEL)")
+	}
 	c := newClientOrSkip(t)
 	var li inference.LocalInference = ollama.NewLocalInference(c)
 

@@ -70,7 +70,8 @@ func mustRequest(t *testing.T, name string) ds.ModelRequest {
 
 func newModel(t *testing.T, f *fakeInference, allowCloud bool, opts ...model.Option) *model.OllamaSummaryModel {
 	t.Helper()
-	m, err := model.NewOllamaSummaryModel(f, model.NewCloudSuffixPolicy(allowCloud), opts...)
+	allOpts := append([]model.Option{model.WithDefaultModel(localName)}, opts...)
+	m, err := model.NewOllamaSummaryModel(f, model.NewCloudSuffixPolicy(allowCloud), allOpts...)
 	if err != nil {
 		t.Fatalf("NewOllamaSummaryModel: %v", err)
 	}
@@ -78,8 +79,8 @@ func newModel(t *testing.T, f *fakeInference, allowCloud bool, opts ...model.Opt
 }
 
 func TestConstants(t *testing.T) {
-	if model.DefaultModel != "gemma4:12b-mlx" {
-		t.Errorf("DefaultModel = %q, want gemma4:12b-mlx", model.DefaultModel)
+	if model.DefaultModel != "" {
+		t.Errorf("DefaultModel = %q, want empty (fail-closed)", model.DefaultModel)
 	}
 	if model.CallTimeout != 90*time.Second {
 		t.Errorf("CallTimeout = %s, want 90s", model.CallTimeout)
@@ -88,8 +89,11 @@ func TestConstants(t *testing.T) {
 
 func TestName_DefaultAndOverride(t *testing.T) {
 	f := &fakeInference{}
-	if got := newModel(t, f, false).Name(); got != model.DefaultModel {
-		t.Errorf("Name() = %q, want %q", got, model.DefaultModel)
+	if _, err := model.NewOllamaSummaryModel(f, model.NewCloudSuffixPolicy(false)); !errors.Is(err, ds.ErrInvalid) {
+		t.Errorf("missing default model: err = %v, want ds.ErrInvalid", err)
+	}
+	if got := newModel(t, f, false).Name(); got != localName {
+		t.Errorf("Name() = %q, want %q", got, localName)
 	}
 	if got := newModel(t, f, false, model.WithDefaultModel("qwen3:8b")).Name(); got != "qwen3:8b" {
 		t.Errorf("Name() with WithDefaultModel = %q, want qwen3:8b", got)
@@ -113,7 +117,7 @@ func TestNewOllamaSummaryModel_RejectsBadOptions(t *testing.T) {
 	if _, err := model.NewOllamaSummaryModel(&fakeInference{}, policy, model.WithDefaultModel(" ")); !errors.Is(err, ds.ErrInvalid) {
 		t.Errorf("blank default model: err = %v, want ds.ErrInvalid", err)
 	}
-	if _, err := model.NewOllamaSummaryModel(&fakeInference{}, policy, nil); err != nil {
+	if _, err := model.NewOllamaSummaryModel(&fakeInference{}, policy, model.WithDefaultModel(localName), nil); err != nil {
 		t.Errorf("nil option: err = %v, want nil", err)
 	}
 }
@@ -235,7 +239,7 @@ func TestGenerate_LocalNamePassesWithDenyingPolicy(t *testing.T) {
 func TestGenerate_PolicyErrorKeepsCauseAndModelName(t *testing.T) {
 	cause := errors.New("policy store offline")
 	f := &fakeInference{answer: "x"}
-	m, err := model.NewOllamaSummaryModel(f, errPolicy{err: cause})
+	m, err := model.NewOllamaSummaryModel(f, errPolicy{err: cause}, model.WithDefaultModel(localName))
 	if err != nil {
 		t.Fatalf("NewOllamaSummaryModel: %v", err)
 	}

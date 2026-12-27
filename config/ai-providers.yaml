@@ -1,0 +1,81 @@
+# Declarative AI provider and role-model configuration for Ukar.
+# Zero hardcoded provider or model names live in Go production code.
+# Missing role model or undefined provider fails closed with ErrNotConfigured.
+# NEVER put literal API keys in this file — use api_key_env instead.
+
+default_provider: ollama
+
+providers:
+  ollama:
+    kind: ollama
+    base_url: "http://localhost:11434"
+    keep_alive: "10m"
+    timeout_sec: 120
+
+  magnitude:
+    kind: openai_compat
+    base_url: "http://127.0.0.1:10100/inference/v1"
+    timeout_sec: 120
+
+  openrouter:
+    kind: openai_compat
+    base_url: "https://openrouter.ai/api/v1"
+    api_key_env: "OPENROUTER_API_KEY"
+    timeout_sec: 120
+
+  claude-cli:
+    kind: cli_headless
+    command: "claude"
+    args: ["-p", "--output-format", "text"]
+    model_flag: "--model"
+    timeout_sec: 120
+
+  agy-cli:
+    kind: cli_headless
+    command: "agy"
+    args: ["run", "--headless"]
+    model_flag: "--model"
+    timeout_sec: 120
+
+roles:
+  simple:
+    provider: ollama
+    model: "granite3.1-dense:2b"
+
+  triage:
+    provider: ollama
+    model: "granite3.1-dense:2b"
+    num_ctx: 2048
+
+  file_query:
+    provider: ollama
+    model: "granite3.1-dense:2b"
+
+  grooming:
+    provider: ollama
+    model: "gemma4:12b-mlx"
+    think: false
+
+  reasoning:
+    provider: ollama
+    model: "gemma4:12b-mlx"
+    think: false
+
+  summary:
+    provider: ollama
+    model: "gemma4:12b-mlx"
+    think: false
+
+  guide_factory:
+    provider: ollama
+    model: "gemma4:12b-mlx"
+    think: false
+
+  antagonist:
+    provider: ollama
+    model: "gemma4:12b-mlx"
+    think: false
+
+  embed:
+    provider: ollama
+    model: "embeddinggemma-2:latest"

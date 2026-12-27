@@ -20,6 +20,7 @@ import (
 	oraclehttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/oracle"
 	raghttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/rag"
 	infselect "github.com/samuraisatoshi/ukar/internal/infra/inference"
+	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
 	"github.com/samuraisatoshi/ukar/internal/infra/mcptools"
 	"github.com/samuraisatoshi/ukar/internal/infra/postgres"
 )
@@ -212,7 +213,9 @@ func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDe
 	rgMetadataHandlers := raghttp.NewRAGMetadataHandlers(deps.ragSvc)
 	rgTopologyHandlers := raghttp.NewRAGTopologyHandlers(deps.ragSvc)
 	rgFileSearchHandlers := raghttp.NewRAGFileSearchHandlers(deps.ragSvc)
-	rgFileQueryHandlers := raghttp.NewFileQueryHandlers(deps.ragSvc, "")
+	rgFileQueryHandlers := raghttp.NewFileQueryHandlers(deps.ragSvc, "").WithModelResolver(func() (string, error) {
+		return infselect.ResolveRoleModel(domaininference.RoleFileQuery)
+	})
 	rgFileIndexHandlers := raghttp.NewRAGFileIndexHandlers(deps.ragSvc)
 	rgPromptHandlers := raghttp.NewPromptHandlers()
 	fedKnowledgeSvc := buildFederatedKnowledgeService(pool, deps.ragSvc, deps.ontologySvc, relationRepo)
