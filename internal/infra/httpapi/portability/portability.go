@@ -141,7 +141,7 @@ func portabilityErrStatus(err error) int {
 		return http.StatusBadRequest
 	case errors.Is(err, portdom.ErrWorkspaceNotFound):
 		return http.StatusNotFound
-	case errors.Is(err, portdom.ErrCorruptArchive):
+	case errors.Is(err, portdom.ErrCorruptArchive), errors.Is(err, portdom.ErrImportLoadFailed):
 		return http.StatusUnprocessableEntity
 	case errors.Is(err, portdom.ErrTipitiNotFound):
 		return http.StatusServiceUnavailable

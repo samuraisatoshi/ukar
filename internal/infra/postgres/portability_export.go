@@ -11,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -90,7 +91,8 @@ func readSchemaVersionTx(ctx context.Context, q schemaQuerier) (int64, error) {
 	return version, nil
 }
 
-// ExportWorkspaceTables discovers workspace-scoped tables in FK order and streams NDJSON files.
+// ExportWorkspaceTables discovers workspace-scoped tables (plus referenced lookup catalogs)
+// in non-deferrable FK order and streams NDJSON files.
 func (s *PgPortabilityStore) ExportWorkspaceTables(ctx context.Context, req portability.ExportTablesRequest) (portability.ExportTablesResult, error) {
 	schemaVer, err := s.SchemaVersion(ctx)
 	if err != nil {
@@ -103,14 +105,22 @@ func (s *PgPortabilityStore) ExportWorkspaceTables(ctx context.Context, req port
 	if err != nil {
 		return portability.ExportTablesResult{}, err
 	}
-	ordered, err := s.topoSortTables(ctx, candidates)
+	ordered, err := topoSortNonDeferrableTables(ctx, s.pool, candidates, nil)
 	if err != nil {
 		return portability.ExportTablesResult{}, err
 	}
-	var entries []portability.TableEntry
+	var wsEntries []portability.TableEntry
+	var nonEmptyWS []string
 	var rawTotal int64
 	for _, tbl := range ordered {
-		entry, err := s.streamTableNDJSON(ctx, tbl, req.WorkspaceID, req.TablesDir, req.IncludeSecrets)
+		var nullCols []string
+		if !req.IncludeEmbeddings {
+			nullCols, err = queryFKColsReferencing(ctx, s.pool, tbl, "embeddings")
+			if err != nil {
+				return portability.ExportTablesResult{}, err
+			}
+		}
+		entry, err := s.streamTableNDJSON(ctx, tbl, req.WorkspaceID, req.TablesDir, req.IncludeSecrets, nullCols)
 		if err != nil {
 			return portability.ExportTablesResult{}, fmt.Errorf("portability: export table %s: %w", tbl, err)
 		}
@@ -118,9 +128,20 @@ func (s *PgPortabilityStore) ExportWorkspaceTables(ctx context.Context, req port
 			_ = os.Remove(filepath.Join(req.TablesDir, tbl+".ndjson"))
 			continue
 		}
-		entries = append(entries, entry)
+		wsEntries = append(wsEntries, entry)
+		nonEmptyWS = append(nonEmptyWS, tbl)
 		rawTotal += entry.Bytes
 	}
+
+	catalogEntries, catBytes, err := s.exportReferencedCatalogs(ctx, nonEmptyWS, req.WorkspaceID, req.TablesDir, req.IncludeSecrets)
+	if err != nil {
+		return portability.ExportTablesResult{}, err
+	}
+	entries := make([]portability.TableEntry, 0, len(catalogEntries)+len(wsEntries))
+	entries = append(entries, catalogEntries...)
+	entries = append(entries, wsEntries...)
+	rawTotal += catBytes
+
 	return portability.ExportTablesResult{
 		SchemaVersion: schemaVer,
 		Tables:        entries,
@@ -153,7 +174,6 @@ func (s *PgPortabilityStore) discoverExportTables(ctx context.Context, includeSe
 	if err := rows.Err(); err != nil {
 		return nil, err
 	}
-	// Include known FK-child tables when present in the live schema.
 	childRows, err := s.pool.Query(ctx, `
 		SELECT table_name FROM information_schema.tables
 		WHERE table_schema = 'public' AND table_type = 'BASE TABLE'`)
@@ -190,57 +210,44 @@ func (s *PgPortabilityStore) discoverExportTables(ctx context.Context, includeSe
 	return out, nil
 }
 
-func (s *PgPortabilityStore) topoSortTables(ctx context.Context, tables []string) ([]string, error) {
-	inSet := make(map[string]bool, len(tables))
-	for _, t := range tables {
-		inSet[t] = true
-	}
-	deps := make(map[string][]string, len(tables))
-	rows, err := s.pool.Query(ctx, `
-		SELECT src.relname AS child_table, tgt.relname AS parent_table
-		FROM pg_constraint con
-		JOIN pg_class src ON src.oid = con.conrelid
-		JOIN pg_namespace sn ON sn.oid = src.relnamespace
-		JOIN pg_class tgt ON tgt.oid = con.confrelid
-		JOIN pg_namespace tn ON tn.oid = tgt.relnamespace
-		WHERE con.contype = 'f' AND sn.nspname = 'public' AND tn.nspname = 'public'`)
+func (s *PgPortabilityStore) exportReferencedCatalogs(ctx context.Context, wsTables []string, workspaceID, tablesDir string, includeSecrets bool) ([]portability.TableEntry, int64, error) {
+	refs, err := queryCatalogRefs(ctx, s.pool, wsTables)
 	if err != nil {
-		return nil, fmt.Errorf("portability: read fk graph: %w", err)
+		return nil, 0, err
 	}
-	defer rows.Close()
-	for rows.Next() {
-		var child, parent string
-		if err := rows.Scan(&child, &parent); err != nil {
-			return nil, err
+	if len(refs) == 0 {
+		return nil, 0, nil
+	}
+	byParent := make(map[string][]catalogRef)
+	for _, r := range refs {
+		byParent[r.ParentTable] = append(byParent[r.ParentTable], r)
+	}
+	catTables := make([]string, 0, len(byParent))
+	catSet := make(map[string]bool, len(byParent))
+	for pt := range byParent {
+		catTables = append(catTables, pt)
+		catSet[pt] = true
+	}
+	orderedCats, err := topoSortNonDeferrableTables(ctx, s.pool, catTables, catSet)
+	if err != nil {
+		return nil, 0, err
+	}
+	var entries []portability.TableEntry
+	var rawTotal int64
+	for _, pt := range orderedCats {
+		entry, err := s.streamCatalogNDJSON(ctx, pt, byParent[pt], workspaceID, tablesDir, includeSecrets)
+		if err != nil {
+			return nil, 0, fmt.Errorf("portability: export catalog %s: %w", pt, err)
 		}
-		if child != parent && inSet[child] && inSet[parent] {
-			deps[child] = append(deps[child], parent)
+		if entry.RowCount == 0 {
+			_ = os.Remove(filepath.Join(tablesDir, pt+".ndjson"))
+			continue
 		}
+		entry.Catalog = true
+		entries = append(entries, entry)
+		rawTotal += entry.Bytes
 	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	visited := make(map[string]bool, len(tables))
-	var ordered []string
-	var visit func(string)
-	visit = func(name string) {
-		if visited[name] {
-			return
-		}
-		visited[name] = true
-		sort.Strings(deps[name])
-		for _, p := range deps[name] {
-			visit(p)
-		}
-		ordered = append(ordered, name)
-	}
-	if inSet["workspaces"] {
-		visit("workspaces")
-	}
-	for _, t := range tables {
-		visit(t)
-	}
-	return ordered, nil
+	return entries, rawTotal, nil
 }
 
 func exportWhereClause(table string, includeSecrets bool) string {
@@ -256,7 +263,64 @@ func exportWhereClause(table string, includeSecrets bool) string {
 	return `workspace_id = $1`
 }
 
-func (s *PgPortabilityStore) streamTableNDJSON(ctx context.Context, table, workspaceID, tablesDir string, includeSecrets bool) (portability.TableEntry, error) {
+func buildRowJSONExpr(nullCols []string) string {
+	if len(nullCols) == 0 {
+		return `row_to_json(t)::text`
+	}
+	pairs := make([]string, 0, len(nullCols)*2)
+	for _, col := range nullCols {
+		escaped := strings.ReplaceAll(col, `'`, `''`)
+		pairs = append(pairs, fmt.Sprintf(`'%s', NULL::jsonb`, escaped))
+	}
+	return fmt.Sprintf(`(to_jsonb(t) || jsonb_build_object(%s))::text`, strings.Join(pairs, ", "))
+}
+
+func (s *PgPortabilityStore) streamTableNDJSON(ctx context.Context, table, workspaceID, tablesDir string, includeSecrets bool, nullCols []string) (portability.TableEntry, error) {
+	q := fmt.Sprintf(`SELECT %s FROM %s t WHERE %s`,
+		buildRowJSONExpr(nullCols),
+		pgx.Identifier{table}.Sanitize(),
+		exportWhereClause(table, includeSecrets))
+	return s.streamQueryNDJSON(ctx, table, tablesDir, q, workspaceID)
+}
+
+func (s *PgPortabilityStore) streamCatalogNDJSON(ctx context.Context, parentTable string, refs []catalogRef, workspaceID, tablesDir string, includeSecrets bool) (portability.TableEntry, error) {
+	parentIdent := pgx.Identifier{parentTable}.Sanitize()
+	parentCol := refs[0].ParentCol
+	parentColIdent := pgx.Identifier{parentCol}.Sanitize()
+
+	var unions []string
+	for _, r := range refs {
+		if r.ParentCol != parentCol {
+			continue
+		}
+		childIdent := pgx.Identifier{r.ChildTable}.Sanitize()
+		childColIdent := pgx.Identifier{r.ChildCol}.Sanitize()
+		unions = append(unions, fmt.Sprintf(
+			`SELECT DISTINCT %s AS ref_id FROM %s WHERE (%s) AND %s IS NOT NULL`,
+			childColIdent, childIdent, exportWhereClause(r.ChildTable, includeSecrets), childColIdent))
+	}
+	if len(unions) == 0 {
+		return portability.TableEntry{Name: parentTable, RelPath: "tables/" + parentTable + ".ndjson"}, nil
+	}
+	seedSQL := strings.Join(unions, " UNION ")
+	selfCols, err := queryNullableSelfRefFKCols(ctx, s.pool, parentTable)
+	if err != nil {
+		return portability.TableEntry{}, err
+	}
+	var q string
+	if len(selfCols) == 1 {
+		selfIdent := pgx.Identifier{selfCols[0]}.Sanitize()
+		q = fmt.Sprintf(
+			`WITH RECURSIVE cat_ids(ref_id) AS (SELECT DISTINCT ref_id FROM (%s) AS seed UNION SELECT p.%s FROM %s p JOIN cat_ids c ON p.%s = c.ref_id WHERE p.%s IS NOT NULL) SELECT row_to_json(t)::text FROM %s t WHERE t.%s IN (SELECT ref_id FROM cat_ids)`,
+			seedSQL, selfIdent, parentIdent, parentColIdent, selfIdent, parentIdent, parentColIdent)
+	} else {
+		q = fmt.Sprintf(`SELECT row_to_json(t)::text FROM %s t WHERE t.%s IN (%s)`,
+			parentIdent, parentColIdent, seedSQL)
+	}
+	return s.streamQueryNDJSON(ctx, parentTable, tablesDir, q, workspaceID)
+}
+
+func (s *PgPortabilityStore) streamQueryNDJSON(ctx context.Context, table, tablesDir, query string, args ...any) (portability.TableEntry, error) {
 	relPath := "tables/" + table + ".ndjson"
 	outPath := filepath.Join(tablesDir, table+".ndjson")
 	f, err := os.Create(outPath)
@@ -266,10 +330,7 @@ func (s *PgPortabilityStore) streamTableNDJSON(ctx context.Context, table, works
 	defer f.Close()
 	h := sha256.New()
 	bw := bufio.NewWriterSize(io.MultiWriter(f, h), 64*1024)
-	q := fmt.Sprintf(`SELECT row_to_json(t)::text FROM %s t WHERE %s`,
-		pgx.Identifier{table}.Sanitize(),
-		exportWhereClause(table, includeSecrets))
-	rows, err := s.pool.Query(ctx, q, workspaceID)
+	rows, err := s.pool.Query(ctx, query, args...)
 	if err != nil {
 		return portability.TableEntry{}, err
 	}
@@ -307,4 +368,3 @@ func (s *PgPortabilityStore) streamTableNDJSON(ctx context.Context, table, works
 		SHA256:   hex.EncodeToString(h.Sum(nil)),
 	}, nil
 }
-
