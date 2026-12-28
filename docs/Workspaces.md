@@ -84,3 +84,15 @@ See [/Install](/Install) (section "Workspace resolution") for full details.
 1. Check that your session `cwd` matches the registered `directory`. Or check that you ran `export UKAR_WORKSPACE_ID=<id>` in the shell before starting `claude` or `opencode`.
 2. For cross-workspace writes (for example, an orchestrator managing a component), check that a `workspace_link` or `parentWorkspaceId` connects both workspaces. A `403` error means no authorization link exists.
 3. Do not run `export UKAR_WORKSPACE_ID=...` inside an active session. Close the session, open a new terminal, export the variable, and start a new session.
+
+## Export and import workspaces
+
+Use Tipiti archives and zero-extract NFSv3 streaming to move a workspace between computers without writing uncompressed database dumps to disk:
+
+```bash
+ukar-cli workspace export --workspace my-project --out /path/to/exports/my-project.tipiti
+ukar-cli workspace import --archive /path/to/exports/my-project.tipiti --target-dir /path/to/target/my-project
+```
+
+For an `orchestrator` with `component` workspaces, export each `workspace_id` separately and import the parent `orchestrator` first.
+See [Workspace-Portability](/Workspace-Portability) for compression profiles, encryption, MCP/HTTP usage, and error codes.

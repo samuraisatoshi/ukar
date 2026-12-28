@@ -10,6 +10,7 @@ Ukar runs locally across macOS, Linux (including ARM64), and Windows.
 
 - [Install](/Install) — Walkthrough for the TUI installer, prerequisites, platform choices, and troubleshooting.
 - [Workspaces](/Workspaces) — Workspace types, registration for orchestrator and component workspaces, and session workspace resolution.
+- [Workspace-Portability](/Workspace-Portability) — Export workspaces into Tipiti archives and import them zero-extract over NFSv3.
 - [Bootstrap](/Bootstrap) — Differences between the three Ukar concepts named "bootstrap".
 - [Doctor](/Doctor) — Use `ukar-install --doctor` to diagnose a prior install, inspect breakage, and get headless help.
 - [Architecture](/Architecture) — Layers, DDD layout, and bounded contexts.
