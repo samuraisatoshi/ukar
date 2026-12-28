@@ -2,6 +2,24 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.20.0] - 2026-12-28
+
+Minor release adding native multi-protocol AI provider support (Antigravity, Grok Build, Grok Bot, OpenCode, and Ollama Cloud), heterogeneous per-role `(provider, model)` routing, an offline pre-boot configuration CLI, live workspace-free `ai-config.*` MCP tools, and an Oracle configuration guide (`CD-AI-PROVIDER-MULTIPROTO-01`).
+
+### Added
+- Add native non-OpenAI provider kinds in `internal/domain/inference` and `internal/infra/inference`: `ollama_cloud`, `xai_responses`, `opencode_zen`, `gemini_api`, and `cli_headless` (supporting Antigravity, Grok Build, Grok Bot, OpenCode with API key, and Ollama Cloud).
+- Add hardware-aware AI provider detection and interactive/flag-driven selection in `ukar-install`, shell/PowerShell installers, and `scripts/lib/ai-provider.sh`, including the repeatable `--role <role>=<provider>:<model>[,think=true|false][,num_ctx=N]` flag.
+- Add shared atomic `ai-providers.yaml` writer (`internal/infra/inference/config_writer.go`) and `~/.ukar/env` (`0600`) secret storage helper that rejects inline `api_key` values.
+- Add offline pre-boot CLI `ukar-cli ai providers|status|configure|set-role|set-provider|set-key|validate` (including `--json` batch mode and `--api-key-stdin`).
+- Add four live workspace-free HTTP and MCP tools (`ai-config.get`, `ai-config.set-role`, `ai-config.set-provider`, `ai-config.validate`) under `ukar-code` (catalog `1.20.0`, `461` tools in `all`).
+- Add Oracle guide `docs/oracle-guides/ai-provider-configuration.md` with English and Portuguese search phrases.
+
+### Changed
+- Resolve each canonical role independently to its own `(provider, model)` in `select.go`, `summary.go`, and `probe.go` without clobbering global `UKAR_AI_PROVIDER` or `OLLAMA_URL` pins.
+- Extend `GET /tools/healthcheck` to probe every active configured provider and check local Ollama only when an active role uses it.
+- Update `INSTALL_LLM.md` Step 5 with autonomous LLM-agent heterogeneous multi-provider setup commands.
+- Bump MCP server, embedded tool catalog, harness README, and web UI package versions to `1.20.0`.
+
 ## [1.19.3] - 2026-12-28
 
 Patch release fixing all five PostgreSQL schema, foreign-key, and identity defects when importing exported workspaces into a fresh database (`#17`), adding sanitized HTTP `422` diagnostics, refreshing the GitHub Wiki Home header and links, and optimizing CI runs.
