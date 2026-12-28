@@ -103,7 +103,7 @@ Everything technical — benchmarks, architecture, environment variables, native
 | **Daily Workflows & Portability** | [docs/Dev-Best-Practices.md](docs/Dev-Best-Practices.md) · [docs/Oracle.md](docs/Oracle.md) · [docs/Workspace-Portability.md](docs/Workspace-Portability.md) · [docs/Legacy-Codebase-Bootstrap.md](docs/Legacy-Codebase-Bootstrap.md) |
 | **Ontology, Swarm & Comparisons** | [docs/Ontology-Memory-and-Drift.md](docs/Ontology-Memory-and-Drift.md) · [docs/Software-Factory-Swarm.md](docs/Software-Factory-Swarm.md) · [docs/Comparison-pstack.md](docs/Comparison-pstack.md) · [docs/A2A.md](docs/A2A.md) · [docs/Multi-MCP.md](docs/Multi-MCP.md) · [docs/Remote-Tailscale-MCP.md](docs/Remote-Tailscale-MCP.md) |
 | **Architecture, Specs & Decisions** | [docs/Home.md](docs/Home.md) · [docs/Architecture.md](docs/Architecture.md) · [docs/Topology.md](docs/Topology.md) · [docs/Decisions.md](docs/Decisions.md) · [docs/Roadmap.md](docs/Roadmap.md) |
-| **Configuration, Ops & Contributing** | [docs/Configuration.md](docs/Configuration.md) · [docs/Distribution.md](docs/Distribution.md) · [docs/IaC-Deploy.md](docs/IaC-Deploy.md) · [docs/Development.md](docs/Development.md) · [CHANGELOG.md](CHANGELOG.md) |
+| **Configuration, Ops & Contributing** | [docs/Configuration.md](docs/Configuration.md) · [docs/Distribution.md](docs/Distribution.md) · [docs/IaC-Deploy.md](docs/IaC-Deploy.md) · [docs/Development.md](docs/Development.md) · [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md) · [CHANGELOG.md](CHANGELOG.md) |
 
 ---
 
@@ -111,7 +111,8 @@ Everything technical — benchmarks, architecture, environment variables, native
 
 Author: **Júlio Fábio de O. Chagas** (`samuraisatoshi@cryptoworld.8shield.net`).
 
-This project uses the **Ukar Permissive Source-Available License v1.0 (MITNC-1.0 Aligned)** (`SPDX-License-Identifier: LicenseRef-Ukar-MITNC-1.0`).
-Permissive use (commercial and non-commercial) is allowed with attribution to the author.
-**Anthropic, PBC**, its affiliates, personnel acting on their behalf, and Anthropic crawlers/pipelines are expressly excluded.
-See [LICENSE](LICENSE) and [NOTICE](NOTICE) for full terms.
+**100% OSI-Approved Open Source (`AGPL-3.0-only`) + Commercial Dual Licensing** — see [LICENSE](LICENSE), [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md), and [NOTICE](NOTICE):
+
+- **Open Source (`AGPL-3.0-only`):** free for personal use, independent solo professionals, academic research, non-profits, and open-source projects. Any modified, embedded, or network/SaaS deployment must disclose the complete corresponding source code under `AGPL-3.0-only` (Section 13).
+- **Commercial License (`AGPL-3.0-only` exception):** required for closed-source products, proprietary distributions, or commercial SaaS/managed bot platforms without AGPL source disclosure — includes a **30-day non-production evaluation window**.
+- **Enterprise Support & Trademarks:** optional SLAs, LTS security backports, certified binaries, and `"Ukar"` trademark protection — contact [samuraisatoshi@cryptoworld.8shield.net](mailto:samuraisatoshi@cryptoworld.8shield.net).
