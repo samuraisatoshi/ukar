@@ -2,6 +2,23 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.19.3] - 2026-12-28
+
+Patch release fixing all five PostgreSQL schema, foreign-key, and identity defects when importing exported workspaces into a fresh database (`#17`), adding sanitized HTTP `422` diagnostics, refreshing the GitHub Wiki Home header and links, and optimizing CI runs.
+
+### Fixed
+- Omit explicit JSON `null` values on `NOT NULL DEFAULT` and identity columns during `workspace.import` so PostgreSQL applies schema defaults (`SQLSTATE 23502`).
+- Null out nullable foreign keys referencing `embeddings` (for example, `dm_entities.embedding_id`) on both export and import when `include_embeddings` is `false` (`SQLSTATE 23503`).
+- Emit `OVERRIDING SYSTEM VALUE` for `GENERATED ALWAYS AS IDENTITY` columns (for example, `env_snapshots.seq`) and keep post-load sequence synchronization (`SQLSTATE 428C9`).
+- Run `SET CONSTRAINTS ALL DEFERRED` and topologically sort export/import tables using only non-deferrable foreign keys (`env_configs` before `env_snapshots`), load nullable non-deferrable self-referential foreign keys in two passes (`icg_entities.parent_id`), and rewrite nullable `workspaces` foreign keys.
+- Export referenced lookup catalog rows (with recursive ancestor closure for self-referential catalogs and `TableEntry.Catalog = true`) before workspace tables and upsert them with `ON CONFLICT DO NOTHING` on import (`SQLSTATE 23503`).
+- Return sanitized `ErrImportLoadFailed` HTTP `422` diagnostics (`table`, `row`, `sqlstate`, `constraint`, `column`) instead of opaque HTTP `500` responses.
+- Add the Ukar banner, project intro, Old Tupi / *Nheengatu* origin, and logo breakdown to `docs/Home.md`, remove the self-referential Wiki line and broken `/Bootstrap` link, and rewrite leading-slash Wiki page links in `scripts/sync-wiki.sh`.
+
+### Changed
+- Optimize `.github/workflows/ci.yml` with `concurrency` cancellation, Go/npm caching, and docs-only pull request skip guards in `harness-and-mcp` and `go-core` (keeping `public-hygiene` and pushes to `main`/`release/**` full).
+- Bump MCP server, embedded tool catalog, harness README, and web UI package versions to `1.19.3`.
+
 ## [1.19.2] - 2026-12-28
 
 Patch release shipping `AGPL-3.0-only` + Commercial Dual Licensing across all multi-OS release tarballs and npm manifests, editorial documentation with animated demos, and an idempotent GitHub Wiki sync helper.
