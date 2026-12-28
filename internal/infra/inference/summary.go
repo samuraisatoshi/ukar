@@ -54,8 +54,8 @@ func (f fallbackInference) Complete(ctx context.Context, req domaininference.Com
 	return f.secondary.Complete(ctx, req)
 }
 
-// SelectSummarizer returns the summariser backend honoring declarative ai-providers.yaml
-// (for non-ollama/non-magnitude providers) as well as legacy Ollama/Magnitude/Claude CLI paths.
+// SelectSummarizer returns the summariser backend honoring heterogeneous per-role routing in
+// ai-providers.yaml as well as legacy Ollama/Magnitude/Claude CLI paths.
 func SelectSummarizer(logger *slog.Logger) domaininference.LocalInference {
 	provider := strings.ToLower(strings.TrimSpace(os.Getenv("UKAR_AI_PROVIDER")))
 	hasOllama := strings.TrimSpace(os.Getenv("OLLAMA_URL")) != ""
@@ -65,9 +65,23 @@ func SelectSummarizer(logger *slog.Logger) domaininference.LocalInference {
 	switch {
 	case provider != "" && provider != "auto" && provider != "ollama" && provider != "magnitude" && provider != "claude-cli":
 		primary = SelectRoleOrNil(domaininference.RoleSummary)
-	case (provider == "" || provider == "auto") && !hasOllama && !hasMagnitude:
-		if defName, _, ok := ActiveProviderName(); ok && !strings.EqualFold(defName, "ollama") {
-			primary = SelectRoleOrNil(domaininference.RoleSummary)
+	case provider == "" || provider == "auto":
+		if rr, err := ResolveRole(domaininference.RoleSummary); err == nil && isRemoteOrNonOllamaRole(rr) {
+			primary = BuildAdapterForRole(rr)
+		} else if !hasOllama && !hasMagnitude {
+			if defName, _, ok := ActiveProviderName(); ok && !strings.EqualFold(defName, "ollama") {
+				primary = SelectRoleOrNil(domaininference.RoleSummary)
+			}
+		} else if hasOllama {
+			if m := summaryModel(); m != "" {
+				primary = ollamainfra.NewLocalInferenceForModel(ollamainfra.NewClient(), m)
+			}
+		} else if hasMagnitude {
+			model := strings.TrimSpace(os.Getenv("MAGNITUDE_SUMMARY_MODEL"))
+			if model == "" {
+				model = strings.TrimSpace(os.Getenv("MAGNITUDE_MODEL"))
+			}
+			primary = magnitude.NewLocalInferenceForModel(magnitude.NewClient(), model)
 		}
 	case provider == "magnitude":
 		model := strings.TrimSpace(os.Getenv("MAGNITUDE_SUMMARY_MODEL"))
@@ -75,16 +89,10 @@ func SelectSummarizer(logger *slog.Logger) domaininference.LocalInference {
 			model = strings.TrimSpace(os.Getenv("MAGNITUDE_MODEL"))
 		}
 		primary = magnitude.NewLocalInferenceForModel(magnitude.NewClient(), model)
-	case provider != "claude-cli" && hasOllama:
+	case provider == "ollama" && hasOllama:
 		if m := summaryModel(); m != "" {
 			primary = ollamainfra.NewLocalInferenceForModel(ollamainfra.NewClient(), m)
 		}
-	case provider != "claude-cli" && hasMagnitude:
-		model := strings.TrimSpace(os.Getenv("MAGNITUDE_SUMMARY_MODEL"))
-		if model == "" {
-			model = strings.TrimSpace(os.Getenv("MAGNITUDE_MODEL"))
-		}
-		primary = magnitude.NewLocalInferenceForModel(magnitude.NewClient(), model)
 	}
 	var secondary domaininference.LocalInference
 	if claudecli.Available() {
@@ -106,4 +114,3 @@ func SelectSummarizer(logger *slog.Logger) domaininference.LocalInference {
 		return noopCompleter{}
 	}
 }
-

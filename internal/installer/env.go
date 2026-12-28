@@ -35,7 +35,7 @@ func SetupEnv(cfg Config) error {
 	}
 
 	// Always write secret-free ~/.ukar/ai-providers.yaml when a provider is explicitly chosen.
-	if p := strings.ToLower(strings.TrimSpace(cfg.AIProvider)); p != "" && p != "auto" {
+	if p := strings.ToLower(strings.TrimSpace(cfg.AIProvider)); (p != "" && p != "auto") || len(cfg.RoleOverrides) > 0 {
 		if _, err := WriteUserAIProvidersYAML(ukarDir, cfg); err != nil {
 			return err
 		}
@@ -116,7 +116,8 @@ func buildEnvFile(cfg Config) string {
 	normAI := strings.ToLower(strings.TrimSpace(cfg.AIProvider))
 	switch {
 	case normAI != "" && normAI != "auto" && normAI != "ollama":
-		lines = append(lines, "UKAR_AI_PROVIDER="+normAI)
+		// Do NOT write a global UKAR_AI_PROVIDER pin: ai-providers.yaml controls
+		// heterogeneous per-role (provider, model) routing.
 		if home, err := os.UserHomeDir(); err == nil && home != "" {
 			lines = append(lines, "UKAR_AI_PROVIDERS_PATH="+filepath.Join(home, ukarDirName, "ai-providers.yaml"))
 		}

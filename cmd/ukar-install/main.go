@@ -35,6 +35,8 @@ func main() {
 		aiProvider  = flag.String("ai-provider", "auto", i18n.T(i18n.KeyFlagAIProvider))
 		aiModel     = flag.String("ai-model", "", i18n.T(i18n.KeyFlagAIModel))
 	)
+	var roleOverrides stringListFlag
+	flag.Var(&roleOverrides, "role", "Per-role routing override <role>=<provider>:<model>[,think=true|false][,num_ctx=N] (repeatable)")
 	flag.Parse()
 
 	if *lang != "" {
@@ -88,7 +90,8 @@ func main() {
 		Version:     version,
 		CLITarget:   *cliTarget,
 		AIProvider:  strings.ToLower(strings.TrimSpace(*aiProvider)),
-		AIModel:     strings.TrimSpace(*aiModel),
+		AIModel:       strings.TrimSpace(*aiModel),
+		RoleOverrides: roleOverrides,
 	}
 
 	runner := installer.ExecRunner{}
@@ -292,4 +295,12 @@ func defaultUKARDir() string {
 	}
 	// bin/ukar-install → parent dir is the UKAR install root
 	return filepath.Dir(filepath.Dir(ex))
+}
+
+type stringListFlag []string
+
+func (s *stringListFlag) String() string { return strings.Join(*s, ",") }
+func (s *stringListFlag) Set(v string) error {
+	*s = append(*s, v)
+	return nil
 }

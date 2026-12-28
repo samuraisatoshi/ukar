@@ -46,6 +46,9 @@ type Config struct {
 	AIAPIKey string
 	// AIModel optionally overrides the provider's default model in ~/.ukar/ai-providers.yaml.
 	AIModel string
+	// RoleOverrides holds repeatable --role <role>=<provider>:<model>[,think=false][,num_ctx=N]
+	// specs allowing heterogeneous per-task provider/model routing at install time.
+	RoleOverrides []string
 }
 
 type OS int

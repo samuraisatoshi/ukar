@@ -46,6 +46,7 @@ func registerSystem(deps coreDeps, mux *http.ServeMux) {
 		cfgSvc, _ = appcfg.NewConfigService(infraukarconfig.NewYAMLConfigRepo("/dev/null"))
 	}
 	syshttp.NewUkarConfigHandlers(cfgSvc).Register(mux)
+	syshttp.NewAIConfigHandlers(aiConfigAdapter{}).Register(mux)
 
 	// Domain handlers (all from domain_handlers.go)
 	domH := buildDomainHandlers(deps)

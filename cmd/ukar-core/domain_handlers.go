@@ -167,10 +167,13 @@ func buildDomainHandlers(deps coreDeps) domainHandlerSet {
 			h := syshttp.NewHealthcheckHandlers(os.Getenv("OLLAMA_URL")).
 				WithVersion(version).
 				WithAIProviderProber(func(ctx context.Context) syshttp.HealthStatus {
-					ph := infselect.ProbeActiveProvider(ctx)
+					ph := infselect.ProbeAllActiveProviders(ctx)
 					return syshttp.HealthStatus{Status: ph.Status, Detail: ph.Detail, LatencyMs: ph.LatencyMs}
 				}).
 				WithActiveProviderName(func() string {
+					if infselect.UsesLocalOllama() {
+						return "ollama"
+					}
 					name, _, ok := infselect.ActiveProviderName()
 					if !ok {
 						return ""

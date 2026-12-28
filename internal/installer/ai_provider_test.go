@@ -114,3 +114,31 @@ func TestCheckAIProvider_RespectsSelectedProvider(t *testing.T) {
 		t.Fatalf("unexpected grok-bot check: %q", got)
 	}
 }
+
+func TestWriteUserAIProvidersYAML_AppliesHeterogeneousRoleOverrides(t *testing.T) {
+	dir := t.TempDir()
+	path, err := WriteUserAIProvidersYAML(dir, Config{
+		AIProvider: "opencode-api",
+		RoleOverrides: []string{
+			"simple=opencode-api:kimi-k2.5",
+			"reasoning=opencode-api:gpt-5-codex,think=false",
+			"antagonist=grok-bot:grok-4",
+			"embed=ollama-cloud:embeddinggemma",
+		},
+	})
+	if err != nil {
+		t.Fatalf("WriteUserAIProvidersYAML: %v", err)
+	}
+	raw, _ := os.ReadFile(path)
+	txt := string(raw)
+	for _, want := range []string{
+		"simple:\n    provider: opencode-api\n    model: \"kimi-k2.5\"",
+		"reasoning:\n    provider: opencode-api\n    model: \"gpt-5-codex\"\n    think: false",
+		"antagonist:\n    provider: grok-bot\n    model: \"grok-4\"",
+		"embed:\n    provider: ollama-cloud\n    model: \"embeddinggemma\"",
+	} {
+		if !strings.Contains(txt, want) {
+			t.Errorf("expected %q in YAML; got:\n%s", want, txt)
+		}
+	}
+}

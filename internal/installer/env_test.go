@@ -154,8 +154,10 @@ func TestBuildEnvFile_NonOllamaProviderOmitsOllamaURL(t *testing.T) {
 	if strings.Contains(content, "OLLAMA_URL=") {
 		t.Fatalf("non-Ollama provider must not write OLLAMA_URL; got:\n%s", content)
 	}
+	if strings.Contains(content, "UKAR_AI_PROVIDER=") {
+		t.Fatalf("must not write global UKAR_AI_PROVIDER pin; got:\n%s", content)
+	}
 	for _, want := range []string{
-		"UKAR_AI_PROVIDER=opencode-api\n",
 		"UKAR_AI_PROVIDERS_PATH=" + filepath.Join(home, ".ukar", "ai-providers.yaml") + "\n",
 		"OPENCODE_API_KEY=oc-secret-val\n",
 	} {

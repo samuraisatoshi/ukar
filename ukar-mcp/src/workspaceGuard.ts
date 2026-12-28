@@ -19,6 +19,7 @@ export const WORKSPACE_FREE_TOOLS: ReadonlySet<string> = new Set([
   "oracle.stale-resolve", "oracle.tool-error-report",
   "rag.oracle-index", "rag.oracle-search",
   "config.get", "config.list", "config.set", "config.reset",
+  "ai-config.get", "ai-config.set-role", "ai-config.set-provider", "ai-config.validate",
   "ref.put", "ref.read",
   "security.api-key-create", "security.api-key-list", "security.api-key-revoke",
   "provider.list", "provider.configure", "provider.test", "provider.revoke",

@@ -1,6 +1,7 @@
 // Package inference centralizes provider selection across declarative ai-providers.yaml
-// (multi-protocol: ollama_cloud, xai_responses, opencode_zen, gemini_api, cli_headless, openai_compat)
-// and legacy environment variables (UKAR_AI_PROVIDER / OLLAMA_URL / MAGNITUDE_URL -> claude-cli -> noop).
+// (heterogeneous per-role routing across ollama_cloud, xai_responses, opencode_zen, gemini_api,
+// cli_headless, openai_compat, and ollama) and legacy environment variables
+// (UKAR_AI_PROVIDER / OLLAMA_URL / MAGNITUDE_URL -> claude-cli -> noop).
 package inference
 
 import (
@@ -14,6 +15,14 @@ import (
 	"github.com/samuraisatoshi/ukar/internal/infra/magnitude"
 	ollamainfra "github.com/samuraisatoshi/ukar/internal/infra/ollama"
 )
+
+func isRemoteOrNonOllamaRole(rr domaininference.ResolvedRole) bool {
+	kind := strings.ToLower(strings.TrimSpace(rr.Provider.Kind))
+	if kind != domaininference.ProviderOllama {
+		return true
+	}
+	return strings.TrimSpace(rr.Provider.APIKeyEnv) != ""
+}
 
 func selectBackend(reasoning bool) domaininference.LocalInference {
 	provider := strings.ToLower(strings.TrimSpace(os.Getenv("UKAR_AI_PROVIDER")))
@@ -49,8 +58,10 @@ func selectBackend(reasoning bool) domaininference.LocalInference {
 		}
 		return nil
 	case "", "auto":
-		// If neither legacy local env var is set, honor a non-ollama default_provider from ai-providers.yaml
-		// before falling back to claude-cli.
+		// Per-role declarative routing takes precedence even if OLLAMA_URL is set for another role (e.g. embed).
+		if rr, err := ResolveRole(role); err == nil && isRemoteOrNonOllamaRole(rr) {
+			return BuildAdapterForRole(rr)
+		}
 		if !hasOllama && !hasMagnitude {
 			if defName, _, ok := ActiveProviderName(); ok && !strings.EqualFold(defName, "ollama") {
 				if inf := SelectRoleOrNil(role); inf != nil {
@@ -112,6 +123,5 @@ func SelectCompleterOr(fallback domaininference.LocalInference) domaininference.
 type noopCompleter struct{}
 
 func (noopCompleter) Complete(_ context.Context, _ domaininference.CompletionRequest) (string, error) {
-	return "", errors.New("AI inference not configured: configure UKAR_AI_PROVIDER / ai-providers.yaml, OLLAMA_URL, MAGNITUDE_URL, or install a supported CLI")
+	return "", errors.New("AI inference not configured: configure ai-providers.yaml (ukar-cli ai configure), UKAR_AI_PROVIDER, OLLAMA_URL, MAGNITUDE_URL, or install a supported CLI")
 }
-

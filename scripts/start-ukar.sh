@@ -37,10 +37,14 @@ fi
 # Non-Ollama providers (ollama-cloud, antigravity, grok-build, grok-bot, opencode-*) must not
 # force a local Ollama dependency.
 _ukar_prov="$(printf '%s' "${UKAR_AI_PROVIDER:-}" | tr '[:upper:]' '[:lower:]')"
-if [[ -z "${OLLAMA_URL:-}" && ( -z "${_ukar_prov}" || "${_ukar_prov}" == "ollama" ) ]]; then
+_ukar_cfg_def=""
+if [[ -n "${UKAR_AI_PROVIDERS_PATH:-}" && -f "${UKAR_AI_PROVIDERS_PATH}" ]]; then
+  _ukar_cfg_def="$(awk -F: '/^default_provider:/ {gsub(/["'\'' ]/,"",$2); print tolower($2); exit}' "${UKAR_AI_PROVIDERS_PATH}")"
+fi
+if [[ -z "${OLLAMA_URL:-}" && ( -z "${_ukar_prov}" || "${_ukar_prov}" == "ollama" ) && ( -z "${_ukar_cfg_def}" || "${_ukar_cfg_def}" == "ollama" ) ]]; then
   export OLLAMA_URL="http://localhost:11434"
 fi
-unset _ukar_prov
+unset _ukar_prov _ukar_cfg_def
 
 # Legacy Ollama Cloud dotenv fallback only when local/cloud Ollama is active.
 if [[ -f "${UKAR_OLLAMA_CLOUD_FILE:-$PROJECT_ROOT/ollama.cloud}" && -z "${UKAR_AI_PROVIDER:-}" ]]; then

@@ -387,9 +387,93 @@ roles:
 		opt.ID, model,
 		embedProvider, embedModel,
 	)
+	if len(cfg.RoleOverrides) > 0 {
+		// Apply heterogeneous per-role overrides cleanly on top of the generated YAML.
+		var err error
+		content, err = applyRoleOverridesYAML(content, cfg.RoleOverrides)
+		if err != nil {
+			return "", err
+		}
+	}
 	outPath := filepath.Join(ukarDir, "ai-providers.yaml")
 	if err := os.WriteFile(outPath, []byte(content), 0o644); err != nil {
 		return "", fmt.Errorf("write %s: %w", outPath, err)
 	}
 	return outPath, nil
+}
+
+func applyRoleOverridesYAML(baseYAML string, specs []string) (string, error) {
+	roleBlocks := map[string]string{}
+	for _, spec := range specs {
+		roleRaw, rhs, ok := strings.Cut(strings.TrimSpace(spec), "=")
+		if !ok {
+			return "", fmt.Errorf("invalid --role %q: expected <role>=<provider>:<model>[,think=true|false][,num_ctx=N]", spec)
+		}
+		role := strings.ToLower(strings.TrimSpace(roleRaw))
+		parts := strings.Split(strings.TrimSpace(rhs), ",")
+		prov, model, ok := strings.Cut(strings.TrimSpace(parts[0]), ":")
+		if !ok || strings.TrimSpace(prov) == "" || strings.TrimSpace(model) == "" {
+			return "", fmt.Errorf("invalid --role %q: expected <provider>:<model>", spec)
+		}
+		if _, known := FindAIProvider(prov); !known {
+			return "", fmt.Errorf("invalid --role %q: unknown provider %q", spec, prov)
+		}
+		var b strings.Builder
+		fmt.Fprintf(&b, "  %s:\n    provider: %s\n    model: %q\n", role, strings.TrimSpace(prov), strings.TrimSpace(model))
+		for _, opt := range parts[1:] {
+			opt = strings.TrimSpace(opt)
+			if opt == "" {
+				continue
+			}
+			k, v, ok := strings.Cut(opt, "=")
+			if !ok {
+				return "", fmt.Errorf("invalid option %q in --role %q", opt, spec)
+			}
+			switch strings.ToLower(strings.TrimSpace(k)) {
+			case "think":
+				fmt.Fprintf(&b, "    think: %s\n", strings.ToLower(strings.TrimSpace(v)))
+			case "num_ctx":
+				fmt.Fprintf(&b, "    num_ctx: %s\n", strings.TrimSpace(v))
+			default:
+				return "", fmt.Errorf("unknown option %q in --role %q", k, spec)
+			}
+		}
+		roleBlocks[role] = b.String()
+	}
+
+	idx := strings.Index(baseYAML, "\nroles:\n")
+	if idx < 0 {
+		return baseYAML, nil
+	}
+	head := baseYAML[:idx+len("\nroles:\n")]
+	tail := baseYAML[idx+len("\nroles:\n"):]
+
+	// Replace existing role blocks while preserving order for untouched roles.
+	var out strings.Builder
+	out.WriteString(head)
+	curRole := ""
+	skipCur := false
+	seen := map[string]bool{}
+	for _, line := range strings.Split(tail, "\n") {
+		if strings.HasPrefix(line, "  ") && !strings.HasPrefix(line, "    ") && strings.HasSuffix(strings.TrimSpace(line), ":") {
+			curRole = strings.TrimSuffix(strings.TrimSpace(line), ":")
+			if blk, override := roleBlocks[curRole]; override {
+				out.WriteString(blk)
+				seen[curRole] = true
+				skipCur = true
+				continue
+			}
+			skipCur = false
+		}
+		if skipCur {
+			continue
+		}
+		out.WriteString(line + "\n")
+	}
+	for role, blk := range roleBlocks {
+		if !seen[role] {
+			out.WriteString(blk)
+		}
+	}
+	return out.String(), nil
 }

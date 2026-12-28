@@ -178,6 +178,85 @@ func probeHTTPGet(ctx context.Context, hc *http.Client, res ProviderHealth, url,
 	return res
 }
 
+func activeProviderNames(cfg domaininference.AIConfig) []string {
+	seen := map[string]bool{}
+	names := []string{}
+	add := func(n string) {
+		n = strings.TrimSpace(n)
+		if n != "" && !seen[n] {
+			seen[n] = true
+			names = append(names, n)
+		}
+	}
+	if envP := strings.TrimSpace(os.Getenv("UKAR_AI_PROVIDER")); envP != "" && !strings.EqualFold(envP, "auto") {
+		add(envP)
+	} else {
+		add(cfg.DefaultProvider)
+		for _, role := range CanonicalRoles() {
+			if rc, ok := cfg.Roles[role]; ok {
+				add(rc.Provider)
+			}
+		}
+	}
+	return names
+}
+
+// UsesLocalOllama reports whether default_provider or any configured role resolves
+// to a local (no api_key_env) Ollama provider.
+func UsesLocalOllama() bool {
+	cfg, err := LoadAIConfig("")
+	if err != nil {
+		return false
+	}
+	for _, name := range activeProviderNames(cfg) {
+		if prov, ok := cfg.Providers[name]; ok {
+			if strings.EqualFold(strings.TrimSpace(prov.Kind), domaininference.ProviderOllama) && strings.TrimSpace(prov.APIKeyEnv) == "" {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// ProbeAllActiveProviders checks readiness for every distinct provider referenced
+// by roles.* and default_provider without making paid API calls.
+func ProbeAllActiveProviders(ctx context.Context) ProviderHealth {
+	cfg, err := LoadAIConfig("")
+	if err != nil {
+		return ProviderHealth{Status: "error", Detail: fmt.Sprintf("ai config error: %v", err)}
+	}
+	names := activeProviderNames(cfg)
+	if len(names) == 0 {
+		return ProviderHealth{Status: "warn", Detail: "no AI provider configured"}
+	}
+	if len(names) == 1 {
+		return ProbeActiveProvider(ctx)
+	}
+	overall := "ok"
+	parts := make([]string, 0, len(names))
+	for _, name := range names {
+		prov, ok := cfg.Providers[name]
+		if !ok {
+			overall = "warn"
+			parts = append(parts, fmt.Sprintf("%s=missing", name))
+			continue
+		}
+		h := probeProvider(ctx, name, prov)
+		if h.Status == "error" {
+			overall = "error"
+		} else if h.Status == "warn" && overall == "ok" {
+			overall = "warn"
+		}
+		parts = append(parts, fmt.Sprintf("%s=%s", name, h.Status))
+	}
+	return ProviderHealth{
+		ProviderName: strings.Join(names, ","),
+		Kind:         "multi",
+		Status:       overall,
+		Detail:       strings.Join(parts, ", "),
+	}
+}
+
 func firstNonEmptyStr(vals ...string) string {
 	for _, v := range vals {
 		if strings.TrimSpace(v) != "" {

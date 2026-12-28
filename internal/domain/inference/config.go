@@ -42,35 +42,35 @@ var (
 
 // ProviderConfig defines one generic AI provider backend.
 type ProviderConfig struct {
-	Kind            string   `yaml:"kind"`
-	BaseURL         string   `yaml:"base_url,omitempty"`
-	APIKeyEnv       string   `yaml:"api_key_env,omitempty"`
-	APIKey          string   `yaml:"api_key,omitempty"` // rejected by Validate(); never allowed inline
-	Protocol        string   `yaml:"protocol,omitempty"`
-	Command         string   `yaml:"command,omitempty"`
-	Args            []string `yaml:"args,omitempty"`
-	ModelFlag       string   `yaml:"model_flag,omitempty"`
-	SystemFlag      string   `yaml:"system_flag,omitempty"`
-	PromptMode      string   `yaml:"prompt_mode,omitempty"`
-	DefaultModel    string   `yaml:"default_model,omitempty"`
-	KeepAlive       string   `yaml:"keep_alive,omitempty"`
-	TimeoutSec      int      `yaml:"timeout_sec,omitempty"`
-	ReasoningEffort string   `yaml:"reasoning_effort,omitempty"`
+	Kind            string   `yaml:"kind" json:"kind"`
+	BaseURL         string   `yaml:"base_url,omitempty" json:"base_url,omitempty"`
+	APIKeyEnv       string   `yaml:"api_key_env,omitempty" json:"api_key_env,omitempty"`
+	APIKey          string   `yaml:"api_key,omitempty" json:"api_key,omitempty"` // rejected by Validate(); never allowed inline
+	Protocol        string   `yaml:"protocol,omitempty" json:"protocol,omitempty"`
+	Command         string   `yaml:"command,omitempty" json:"command,omitempty"`
+	Args            []string `yaml:"args,omitempty" json:"args,omitempty"`
+	ModelFlag       string   `yaml:"model_flag,omitempty" json:"model_flag,omitempty"`
+	SystemFlag      string   `yaml:"system_flag,omitempty" json:"system_flag,omitempty"`
+	PromptMode      string   `yaml:"prompt_mode,omitempty" json:"prompt_mode,omitempty"`
+	DefaultModel    string   `yaml:"default_model,omitempty" json:"default_model,omitempty"`
+	KeepAlive       string   `yaml:"keep_alive,omitempty" json:"keep_alive,omitempty"`
+	TimeoutSec      int      `yaml:"timeout_sec,omitempty" json:"timeout_sec,omitempty"`
+	ReasoningEffort string   `yaml:"reasoning_effort,omitempty" json:"reasoning_effort,omitempty"`
 }
 
 // RoleConfig maps one logical task role to a provider, explicit model ID, and options.
 type RoleConfig struct {
-	Provider string `yaml:"provider,omitempty"`
-	Model    string `yaml:"model,omitempty"`
-	Think    *bool  `yaml:"think,omitempty"`
-	NumCtx   int    `yaml:"num_ctx,omitempty"`
+	Provider string `yaml:"provider,omitempty" json:"provider,omitempty"`
+	Model    string `yaml:"model,omitempty" json:"model,omitempty"`
+	Think    *bool  `yaml:"think,omitempty" json:"think,omitempty"`
+	NumCtx   int    `yaml:"num_ctx,omitempty" json:"num_ctx,omitempty"`
 }
 
 // AIConfig is the declarative AI provider and role-model configuration.
 type AIConfig struct {
-	DefaultProvider string                    `yaml:"default_provider,omitempty"`
-	Providers       map[string]ProviderConfig `yaml:"providers,omitempty"`
-	Roles           map[string]RoleConfig     `yaml:"roles,omitempty"`
+	DefaultProvider string                    `yaml:"default_provider,omitempty" json:"default_provider,omitempty"`
+	Providers       map[string]ProviderConfig `yaml:"providers,omitempty" json:"providers,omitempty"`
+	Roles           map[string]RoleConfig     `yaml:"roles,omitempty" json:"roles,omitempty"`
 }
 
 // ResolvedRole is the validated, ready-to-invoke configuration for one role.
