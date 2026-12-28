@@ -102,8 +102,13 @@ build_go() {
       go build -mod=mod -trimpath -ldflags="-X main.version=${VERSION}" \
       -o "${outdir}/ukar-install${ext}" "${REPO_ROOT}/cmd/ukar-install/..."
 
+    log "  ukar-cli ${os}/${arch}"
+    GOOS="${os}" GOARCH="${arch}" CGO_ENABLED=0 \
+      go build -mod=mod -trimpath -ldflags="-X main.version=${VERSION}" \
+      -o "${outdir}/ukar-cli${ext}" "${REPO_ROOT}/cmd/ukar-cli/..."
+
     # Fail closed: a binary built by a Go other than the go.mod toolchain line never ships.
-    for bin in ukar-core ukar-migrate ukar-install; do
+    for bin in ukar-core ukar-migrate ukar-install ukar-cli; do
       assert_binary_toolchain "${REPO_ROOT}/go.mod" "${outdir}/${bin}${ext}" \
         || die "${bin} ${os}/${arch} was not built by the go.mod toolchain: install that Go (or allow GOTOOLCHAIN=auto) and rebuild"
     done
@@ -122,7 +127,7 @@ bundle_mcp() {
 
 assemble() {
   log "Assembling distribution packages..."
-  local config_files=("config/ukar.yaml" "config/mcp.json.template")
+  local config_files=("config/ukar.yaml" "config/ai-providers.yaml" "config/mcp.json.template")
   local script_files=(
     "scripts/install-macos.sh"
     "scripts/install-linux.sh"
@@ -194,6 +199,7 @@ assemble() {
     cp "${DIST_OUT}/go/${os}-${arch}/ukar-core${ext}"    "${pkg_dir}/bin/"
     cp "${DIST_OUT}/go/${os}-${arch}/ukar-migrate${ext}" "${pkg_dir}/bin/"
     cp "${DIST_OUT}/go/${os}-${arch}/ukar-install${ext}" "${pkg_dir}/bin/"
+    cp "${DIST_OUT}/go/${os}-${arch}/ukar-cli${ext}"     "${pkg_dir}/bin/"
     chmod +x "${pkg_dir}/bin/"* 2>/dev/null || true
 
     cp "${REPO_ROOT}"/mcp/ukar-*.js "${pkg_dir}/mcp/"
@@ -262,6 +268,10 @@ assemble() {
     if [[ -d "${REPO_ROOT}/docs/oracle-guides" ]]; then
       mkdir -p "${pkg_dir}/docs"
       cp -R "${REPO_ROOT}/docs/oracle-guides" "${pkg_dir}/docs/"
+    fi
+    if [[ -f "${REPO_ROOT}/docs/Workspace-Portability.md" ]]; then
+      mkdir -p "${pkg_dir}/docs"
+      cp "${REPO_ROOT}/docs/Workspace-Portability.md" "${pkg_dir}/docs/"
     fi
 
     if [[ -d "${REPO_ROOT}/harness" ]]; then
