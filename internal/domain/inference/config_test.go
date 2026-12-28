@@ -104,3 +104,68 @@ func TestAIConfig_ResolveFailClosedAndOverrides(t *testing.T) {
 		t.Fatalf("unknown provider must fail with ErrUnknownProvider, got %v", err)
 	}
 }
+
+func TestAIConfig_MultiProtocolKindsAndProviderSwitch(t *testing.T) {
+	cfg := AIConfig{
+		DefaultProvider: "local",
+		Providers: map[string]ProviderConfig{
+			"local":        {Kind: ProviderOllama, BaseURL: "http://localhost:11434"},
+			"ollama-cloud": {Kind: ProviderOllamaCloud, BaseURL: "https://ollama.com", APIKeyEnv: "OLLAMA_API_KEY", DefaultModel: "cloud-model"},
+			"grok-bot":     {Kind: ProviderXAIResponses, BaseURL: "https://api.x.ai", APIKeyEnv: "XAI_API_KEY", DefaultModel: "grok-model"},
+			"opencode-api": {Kind: ProviderOpenCodeZen, BaseURL: "https://opencode.ai/zen/v1", APIKeyEnv: "OPENCODE_API_KEY", Protocol: "auto", DefaultModel: "zen-model"},
+			"gemini-api":   {Kind: ProviderGeminiAPI, BaseURL: "https://generativelanguage.googleapis.com", APIKeyEnv: "GEMINI_API_KEY", DefaultModel: "gem-model"},
+			"grok-build":   {Kind: ProviderCLIHeadless, Command: "grok", PromptMode: "arg", SystemFlag: "--system-prompt", DefaultModel: "cli-model"},
+		},
+		Roles: map[string]RoleConfig{
+			RoleReasoning: {Provider: "local", Model: "local-only-model"},
+		},
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("expected valid multi-protocol config, got %v", err)
+	}
+
+	// Switching UKAR_AI_PROVIDER prefers the new provider's DefaultModel over local-only-model.
+	rr, err := cfg.Resolve(RoleReasoning, func(k string) string {
+		if k == "UKAR_AI_PROVIDER" {
+			return "grok-bot"
+		}
+		return ""
+	})
+	if err != nil {
+		t.Fatalf("resolve switched provider failed: %v", err)
+	}
+	if rr.ProviderName != "grok-bot" || rr.Model != "grok-model" {
+		t.Fatalf("got (%s, %s), want (grok-bot, grok-model)", rr.ProviderName, rr.Model)
+	}
+
+	// Ollama Cloud URL override works.
+	rr, err = cfg.Resolve(RoleReasoning, func(k string) string {
+		switch k {
+		case "UKAR_AI_PROVIDER":
+			return "ollama-cloud"
+		case "OLLAMA_CLOUD_URL":
+			return "https://cloud.example.invalid"
+		default:
+			return ""
+		}
+	})
+	if err != nil || rr.Provider.BaseURL != "https://cloud.example.invalid" || rr.Model != "cloud-model" {
+		t.Fatalf("unexpected ollama-cloud resolve: %+v err=%v", rr, err)
+	}
+
+	// Invalid prompt_mode fails validation.
+	badMode := AIConfig{
+		Providers: map[string]ProviderConfig{"c": {Kind: ProviderCLIHeadless, Command: "agy", PromptMode: "pipe"}},
+	}
+	if err := badMode.Validate(); !errors.Is(err, ErrNotConfigured) {
+		t.Fatalf("invalid prompt_mode must fail with ErrNotConfigured, got %v", err)
+	}
+
+	// Invalid opencode_zen protocol fails validation.
+	badProto := AIConfig{
+		Providers: map[string]ProviderConfig{"z": {Kind: ProviderOpenCodeZen, Protocol: "grpc"}},
+	}
+	if err := badProto.Validate(); !errors.Is(err, ErrUnknownProvider) {
+		t.Fatalf("invalid protocol must fail with ErrUnknownProvider, got %v", err)
+	}
+}

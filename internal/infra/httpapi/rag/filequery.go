@@ -28,12 +28,19 @@ type FileQueryHandlers struct {
 	svc           RAGService
 	ollamaURL     string
 	modelResolver func() (string, error)
+	completer     func(ctx context.Context, prompt string) (string, error)
 	httpClient    *http.Client
 }
 
 // WithModelResolver injects a config-driven model resolver from the composition root.
 func (h *FileQueryHandlers) WithModelResolver(fn func() (string, error)) *FileQueryHandlers {
 	h.modelResolver = fn
+	return h
+}
+
+// WithCompleter injects any declarative completion function (non-Ollama protocols included).
+func (h *FileQueryHandlers) WithCompleter(fn func(ctx context.Context, prompt string) (string, error)) *FileQueryHandlers {
+	h.completer = fn
 	return h
 }
 
@@ -179,6 +186,13 @@ func (h *FileQueryHandlers) callOllama(ctx context.Context, prompt, path, conten
 		full = rendered.User
 	} else {
 		full = fmt.Sprintf("File: %s\n\n```\n%s\n```\n\nQuestion: %s\n\nAnswer concisely:", path, content, prompt)
+	}
+	if h.completer != nil {
+		out, err := h.completer(ctx, full)
+		if err != nil {
+			return "", err
+		}
+		return strings.TrimSpace(out), nil
 	}
 	if h.modelResolver == nil {
 		return "", errors.New("file.query: model is not configured (set roles.file_query.model in config/ai-providers.yaml)")

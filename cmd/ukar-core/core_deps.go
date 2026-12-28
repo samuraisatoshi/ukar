@@ -19,6 +19,7 @@ import (
 	"github.com/samuraisatoshi/ukar/internal/app/ref"
 	swarmapp "github.com/samuraisatoshi/ukar/internal/app/swarm"
 	wsapp "github.com/samuraisatoshi/ukar/internal/app/workspace"
+	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
 	"github.com/samuraisatoshi/ukar/internal/domain/tokenmetrics"
 	"github.com/samuraisatoshi/ukar/internal/ontology"
 	infrabroker "github.com/samuraisatoshi/ukar/internal/infra/broker"
@@ -50,8 +51,8 @@ type coreDeps struct {
 	pgCfg postgres.Config
 
 	// Embeddings / RAG
-	embedder *ollama.OllamaEmbedder
-	// ollamaClient is the SAME Client instance embedder wraps (below) — exposed
+	embedder domaininference.Embedder
+	// ollamaClient is the SAME Client instance embedder wraps when local Ollama is active — exposed
 	// on coreDeps so later register_*.go files (e.g. register_guidefactory.go)
 	// can build additional LocalInference instances against it instead of
 	// opening a second connection/cooldown-state tracker (CD-ORACLE-GUIDE-FACTORY-T04).
@@ -175,9 +176,13 @@ func buildCoreDeps(ctx context.Context, logger *slog.Logger) coreDeps {
 	ontologyRepo := postgres.NewPgOntologyRepo(pool)
 	ontologySvc := ontoapp.NewService(ontologyRepo, ontologyRepo, domainTBox)
 
-	// --- Ollama + RAG ---
+	// --- AI Embeddings + RAG ---
 	ollamaClient := ollama.NewClient()
-	if !ollamaClient.Available(ctx) {
+	embedProvider := "ollama"
+	if rr, err := infselect.ResolveRole(domaininference.RoleEmbed); err == nil {
+		embedProvider = strings.ToLower(strings.TrimSpace(rr.Provider.Kind))
+	}
+	if embedProvider == domaininference.ProviderOllama && !ollamaClient.Available(ctx) {
 		logger.Warn("ollama: server not reachable — RAG embeddings will be unavailable",
 			"url", os.Getenv("OLLAMA_URL"))
 	}

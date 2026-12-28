@@ -27,6 +27,7 @@ import (
 	syshttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/system"
 	vaulthttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/vault"
 	wshttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/workspace"
+	infselect "github.com/samuraisatoshi/ukar/internal/infra/inference"
 	pipelineinfra "github.com/samuraisatoshi/ukar/internal/infra/pipeline"
 	"github.com/samuraisatoshi/ukar/internal/infra/postgres"
 	raginfra "github.com/samuraisatoshi/ukar/internal/infra/rag"
@@ -163,7 +164,19 @@ func buildDomainHandlers(deps coreDeps) domainHandlerSet {
 		think:            agentshttp.NewThinkHandlers(),
 		bashAnalyze:      syshttp.NewBashAnalyzeHandlers(),
 		healthcheck: func() *syshttp.HealthcheckHandlers {
-			h := syshttp.NewHealthcheckHandlers(os.Getenv("OLLAMA_URL")).WithVersion(version)
+			h := syshttp.NewHealthcheckHandlers(os.Getenv("OLLAMA_URL")).
+				WithVersion(version).
+				WithAIProviderProber(func(ctx context.Context) syshttp.HealthStatus {
+					ph := infselect.ProbeActiveProvider(ctx)
+					return syshttp.HealthStatus{Status: ph.Status, Detail: ph.Detail, LatencyMs: ph.LatencyMs}
+				}).
+				WithActiveProviderName(func() string {
+					name, _, ok := infselect.ActiveProviderName()
+					if !ok {
+						return ""
+					}
+					return name
+				})
 			if descs, err := infraextplugin.LoadDescriptors("config/external-plugins.yaml"); err != nil {
 				logger.Warn("external plugin registry load failed", "err", err)
 			} else if len(descs) > 0 {

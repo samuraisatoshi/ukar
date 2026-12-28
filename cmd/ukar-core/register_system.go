@@ -2,12 +2,15 @@ package main
 
 import (
 	"net/http"
+	"strings"
 
 	appcfg "github.com/samuraisatoshi/ukar/internal/app/ukarconfig"
 	whapp "github.com/samuraisatoshi/ukar/internal/app/workspacehealth"
+	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
 	infraukarconfig "github.com/samuraisatoshi/ukar/internal/infra/ukarconfig"
 	syshttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/system"
 	wshttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/workspace"
+	infselect "github.com/samuraisatoshi/ukar/internal/infra/inference"
 	"github.com/samuraisatoshi/ukar/internal/infra/postgres"
 	infrapty "github.com/samuraisatoshi/ukar/internal/infra/pty"
 )
@@ -18,6 +21,13 @@ func registerSystem(deps coreDeps, mux *http.ServeMux) {
 	// PTY sessions (EP-047)
 	ptySessionMgr := infrapty.NewInMemorySessionManager()
 	ptySummarizer := infrapty.NewPTYSummarizer()
+	if name, _, ok := infselect.ActiveProviderName(); ok && !strings.EqualFold(name, "ollama") {
+		if inf := infselect.SelectRoleOrNil(domaininference.RoleSummary); inf != nil {
+			ptySummarizer = infrapty.NewInferencePTYSummarizer(inf)
+		} else if inf := infselect.SelectCompleterOrNil(); inf != nil {
+			ptySummarizer = infrapty.NewInferencePTYSummarizer(inf)
+		}
+	}
 	syshttp.NewPtySessionHandlers(ptySessionMgr, ptySummarizer).Register(mux)
 	registerTerminal(deps, mux, ptySessionMgr)
 	syshttp.NewAsyncBashHandlers(deps.asyncBashSvc, deps.workspaceID).Register(mux)

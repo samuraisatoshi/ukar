@@ -64,14 +64,81 @@ type Client struct {
 
 // NewClientWithURL builds a Client bound to an explicit baseURL without mutating env.
 func NewClientWithURL(baseURL string) *Client {
-	base := strings.TrimSpace(baseURL)
+	return NewClientWithAuth(baseURL, "", 300*time.Second)
+}
+
+// NewClientWithAuth builds a Client bound to baseURL with an optional Bearer API key.
+// When apiKey is set, requests include Authorization: Bearer and serialize via mu.
+func NewClientWithAuth(baseURL, apiKey string, timeout time.Duration) *Client {
+	base := strings.TrimRight(strings.TrimSpace(baseURL), "/")
 	if base == "" {
 		base = defaultBaseURL
 	}
-	return &Client{
-		baseURL: base,
-		http:    &http.Client{Timeout: 300 * time.Second},
+	if timeout <= 0 {
+		timeout = 300 * time.Second
 	}
+	c := &Client{
+		baseURL: base,
+		authKey: strings.TrimSpace(apiKey),
+		http:    &http.Client{Timeout: timeout},
+	}
+	if c.authKey != "" {
+		c.mu = &sync.Mutex{}
+	}
+	return c
+}
+
+// ChatMessage is a single message for Ollama's POST /api/chat endpoint.
+type ChatMessage struct {
+	Role    string `json:"role"`
+	Content string `json:"content"`
+}
+
+type chatRequest struct {
+	Model    string           `json:"model"`
+	Messages []ChatMessage    `json:"messages"`
+	Stream   bool             `json:"stream"`
+	Options  *generateOptions `json:"options,omitempty"`
+	Think    *bool            `json:"think,omitempty"`
+}
+
+type chatResponse struct {
+	Message struct {
+		Role    string `json:"role"`
+		Content string `json:"content"`
+	} `json:"message"`
+	Thinking   string `json:"thinking"`
+	DoneReason string `json:"done_reason"`
+}
+
+// Chat calls POST /api/chat on the configured Ollama endpoint (local or cloud).
+func (c *Client) Chat(ctx context.Context, model, system, prompt string, reqOpts *generateOptions, noThink bool) (string, error) {
+	msgs := make([]ChatMessage, 0, 2)
+	if sys := strings.TrimSpace(system); sys != "" {
+		msgs = append(msgs, ChatMessage{Role: "system", Content: sys})
+	}
+	msgs = append(msgs, ChatMessage{Role: "user", Content: prompt})
+	req := chatRequest{
+		Model:    strings.TrimSpace(model),
+		Messages: msgs,
+		Stream:   false,
+		Options:  reqOpts,
+	}
+	if noThink {
+		off := false
+		req.Think = &off
+	}
+	var out chatResponse
+	if err := c.postJSON(ctx, "/api/chat", req, &out); err != nil {
+		return "", err
+	}
+	if strings.TrimSpace(out.Message.Content) == "" {
+		if out.DoneReason == "length" {
+			return "", fmt.Errorf("ollama: model %s used the whole token budget before it wrote an answer (%d characters of reasoning)", model, len(out.Thinking))
+		}
+		return "", fmt.Errorf("ollama: model %s returned empty chat content", model)
+	}
+	return out.Message.Content, nil
 }
 
 // NewClient builds a Client. baseURL falls back to $OLLAMA_URL, then the

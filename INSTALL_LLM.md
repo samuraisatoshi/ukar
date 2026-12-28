@@ -30,7 +30,7 @@ Run the bundled cross-platform installer in unattended mode:
 
 ```bash
 # macOS / Linux
-./bin/ukar-install --yes --ukar-dir "$PWD" --cli claude
+./bin/ukar-install --yes --ukar-dir "$PWD" --cli claude --ai-provider auto
 
 # Windows (PowerShell)
 .\bin\ukar-install.exe --yes --ukar-dir (Get-Location).Path --cli claude
@@ -122,21 +122,29 @@ Starting in `v1.19.0` (`EP-AI-CONFIG-01`), Ukar contains zero hardcoded provider
 Role models resolve from `config/ai-providers.yaml` (override path with `UKAR_AI_PROVIDERS_PATH`).
 A missing role model or undefined provider fails closed with `ErrNotConfigured`.
 
-Check `~/.ukar/env` for `OLLAMA_URL` and `UKAR_AI_PROVIDER`:
+Check `~/.ukar/env` for `UKAR_AI_PROVIDER`, `UKAR_AI_PROVIDERS_PATH`, and `OLLAMA_URL`:
 
-- If `OLLAMA_URL` is configured, verify the embedding model and configured role models exist locally:
+- Local Ollama and Magnitude are defaults only when already installed on a capable host (GPU or >24 GB RAM).
+- On no-GPU or low-resource hosts (up to 24 GB RAM on Linux/Windows/macOS Intel, or up to 16 GB unified RAM on Apple Silicon), pass `--ai-provider` during install (or pick interactively):
+  - **Harness CLI (no API key needed):** `antigravity` (`agy`), `grok-build` (`grok`), `opencode-cli` (`opencode`), `claude-cli` (`claude`)
+  - **API Key (native protocol, never OpenAI-forced):**
+    - `ollama-cloud` (`OLLAMA_API_KEY`, native `/api/chat` + `/api/embed` at `https://ollama.com`)
+    - `opencode-api` (`OPENCODE_API_KEY`, native OpenCode Zen multi-protocol router at `https://opencode.ai/zen/v1`)
+    - `grok-bot` (`XAI_API_KEY`, native xAI `/v1/responses` at `https://api.x.ai`)
+    - `gemini-api` (`GEMINI_API_KEY`, native Gemini `generateContent` + `embedContent`)
+- If `UKAR_AI_PROVIDER` is `ollama` (and `OLLAMA_URL` is configured), verify the configured models exist locally:
 
 ```bash
 ollama list
 ```
 
-Ensure `embeddinggemma-2:latest` (or the model configured under `roles.embed` in `config/ai-providers.yaml`) is present. Pull any missing model configured in `config/ai-providers.yaml`:
+Pull any missing model configured in `config/ai-providers.yaml` or `~/.ukar/ai-providers.yaml`:
 
 ```bash
 ollama pull <missing-model-name>
 ```
 
-- On low-resource hosts (no local GPU / 16GB RAM or less) where `OLLAMA_URL` is absent, skip Ollama and configure a headless CLI or `openai_compat` provider (such as `magnitude`, `openrouter`, `claude-cli`, or `agy-cli`) in `config/ai-providers.yaml`. Never put literal API keys in YAML — use `api_key_env`.
+- Never put literal API keys in YAML — store them in `~/.ukar/env` (mode `0600`) or environment variables referenced via `api_key_env`.
 
 ---
 
@@ -219,7 +227,7 @@ Verify:
 - `components.daemon.status` is `"ok"` and matches the installed version.
 - `components.pg.status` is `"ok"`.
 - `components.broker.status` is `"ok"`.
-- `components.ollama.status` or `components.magnitude.status` is `"ok"` (if enabled).
+- `components.ai_provider.status` is `"ok"` for your configured provider (local Ollama is skipped cleanly when another provider is active).
 - `components.tipiti.status` is `"ok"` if `tipiti` is installed (required for Step 10).
 
 ---

@@ -166,7 +166,9 @@ func detectMissingReasoningModel(_ Config) *DoctorFinding {
 		slog.Debug("installer doctor: cannot read ~/.ukar/env, no reasoning-model finding", "path", path, "error", err)
 		return nil
 	}
-	if bytes.Contains(data, []byte("OLLAMA_REASONING_MODEL=")) {
+	if bytes.Contains(data, []byte("OLLAMA_REASONING_MODEL=")) ||
+		bytes.Contains(data, []byte("UKAR_AI_PROVIDERS_PATH=")) ||
+		(bytes.Contains(data, []byte("UKAR_AI_PROVIDER=")) && !bytes.Contains(data, []byte("UKAR_AI_PROVIDER=ollama\n"))) {
 		return nil
 	}
 	return &DoctorFinding{

@@ -96,5 +96,40 @@ await (async () => {
     });
   }
 
+  {
+    const root = makePackageLayout("ukar-core");
+    const { resolveEnv } = await loadModule(root);
+    test("propagates multi-protocol AI provider env vars and keys", () => {
+      const saved = {
+        UKAR_AI_PROVIDER: process.env.UKAR_AI_PROVIDER,
+        UKAR_AI_PROVIDERS_PATH: process.env.UKAR_AI_PROVIDERS_PATH,
+        OLLAMA_API_KEY: process.env.OLLAMA_API_KEY,
+        OPENCODE_API_KEY: process.env.OPENCODE_API_KEY,
+        XAI_API_KEY: process.env.XAI_API_KEY,
+        GEMINI_API_KEY: process.env.GEMINI_API_KEY,
+      };
+      try {
+        process.env.UKAR_AI_PROVIDER = "opencode-api";
+        process.env.UKAR_AI_PROVIDERS_PATH = "/tmp/ai-providers.yaml";
+        process.env.OLLAMA_API_KEY = "ok";
+        process.env.OPENCODE_API_KEY = "oc";
+        process.env.XAI_API_KEY = "xa";
+        process.env.GEMINI_API_KEY = "gm";
+        const env = resolveEnv();
+        assert.strictEqual(env.UKAR_AI_PROVIDER, "opencode-api");
+        assert.strictEqual(env.UKAR_AI_PROVIDERS_PATH, "/tmp/ai-providers.yaml");
+        assert.strictEqual(env.OLLAMA_API_KEY, "ok");
+        assert.strictEqual(env.OPENCODE_API_KEY, "oc");
+        assert.strictEqual(env.XAI_API_KEY, "xa");
+        assert.strictEqual(env.GEMINI_API_KEY, "gm");
+      } finally {
+        for (const [k, v] of Object.entries(saved)) {
+          if (v === undefined) delete process.env[k];
+          else process.env[k] = v;
+        }
+      }
+    });
+  }
+
   console.log(`\n${n} test(s) passed`);
 })();

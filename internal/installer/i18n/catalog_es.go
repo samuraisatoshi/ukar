@@ -200,4 +200,13 @@ var es = map[Key]string{
 	KeyBrewPrefixEmptyTemplate:      "brew --prefix %s devolvió vacío (la fórmula debe estar instalada vía Homebrew)",
 	KeyPgFatalPrefix:                "PostgreSQL: ",
 	KeyPgUnknownValue:               "desconocido",
+
+	KeyFlagAIProvider:               "Proveedor de IA: auto | ollama | magnitude | antigravity | grok-build | grok-bot | opencode-cli | opencode-api | ollama-cloud | gemini-api | claude-cli",
+	KeyFlagAIModel:                  "Modelo predeterminado opcional para el proveedor de IA seleccionado",
+	KeyErrorInvalidAIProvider:       "valor inválido para --ai-provider %q — esperado: auto, ollama, magnitude, antigravity, grok-build, grok-bot, opencode-cli, opencode-api, ollama-cloud, gemini-api, claude-cli\n",
+	KeyTuiAIProviderTitle:           "  UKAR Installer — proveedor de IA  ",
+	KeyTuiAIProviderBody:            "Ollama/Magnitude local no fue detectado o este equipo tiene poca RAM/sin GPU. Elija qué proveedor de IA debe usar UKAR:",
+	KeyTuiAIProviderKeyPromptFmt:    "Ingrese la API key para %s (se guarda en ~/.ukar/env con permiso 0600, nunca en YAML). Deje en blanco para usar la variable %s existente:",
+	KeyTuiAIProviderKeyHint:         "Enter para confirmar • Esc para elegir otro proveedor",
+	KeyAIProviderAutoSkippedWarning: "⚠ Equipo con pocos recursos (%s) y sin IA local, Harness CLI ni API key detectada — omitiendo Ollama local. Pase --ai-provider <ollama|magnitude|antigravity|grok-build|grok-bot|opencode-cli|opencode-api|ollama-cloud|gemini-api|claude-cli> o ejecute en modo interactivo.",
 }

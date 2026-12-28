@@ -143,3 +143,24 @@ func TestPatchMissingReasoningModel_LocalWhenNoCredential(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildEnvFile_NonOllamaProviderOmitsOllamaURL(t *testing.T) {
+	home := setTempHome(t)
+	content := buildEnvFile(Config{
+		WorkspaceID: "default",
+		AIProvider:  "opencode-api",
+		AIAPIKey:    "oc-secret-val",
+	})
+	if strings.Contains(content, "OLLAMA_URL=") {
+		t.Fatalf("non-Ollama provider must not write OLLAMA_URL; got:\n%s", content)
+	}
+	for _, want := range []string{
+		"UKAR_AI_PROVIDER=opencode-api\n",
+		"UKAR_AI_PROVIDERS_PATH=" + filepath.Join(home, ".ukar", "ai-providers.yaml") + "\n",
+		"OPENCODE_API_KEY=oc-secret-val\n",
+	} {
+		if !strings.Contains(content, want) {
+			t.Errorf("expected %q in env file; got:\n%s", want, content)
+		}
+	}
+}

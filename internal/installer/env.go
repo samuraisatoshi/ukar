@@ -34,6 +34,13 @@ func SetupEnv(cfg Config) error {
 		return fmt.Errorf("criar %s: %w", ukarDir, err)
 	}
 
+	// Always write secret-free ~/.ukar/ai-providers.yaml when a provider is explicitly chosen.
+	if p := strings.ToLower(strings.TrimSpace(cfg.AIProvider)); p != "" && p != "auto" {
+		if _, err := WriteUserAIProvidersYAML(ukarDir, cfg); err != nil {
+			return err
+		}
+	}
+
 	envFile := filepath.Join(ukarDir, "env")
 	if _, err := os.Stat(envFile); os.IsNotExist(err) {
 		content := buildEnvFile(cfg)
@@ -106,19 +113,21 @@ func buildEnvFile(cfg Config) string {
 		"UKAR_PG_DSN=" + pgDSN,
 	}
 
+	normAI := strings.ToLower(strings.TrimSpace(cfg.AIProvider))
 	switch {
+	case normAI != "" && normAI != "auto" && normAI != "ollama":
+		lines = append(lines, "UKAR_AI_PROVIDER="+normAI)
+		if home, err := os.UserHomeDir(); err == nil && home != "" {
+			lines = append(lines, "UKAR_AI_PROVIDERS_PATH="+filepath.Join(home, ukarDirName, "ai-providers.yaml"))
+		}
+		if opt, ok := FindAIProvider(normAI); ok && opt.APIKeyEnv != "" && strings.TrimSpace(cfg.AIAPIKey) != "" {
+			lines = append(lines, opt.APIKeyEnv+"="+strings.TrimSpace(cfg.AIAPIKey))
+		}
+		lines = append(lines, "")
 	case cfg.SkipLocalOllama:
 		// No OLLAMA_URL at all: every call site that falls back to claude-cli
-		// when Ollama is unconfigured (CD-INSTALLER-LOW-RESOURCE-HOST-ADVISORY
-		// part 2) picks this up automatically. No reasoning-model pin either —
-		// there is no local Ollama to pin a model on.
+		// when Ollama is unconfigured picks this up automatically.
 	case cfg.OllamaCloudAPIKey != "":
-		// Cloud-first: route all three GENERATION tiers to Ollama Cloud so the
-		// local machine never loads the heavy generation models (the point of
-		// the low-resource advisory). Reasoning uses the larger model; simple
-		// and dedup-triage use the 20b model. Embeddings stay local — Ollama
-		// Cloud has no embedding model (CD-INSTALL-OLLAMA-TIER-CONFIG). These are
-		// model NAMES, not credentials; the API key lives only in ollama.cloud.
 		lines = append(lines, "OLLAMA_URL=http://localhost:11434", "")
 		lines = append(lines, i18n.T(i18n.KeyEnvCloudReasoningComment))
 		lines = append(lines,

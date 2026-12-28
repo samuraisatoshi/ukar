@@ -1,6 +1,6 @@
-// Package inference centralizes the provider selection and fallback chain
-// (UKAR_AI_PROVIDER / OLLAMA_URL / MAGNITUDE_URL -> claude-cli -> noop) used by
-// every composition root that needs a LocalInference backend.
+// Package inference centralizes provider selection across declarative ai-providers.yaml
+// (multi-protocol: ollama_cloud, xai_responses, opencode_zen, gemini_api, cli_headless, openai_compat)
+// and legacy environment variables (UKAR_AI_PROVIDER / OLLAMA_URL / MAGNITUDE_URL -> claude-cli -> noop).
 package inference
 
 import (
@@ -19,6 +19,11 @@ func selectBackend(reasoning bool) domaininference.LocalInference {
 	provider := strings.ToLower(strings.TrimSpace(os.Getenv("UKAR_AI_PROVIDER")))
 	hasOllama := strings.TrimSpace(os.Getenv("OLLAMA_URL")) != ""
 	hasMagnitude := strings.TrimSpace(os.Getenv("MAGNITUDE_URL")) != ""
+
+	role := domaininference.RoleSimple
+	if reasoning {
+		role = domaininference.RoleReasoning
+	}
 
 	makeOllama := func() domaininference.LocalInference {
 		if reasoning {
@@ -43,7 +48,16 @@ func selectBackend(reasoning bool) domaininference.LocalInference {
 			return claudecli.New()
 		}
 		return nil
-	default: // "" or "auto"
+	case "", "auto":
+		// If neither legacy local env var is set, honor a non-ollama default_provider from ai-providers.yaml
+		// before falling back to claude-cli.
+		if !hasOllama && !hasMagnitude {
+			if defName, _, ok := ActiveProviderName(); ok && !strings.EqualFold(defName, "ollama") {
+				if inf := SelectRoleOrNil(role); inf != nil {
+					return inf
+				}
+			}
+		}
 		switch {
 		case hasOllama:
 			return makeOllama()
@@ -54,12 +68,13 @@ func selectBackend(reasoning bool) domaininference.LocalInference {
 		default:
 			return nil
 		}
+	default:
+		// Any other explicit provider name resolves declaratively from ai-providers.yaml.
+		return SelectRoleOrNil(role)
 	}
 }
 
-// SelectCompleter returns the local inference backend for short, low-effort
-// completions, honoring $UKAR_AI_PROVIDER and falling back across Ollama,
-// Magnitude, claude-cli, and noopCompleter.
+// SelectCompleter returns the inference backend for short, low-effort completions.
 func SelectCompleter() domaininference.LocalInference {
 	if b := selectBackend(false); b != nil {
 		return b
@@ -67,7 +82,7 @@ func SelectCompleter() domaininference.LocalInference {
 	return noopCompleter{}
 }
 
-// SelectReasoner returns the local inference backend for multi-step reasoning.
+// SelectReasoner returns the inference backend for multi-step reasoning.
 func SelectReasoner() domaininference.LocalInference {
 	if b := selectBackend(true); b != nil {
 		return b
@@ -97,5 +112,6 @@ func SelectCompleterOr(fallback domaininference.LocalInference) domaininference.
 type noopCompleter struct{}
 
 func (noopCompleter) Complete(_ context.Context, _ domaininference.CompletionRequest) (string, error) {
-	return "", errors.New("local inference not configured: set OLLAMA_URL, MAGNITUDE_URL, UKAR_AI_PROVIDER, or install the claude CLI")
+	return "", errors.New("AI inference not configured: configure UKAR_AI_PROVIDER / ai-providers.yaml, OLLAMA_URL, MAGNITUDE_URL, or install a supported CLI")
 }
+

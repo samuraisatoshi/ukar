@@ -47,12 +47,8 @@ func Verify(cfg Config, r Runner) (string, error) {
 		}
 	}
 
-	// 4. Ollama API (degraded warning only).
-	if ollamaResponds(2 * time.Second) {
-		lines = append(lines, i18n.T(i18n.KeyOllamaRespondingOK))
-	} else {
-		lines = append(lines, i18n.T(i18n.KeyOllamaUnavailableWarn))
-	}
+	// 4. AI provider readiness (checks the selected provider, not hardcoded Ollama).
+	lines = append(lines, checkAIProvider(cfg, r))
 
 	// 5. Git identity — UKAR commits per card; without it git operations fail.
 	lines = append(lines, checkGitIdentity(r))
@@ -65,6 +61,37 @@ func Verify(cfg Config, r Runner) (string, error) {
 		return summary, fmt.Errorf(i18n.T(i18n.KeyVerifyFailedTemplate), strings.Join(fatal, "; "))
 	}
 	return summary, nil
+}
+
+func checkAIProvider(cfg Config, r Runner) string {
+	provID := strings.ToLower(strings.TrimSpace(cfg.AIProvider))
+	if provID == "" || provID == "auto" || provID == "ollama" {
+		if ollamaResponds(2 * time.Second) {
+			return i18n.T(i18n.KeyOllamaRespondingOK)
+		}
+		return i18n.T(i18n.KeyOllamaUnavailableWarn)
+	}
+	opt, ok := FindAIProvider(provID)
+	if !ok {
+		return fmt.Sprintf("⚠ Unknown AI provider %q", provID)
+	}
+	switch opt.Kind {
+	case "openai_compat":
+		if magnitudeResponds(2 * time.Second) {
+			return fmt.Sprintf("✓ %s responding", opt.Label)
+		}
+		return fmt.Sprintf("⚠ %s not responding at %s", opt.Label, opt.BaseURL)
+	case "cli_headless":
+		if r.LookPath(opt.CLIBinary) {
+			return fmt.Sprintf("✓ %s CLI available (%s)", opt.Label, opt.CLIBinary)
+		}
+		return fmt.Sprintf("⚠ %s CLI (%s) not found on PATH", opt.Label, opt.CLIBinary)
+	default:
+		if strings.TrimSpace(cfg.AIAPIKey) != "" || strings.TrimSpace(os.Getenv(opt.APIKeyEnv)) != "" {
+			return fmt.Sprintf("✓ %s configured (%s)", opt.Label, opt.APIKeyEnv)
+		}
+		return fmt.Sprintf("⚠ %s selected — set %s in ~/.ukar/env", opt.Label, opt.APIKeyEnv)
+	}
 }
 
 func checkGitIdentity(r Runner) string {

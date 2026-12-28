@@ -11,23 +11,24 @@ import (
 	"github.com/samuraisatoshi/ukar/internal/infra/claudecli"
 )
 
-// ClaudeCLIPTYSummarizer implements domainpty.PTYSummarizerPort via the claude
-// CLI (headless), for hosts where Ollama is unavailable or undesirable
-// (CD-INSTALLER-LOW-RESOURCE-HOST-ADVISORY). It reuses the exact prompt and
-// response-parsing logic OllamaPTYSummarizer already uses, so the two
-// backends are interchangeable from the caller's perspective.
+// ClaudeCLIPTYSummarizer implements domainpty.PTYSummarizerPort via any configured
+// inference.LocalInference backend (originally claude CLI headless) for hosts
+// where local Ollama is unavailable or undesirable.
 type ClaudeCLIPTYSummarizer struct {
 	inf inference.LocalInference
 }
 
 // NewClaudeCLIPTYSummarizer returns a new summarizer backed by the claude CLI.
-// Call claudecli.Available() first — this does not check again.
 func NewClaudeCLIPTYSummarizer() *ClaudeCLIPTYSummarizer {
 	return &ClaudeCLIPTYSummarizer{inf: claudecli.New()}
 }
 
-// Summarize mirrors OllamaPTYSummarizer.Summarize exactly, swapping only the
-// backend that answers the prompt.
+// NewInferencePTYSummarizer returns a summarizer backed by any LocalInference provider.
+func NewInferencePTYSummarizer(inf inference.LocalInference) *ClaudeCLIPTYSummarizer {
+	return &ClaudeCLIPTYSummarizer{inf: inf}
+}
+
+// Summarize mirrors OllamaPTYSummarizer.Summarize using s.inf.
 func (s *ClaudeCLIPTYSummarizer) Summarize(ctx context.Context, raw, sessionContext, expectedResult string) (*domainpty.PTYReadResult, error) {
 	prompt := buildPTYSummarizePrompt(raw, sessionContext, expectedResult)
 	resp, err := s.inf.Complete(ctx, inference.CompletionRequest{
@@ -35,7 +36,7 @@ func (s *ClaudeCLIPTYSummarizer) Summarize(ctx context.Context, raw, sessionCont
 		Temperature: ptrFloat64(summarizerTemperature),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("pty summarizer: claude-cli call failed: %w", err)
+		return nil, fmt.Errorf("pty summarizer: inference call failed: %w", err)
 	}
 
 	summary, verdict, parseErr := parseSummarizeResponse(resp)
@@ -56,11 +57,9 @@ func (s *ClaudeCLIPTYSummarizer) Summarize(ctx context.Context, raw, sessionCont
 
 func ptrFloat64(v float64) *float64 { return &v }
 
-// NewPTYSummarizer selects the PTY summarizer backend: Ollama when OLLAMA_URL
-// is set, else the claude CLI (headless) when available on PATH, else Ollama
-// anyway — preserving the pre-existing behavior of always wiring an Ollama
-// summarizer when neither signal is present (it simply errors at call time if
-// no Ollama server is reachable) (CD-INSTALLER-LOW-RESOURCE-HOST-ADVISORY).
+// NewPTYSummarizer selects the PTY summarizer backend when callers do not inject
+// a declarative provider via NewInferencePTYSummarizer: Ollama when OLLAMA_URL
+// is set, else claude-cli headless when on PATH, else Ollama.
 func NewPTYSummarizer() domainpty.PTYSummarizerPort {
 	if strings.TrimSpace(os.Getenv("OLLAMA_URL")) == "" && claudecli.Available() {
 		return NewClaudeCLIPTYSummarizer()

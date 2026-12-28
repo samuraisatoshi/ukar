@@ -32,6 +32,8 @@ func main() {
 		showVersion = flag.Bool("version", false, i18n.T(i18n.KeyFlagVersion))
 		lang        = flag.String("lang", "", i18n.T(i18n.KeyFlagLang))
 		doctor      = flag.Bool("doctor", false, i18n.T(i18n.KeyFlagDoctor))
+		aiProvider  = flag.String("ai-provider", "auto", i18n.T(i18n.KeyFlagAIProvider))
+		aiModel     = flag.String("ai-model", "", i18n.T(i18n.KeyFlagAIModel))
 	)
 	flag.Parse()
 
@@ -39,12 +41,12 @@ func main() {
 		i18n.SetLocale(i18n.ParseLocale(*lang))
 	}
 
-	// Reject an unknown --cli value outright instead of silently falling back
-	// to "claude" (CD-INSTALLER-CURSOR-GOVERNANCE-PARITY) — a typo like
-	// "curosr" used to install claude-only with no indication anything was
-	// wrong.
 	if !installer.IsValidCLITarget(*cliTarget) {
 		fmt.Fprintf(os.Stderr, i18n.T(i18n.KeyErrorInvalidCLITargetTemplate), *cliTarget)
+		os.Exit(1)
+	}
+	if !installer.IsValidAIProvider(*aiProvider) {
+		fmt.Fprintf(os.Stderr, i18n.T(i18n.KeyErrorInvalidAIProvider), *aiProvider)
 		os.Exit(1)
 	}
 
@@ -81,10 +83,12 @@ func main() {
 	}
 
 	cfg := installer.Config{
-		UKARDir:      destDir,
+		UKARDir:     destDir,
 		WorkspaceID: *workspaceID,
 		Version:     version,
 		CLITarget:   *cliTarget,
+		AIProvider:  strings.ToLower(strings.TrimSpace(*aiProvider)),
+		AIModel:     strings.TrimSpace(*aiModel),
 	}
 
 	runner := installer.ExecRunner{}
@@ -100,25 +104,27 @@ func main() {
 		return
 	}
 
-	// Low-resource-host advisory (CD-INSTALLER-LOW-RESOURCE-HOST-ADVISORY):
-	// Windows + <=16GB RAM + no dedicated GPU is a poor fit for running
-	// gpt-oss:20b locally via Ollama. Detection failures/non-Windows hosts
-	// always report degraded=false — this never blocks or slows down a
-	// healthy install.
+	// Cross-platform low-resource host detection (no-GPU / <=24GB RAM on Linux/Windows/macOS Intel,
+	// <=16GB unified RAM on Apple Silicon). Never forces local Ollama when unsuitable.
 	degraded, lowResourceReason := installer.DetectLowResourceHost(runner)
-	if degraded && *assumeYes {
-		// --yes can't prompt for an Ollama Cloud API key interactively.
-		// Respect a credential the user already placed manually (e.g. for a
-		// re-run or a provisioning script that wrote it ahead of time);
-		// otherwise the safe default is to skip local Ollama entirely and
-		// rely on the claude-cli headless fallback everywhere Ollama would
-		// have been used.
-		if existingKey, _, existingKeyErr := installer.ReadOllamaCloudCredential(destDir); existingKeyErr == nil {
-			cfg.OllamaCloudAPIKey = existingKey
+	if existingKey, _, existingKeyErr := installer.ReadOllamaCloudCredential(destDir); existingKeyErr == nil {
+		cfg.OllamaCloudAPIKey = existingKey
+	}
+
+	if *assumeYes {
+		resolved, reason := installer.ResolveAutoAIProvider(cfg, runner, degraded)
+		if resolved != "" {
+			cfg.AIProvider = resolved
+			if resolved != "ollama" {
+				cfg.SkipLocalOllama = true
+			}
+			fmt.Printf("[ukar] AI provider: %s (%s)\n", resolved, reason)
 		} else {
 			cfg.SkipLocalOllama = true
-			fmt.Printf(i18n.T(i18n.KeyLowResourceYesModeWarning)+"\n", lowResourceReason, destDir)
+			fmt.Printf(i18n.T(i18n.KeyAIProviderAutoSkippedWarning)+"\n", lowResourceReason)
 		}
+	} else if cfg.AIProvider != "" && cfg.AIProvider != "auto" && cfg.AIProvider != "ollama" {
+		cfg.SkipLocalOllama = true
 	}
 
 	deps := installer.BuildPlan(cfg, runner)
@@ -127,11 +133,6 @@ func main() {
 	}
 
 	if *assumeYes {
-		// Unattended mode: the CLI question is answered by --cli (default
-		// claude). Honors the plan's defaults — every missing dependency BuildPlan
-		// pre-selected, which includes the background service
-		// (CD-INSTALLER-AUTOSTART-SERVICE-DEFAULT) but never JRE, the one
-		// genuinely optional extra that still needs explicit wizard approval.
 		var all []installer.Dependency
 		for _, d := range installer.FilterByCLITarget(deps, cfg.CLITarget) {
 			if !d.Installed && d.Selected {
@@ -142,16 +143,15 @@ func main() {
 			fmt.Fprintf(os.Stderr, i18n.T(i18n.KeyErrorPrefix), err)
 			os.Exit(1)
 		}
-		// --yes is unattended — never remove sourceDir without someone there
-		// to confirm it (AC3). It just stays around; nothing breaks from
-		// that, it's only extra disk space.
 		return
 	}
 
 	rebuildDeps := func(c installer.Config) []installer.Dependency {
 		return installer.BuildPlan(c, runner)
 	}
-	m := tui.New(cfg, deps, builder, lowResourceReason, rebuildDeps)
+	promptAIProvider := (cfg.AIProvider == "" || cfg.AIProvider == "auto") &&
+		(degraded || installer.DetectAvailableLocalAI(runner) == "")
+	m := tui.New(cfg, deps, builder, lowResourceReason, promptAIProvider, rebuildDeps)
 	p := tea.NewProgram(m, tea.WithAltScreen())
 	final, err := p.Run()
 	if err != nil {

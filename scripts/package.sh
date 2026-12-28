@@ -179,6 +179,7 @@ assemble() {
     "scripts/lib/ukar-a2a-inbox.js"
     "scripts/lib/harness-templates.js"
     "scripts/lib/pg-bootstrap.sh"
+    "scripts/lib/ai-provider.sh"
   )
   # OpenCode governance plugin — registered into ~/.config/opencode/plugins/ by
   # register_opencode_plugin() (CD-INSTALLER-GOVERNANCE-OPENCODE-PARITY).

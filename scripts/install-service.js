@@ -60,12 +60,14 @@ function resolveEnv() {
   // service env stays clean and ukar-core falls back to its own local defaults
   // (CD-INSTALL-OLLAMA-TIER-CONFIG).
   for (const k of [
-    'UKAR_AI_PROVIDER',
+    'UKAR_AI_PROVIDER', 'UKAR_AI_PROVIDERS_PATH', 'UKAR_AI_CONFIG_PATH',
+    'OLLAMA_API_KEY', 'OPENCODE_API_KEY', 'XAI_API_KEY', 'GEMINI_API_KEY', 'OPENROUTER_API_KEY',
+    'UKAR_AI_ROLE_EMBED_PROVIDER', 'UKAR_AI_ROLE_EMBED_MODEL',
     'OLLAMA_EMBED_MODEL', 'OLLAMA_SIMPLE_MODEL', 'OLLAMA_REASONING_MODEL', 'OLLAMA_DEDUP_TRIAGE_MODEL',
     'MAGNITUDE_URL', 'MAGNITUDE_API_KEY', 'MAGNITUDE_MODEL', 'MAGNITUDE_SIMPLE_MODEL',
     'MAGNITUDE_REASONING_MODEL', 'MAGNITUDE_SUMMARY_MODEL', 'MAGNITUDE_EMBED_MODEL',
     'MAGNITUDE_REASONING_EFFORT', 'MAGNITUDE_SIMPLE_REASONING_EFFORT',
-    'TIPITI_BIN', 'UKAR_AI_PROVIDERS_PATH',
+    'TIPITI_BIN',
   ]) {
     if (process.env[k]) env[k] = process.env[k];
   }
@@ -405,7 +407,7 @@ function createInstaller(p) {
 // binary resolution needs a no-side-effect unit test — main() below always
 // has real side effects (launchd/systemd/Task Scheduler registration), so it
 // stays guarded to run only when this file is the actual CLI entrypoint.
-export { resolveBinaryPath };
+export { resolveBinaryPath, resolveEnv };
 
 function main() {
   loadUkarEnvFile();

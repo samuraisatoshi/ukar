@@ -53,7 +53,7 @@ func startOllama(r Runner) error {
 	return fmt.Errorf(i18n.T(i18n.KeyOllamaNotRespondingTemplate), ollamaURL)
 }
 
-func ollamaResponds(timeout time.Duration) bool {
+var ollamaResponds = func(timeout time.Duration) bool {
 	client := &http.Client{Timeout: timeout}
 	resp, err := client.Get(ollamaURL + "/api/tags")
 	if err != nil {

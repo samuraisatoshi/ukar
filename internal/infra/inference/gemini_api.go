@@ -1,0 +1,262 @@
+package inference
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"time"
+
+	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
+)
+
+const defaultGeminiBaseURL = "https://generativelanguage.googleapis.com"
+
+// GeminiAPIInference calls Google Gemini's native generateContent endpoint with x-goog-api-key.
+type GeminiAPIInference struct {
+	providerName string
+	baseURL      string
+	apiKeyEnv    string
+	model        string
+	httpClient   *http.Client
+}
+
+var _ domaininference.LocalInference = (*GeminiAPIInference)(nil)
+
+// NewGeminiAPIInference creates a native Gemini API adapter.
+func NewGeminiAPIInference(providerName string, prov domaininference.ProviderConfig, model string) *GeminiAPIInference {
+	base := strings.TrimRight(strings.TrimSpace(prov.BaseURL), "/")
+	if base == "" {
+		base = defaultGeminiBaseURL
+	}
+	keyEnv := strings.TrimSpace(prov.APIKeyEnv)
+	if keyEnv == "" {
+		keyEnv = "GEMINI_API_KEY"
+	}
+	timeout := 120 * time.Second
+	if prov.TimeoutSec > 0 {
+		timeout = time.Duration(prov.TimeoutSec) * time.Second
+	}
+	return &GeminiAPIInference{
+		providerName: providerName,
+		baseURL:      base,
+		apiKeyEnv:    keyEnv,
+		model:        strings.TrimSpace(model),
+		httpClient:   &http.Client{Timeout: timeout},
+	}
+}
+
+func (c *GeminiAPIInference) Complete(ctx context.Context, req domaininference.CompletionRequest) (string, error) {
+	if strings.TrimSpace(req.Prompt) == "" {
+		return "", domaininference.ErrEmptyInput
+	}
+	model := strings.TrimSpace(req.Model)
+	if model == "" {
+		model = c.model
+	}
+	if model == "" {
+		return "", fmt.Errorf("%w: provider %q has no model", domaininference.ErrNotConfigured, c.providerName)
+	}
+	apiKey := strings.TrimSpace(os.Getenv(c.apiKeyEnv))
+	if apiKey == "" {
+		return "", fmt.Errorf("%w: provider %q requires env %s", domaininference.ErrNotConfigured, c.providerName, c.apiKeyEnv)
+	}
+	endpoint := geminiEndpoint(c.baseURL, model, "generateContent")
+	return doGeminiGenerate(ctx, c.httpClient, c.providerName, endpoint, apiKey, req)
+}
+
+func geminiEndpoint(base, model, action string) string {
+	b := strings.TrimRight(strings.TrimSpace(base), "/")
+	if strings.HasSuffix(b, "/v1") || strings.HasSuffix(b, "/v1beta") {
+		return fmt.Sprintf("%s/models/%s:%s", b, url.PathEscape(model), action)
+	}
+	return fmt.Sprintf("%s/v1beta/models/%s:%s", b, url.PathEscape(model), action)
+}
+
+func doGeminiGenerate(ctx context.Context, hc *http.Client, providerName, endpoint, apiKey string, req domaininference.CompletionRequest) (string, error) {
+	payload := map[string]any{
+		"contents": []map[string]any{
+			{"role": "user", "parts": []map[string]string{{"text": req.Prompt}}},
+		},
+	}
+	if sys := strings.TrimSpace(req.System); sys != "" {
+		payload["systemInstruction"] = map[string]any{
+			"parts": []map[string]string{{"text": sys}},
+		}
+	}
+	genCfg := map[string]any{}
+	if req.MaxTokens > 0 {
+		genCfg["maxOutputTokens"] = req.MaxTokens
+	}
+	if req.Temperature != nil {
+		genCfg["temperature"] = *req.Temperature
+	}
+	if req.TopP != nil {
+		genCfg["topP"] = *req.TopP
+	}
+	if req.TopK != nil {
+		genCfg["topK"] = *req.TopK
+	}
+	if len(genCfg) > 0 {
+		payload["generationConfig"] = genCfg
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return "", err
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	if err != nil {
+		return "", maskSecretErr(err, apiKey)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	if apiKey != "" {
+		httpReq.Header.Set("x-goog-api-key", apiKey)
+	}
+	resp, err := hc.Do(httpReq)
+	if err != nil {
+		return "", fmt.Errorf("provider %q request failed: %s", providerName, maskSecret(err.Error(), apiKey))
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
+	if err != nil {
+		return "", err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return "", fmt.Errorf("provider %q returned HTTP %d: %s", providerName, resp.StatusCode, maskSecret(strings.TrimSpace(string(body)), apiKey))
+	}
+	var out struct {
+		Candidates []struct {
+			Content struct {
+				Parts []struct {
+					Text string `json:"text"`
+				} `json:"parts"`
+			} `json:"content"`
+		} `json:"candidates"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return "", fmt.Errorf("provider %q decode gemini response: %w", providerName, err)
+	}
+	if len(out.Candidates) == 0 {
+		return "", fmt.Errorf("provider %q returned empty candidates", providerName)
+	}
+	var parts []string
+	for _, p := range out.Candidates[0].Content.Parts {
+		if p.Text != "" {
+			parts = append(parts, p.Text)
+		}
+	}
+	if len(parts) == 0 {
+		return "", fmt.Errorf("provider %q returned empty candidate text", providerName)
+	}
+	return strings.Join(parts, ""), nil
+}
+
+// GeminiAPIEmbedder implements domaininference.Embedder via Gemini's embedContent API.
+type GeminiAPIEmbedder struct {
+	providerName string
+	baseURL      string
+	apiKeyEnv    string
+	model        string
+	httpClient   *http.Client
+}
+
+var _ domaininference.Embedder = (*GeminiAPIEmbedder)(nil)
+
+// NewGeminiAPIEmbedder creates a native Gemini API embedder.
+func NewGeminiAPIEmbedder(providerName string, prov domaininference.ProviderConfig, model string) *GeminiAPIEmbedder {
+	base := strings.TrimRight(strings.TrimSpace(prov.BaseURL), "/")
+	if base == "" {
+		base = defaultGeminiBaseURL
+	}
+	keyEnv := strings.TrimSpace(prov.APIKeyEnv)
+	if keyEnv == "" {
+		keyEnv = "GEMINI_API_KEY"
+	}
+	timeout := 120 * time.Second
+	if prov.TimeoutSec > 0 {
+		timeout = time.Duration(prov.TimeoutSec) * time.Second
+	}
+	return &GeminiAPIEmbedder{
+		providerName: providerName,
+		baseURL:      base,
+		apiKeyEnv:    keyEnv,
+		model:        strings.TrimSpace(model),
+		httpClient:   &http.Client{Timeout: timeout},
+	}
+}
+
+func (e *GeminiAPIEmbedder) Dimensions() int { return 768 }
+
+func (e *GeminiAPIEmbedder) Embed(ctx context.Context, text string) ([]float32, error) {
+	if text == "" {
+		return nil, domaininference.ErrEmptyInput
+	}
+	if e.model == "" {
+		return nil, fmt.Errorf("%w: provider %q has no embed model", domaininference.ErrNotConfigured, e.providerName)
+	}
+	apiKey := strings.TrimSpace(os.Getenv(e.apiKeyEnv))
+	if apiKey == "" {
+		return nil, fmt.Errorf("%w: provider %q requires env %s", domaininference.ErrNotConfigured, e.providerName, e.apiKeyEnv)
+	}
+	endpoint := geminiEndpoint(e.baseURL, e.model, "embedContent")
+	payload := map[string]any{
+		"content": map[string]any{
+			"parts": []map[string]string{{"text": text}},
+		},
+	}
+	raw, err := json.Marshal(payload)
+	if err != nil {
+		return nil, err
+	}
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+	if err != nil {
+		return nil, maskSecretErr(err, apiKey)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("x-goog-api-key", apiKey)
+	resp, err := e.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("provider %q embed failed: %s", e.providerName, maskSecret(err.Error(), apiKey))
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
+	if err != nil {
+		return nil, err
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return nil, fmt.Errorf("provider %q embed HTTP %d: %s", e.providerName, resp.StatusCode, maskSecret(strings.TrimSpace(string(body)), apiKey))
+	}
+	var out struct {
+		Embedding struct {
+			Values []float32 `json:"values"`
+		} `json:"embedding"`
+	}
+	if err := json.Unmarshal(body, &out); err != nil {
+		return nil, fmt.Errorf("provider %q decode embed response: %w", e.providerName, err)
+	}
+	if len(out.Embedding.Values) == 0 {
+		return nil, fmt.Errorf("provider %q returned empty embedding values", e.providerName)
+	}
+	return out.Embedding.Values, nil
+}
+
+func (e *GeminiAPIEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][]float32, error) {
+	if len(texts) == 0 {
+		return nil, nil
+	}
+	vecs := make([][]float32, 0, len(texts))
+	for _, t := range texts {
+		v, err := e.Embed(ctx, t)
+		if err != nil {
+			return nil, err
+		}
+		vecs = append(vecs, v)
+	}
+	return vecs, nil
+}
+

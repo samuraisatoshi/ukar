@@ -29,18 +29,13 @@ type StepDef struct {
 	Action func() (string, error)
 }
 
-// StepBuilder turns the approved dependency selection + the wizard's final
-// Config (CLITarget plus whatever the low-resource-host advisory set on
-// SkipLocalOllama/OllamaCloudAPIKey) into execution steps. Takes the full
-// Config, not just CLITarget, so steps like SetupEnv see the advisory's
-// choice — that choice lives in m.cfg, updated mid-run, not in whatever
-// Config the caller passed to New (CD-INSTALLER-LOW-RESOURCE-HOST-ADVISORY).
+// StepBuilder turns the approved dependency selection + final Config into execution steps.
 type StepBuilder func(selected []installer.Dependency, cfg installer.Config) []StepDef
 
 const (
 	phaseCLI = iota
-	phaseLowResourceAdvisory
-	phaseOllamaCloudKey
+	phaseAIProvider
+	phaseProviderAPIKey
 	phaseSelect
 	phaseRun
 )
@@ -51,9 +46,6 @@ type cliOption struct {
 	detail string
 }
 
-// cliOptions are the wizard's first question: which CLI(s) the user works
-// with. A function, not a package var — it must read i18n.T() after main()
-// has set the locale, not at package-init time (before SetLocale runs).
 func cliOptions() []cliOption {
 	return []cliOption{
 		{"claude", "Claude Code", i18n.T(i18n.KeyTuiCLIOptClaudeDetail)},
@@ -64,11 +56,7 @@ func cliOptions() []cliOption {
 	}
 }
 
-// RebuildDepsFunc rebuilds the full dependency plan for cfg — used to refresh
-// the plan after the low-resource-host advisory changes cfg.SkipLocalOllama
-// or cfg.OllamaCloudAPIKey (CD-INSTALLER-LOW-RESOURCE-HOST-ADVISORY), since
-// that plan was already built once, before the advisory ran, with neither
-// field set.
+// RebuildDepsFunc rebuilds the dependency plan after AI provider selection mutates cfg.
 type RebuildDepsFunc func(cfg installer.Config) []installer.Dependency
 
 type Model struct {
@@ -89,22 +77,17 @@ type Model struct {
 	quitting    bool
 	done        bool
 
-	// Low-resource-host advisory (CD-INSTALLER-LOW-RESOURCE-HOST-ADVISORY).
-	// lowResourceReason == "" means the caller's own DetectLowResourceHost
-	// check found nothing to warn about — the advisory phase is skipped
-	// entirely and the wizard behaves exactly as it did before this card.
+	// AI provider selection state (shown when low-resource host OR no local AI detected).
+	promptAIProvider  bool
 	lowResourceReason string
 	advisoryCursor    int
+	selectedAI        installer.AIProviderOption
 	cloudKeyInput     textinput.Model
 	cloudKeyErr       string
 }
 
-// New creates the wizard: the CLI question, then (only when lowResourceReason
-// is non-empty) the low-resource-host advisory, then an approval checklist
-// over deps, then the step runner over buildSteps(selection, cliTarget).
-// rebuildDeps is only called if the advisory phase actually runs; pass nil
-// when lowResourceReason is "".
-func New(cfg installer.Config, deps []installer.Dependency, buildSteps StepBuilder, lowResourceReason string, rebuildDeps RebuildDepsFunc) Model {
+// New creates the wizard: CLI question -> (optional) AI provider picker -> dependency checklist -> runner.
+func New(cfg installer.Config, deps []installer.Dependency, buildSteps StepBuilder, lowResourceReason string, promptAIProvider bool, rebuildDeps RebuildDepsFunc) Model {
 	s := spinner.New()
 	s.Spinner = spinner.Dot
 
@@ -115,7 +98,7 @@ func New(cfg installer.Config, deps []installer.Dependency, buildSteps StepBuild
 		}
 	}
 
-	m := Model{
+	return Model{
 		cfg:               cfg,
 		allDeps:           deps,
 		buildSteps:        buildSteps,
@@ -125,14 +108,10 @@ func New(cfg installer.Config, deps []installer.Dependency, buildSteps StepBuild
 		spinner:           s,
 		width:             80,
 		lowResourceReason: lowResourceReason,
+		promptAIProvider:  promptAIProvider,
 	}
-	return m
 }
 
-// refreshDeps rebuilds m.allDeps/m.deps from the current m.cfg via
-// rebuildDeps — called after the advisory phase mutates cfg.SkipLocalOllama
-// or cfg.OllamaCloudAPIKey, since the deps passed into New were built before
-// that choice existed.
 func (m *Model) refreshDeps() {
 	if m.rebuildDeps == nil {
 		return
@@ -141,14 +120,11 @@ func (m *Model) refreshDeps() {
 	m.deps = installer.FilterByCLITarget(append([]installer.Dependency(nil), m.allDeps...), m.cliTarget)
 }
 
-// Config returns the wizard's current configuration, including any
-// SkipLocalOllama/OllamaCloudAPIKey choice made in the low-resource-host
-// advisory — callers (main.go) read this back after p.Run() returns to know
-// which cfg the executed steps actually ran under.
+// Config returns the wizard's final configuration including AI provider selection.
 func (m Model) Config() installer.Config { return m.cfg }
 
 func (m Model) Init() tea.Cmd {
-	return nil // the wizard always opens on the CLI question
+	return nil
 }
 
 func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
@@ -157,10 +133,10 @@ func (m Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch m.phase {
 		case phaseCLI:
 			return m.updateCLI(msg)
-		case phaseLowResourceAdvisory:
-			return m.updateLowResourceAdvisory(msg)
-		case phaseOllamaCloudKey:
-			return m.updateOllamaCloudKey(msg)
+		case phaseAIProvider:
+			return m.updateAIProvider(msg)
+		case phaseProviderAPIKey:
+			return m.updateProviderAPIKey(msg)
 		case phaseSelect:
 			return m.updateSelect(msg)
 		}
@@ -207,18 +183,17 @@ func (m Model) View() string {
 	if m.phase == phaseCLI {
 		return m.viewCLI()
 	}
-	if m.phase == phaseLowResourceAdvisory {
-		return m.viewLowResourceAdvisory()
+	if m.phase == phaseAIProvider {
+		return m.viewAIProvider()
 	}
-	if m.phase == phaseOllamaCloudKey {
-		return m.viewOllamaCloudKey()
+	if m.phase == phaseProviderAPIKey {
+		return m.viewProviderAPIKey()
 	}
 	if m.phase == phaseSelect {
 		return m.viewSelect()
 	}
 
 	var b strings.Builder
-
 	b.WriteString(styleTitle.Render(i18n.T(i18n.KeyTuiTitle)) + "\n")
 	b.WriteString(styleSection.Render(fmt.Sprintf(i18n.T(i18n.KeyTuiInstallDirTemplate), m.cfg.UKARDir)) + "\n\n")
 
@@ -243,7 +218,6 @@ func (m Model) View() string {
 		}
 
 		b.WriteString(fmt.Sprintf("  %s  %s\n", icon, line))
-
 		if step.detail != "" && (step.status == installer.StatusDone || step.status == installer.StatusFailed) {
 			prefix := styleDetail
 			if step.status == installer.StatusFailed {
@@ -251,14 +225,12 @@ func (m Model) View() string {
 			}
 			b.WriteString(prefix.Render(step.detail) + "\n")
 		}
-
 		if i == m.current && step.status == installer.StatusRunning {
 			_ = step
 		}
 	}
 
 	b.WriteString("\n")
-
 	if m.done {
 		failed := 0
 		for _, s := range m.steps {
@@ -278,7 +250,6 @@ func (m Model) View() string {
 	} else {
 		b.WriteString(styleKey.Render(i18n.T(i18n.KeyTuiQuitHint)) + "\n")
 	}
-
 	return b.String()
 }
 

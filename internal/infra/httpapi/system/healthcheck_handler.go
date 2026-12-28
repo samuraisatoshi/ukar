@@ -48,11 +48,25 @@ type HealthcheckResponse struct {
 
 // HealthcheckHandlers exposes GET /tools/healthcheck.
 type HealthcheckHandlers struct {
-	ollamaURL    string
-	version      string
-	execPathFn   func() (string, error)
-	pluginProber extplugin.ProbePort
-	tipitiProber func(context.Context) portability.ProbeResult
+	ollamaURL          string
+	version            string
+	execPathFn         func() (string, error)
+	pluginProber       extplugin.ProbePort
+	tipitiProber       func(context.Context) portability.ProbeResult
+	aiProviderProber   func(context.Context) HealthStatus
+	activeProviderName func() string
+}
+
+// WithAIProviderProber injects a config-driven active AI provider health probe.
+func (h *HealthcheckHandlers) WithAIProviderProber(fn func(context.Context) HealthStatus) *HealthcheckHandlers {
+	h.aiProviderProber = fn
+	return h
+}
+
+// WithActiveProviderName injects the resolver returning the effective AI provider name.
+func (h *HealthcheckHandlers) WithActiveProviderName(fn func() string) *HealthcheckHandlers {
+	h.activeProviderName = fn
+	return h
 }
 
 // WithTipitiProber overrides the default Tipiti CLI readiness probe.
@@ -94,14 +108,28 @@ func (h *HealthcheckHandlers) handle(w http.ResponseWriter, r *http.Request) {
 		fn   func(context.Context) HealthStatus
 	}
 
+	activeProv := ""
+	if h.activeProviderName != nil {
+		activeProv = strings.TrimSpace(h.activeProviderName())
+	}
+	ollamaProbe := h.probeOllama
+	if activeProv != "" && !strings.EqualFold(activeProv, "ollama") && strings.TrimSpace(os.Getenv("OLLAMA_URL")) == "" {
+		ollamaProbe = func(_ context.Context) HealthStatus {
+			return HealthStatus{Status: "ok", Detail: fmt.Sprintf("skipped (active provider: %s)", activeProv)}
+		}
+	}
+
 	probes := []namedProbe{
 		{"daemon", h.probeDaemon},
 		{"pg", h.probePG},
-		{"ollama", h.probeOllama},
+		{"ollama", ollamaProbe},
 		{"mcp", h.probeMCP},
 		{"broker", h.probeBroker},
 		{"lsp_servers", h.probeLSPServers},
 		{"tipiti", h.probeTipiti},
+	}
+	if h.aiProviderProber != nil {
+		probes = append(probes, namedProbe{"ai_provider", h.aiProviderProber})
 	}
 	if strings.TrimSpace(os.Getenv("MAGNITUDE_URL")) != "" || strings.EqualFold(strings.TrimSpace(os.Getenv("UKAR_AI_PROVIDER")), "magnitude") {
 		probes = append(probes, namedProbe{"magnitude", h.probeMagnitude})

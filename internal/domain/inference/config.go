@@ -9,7 +9,11 @@ import (
 // Provider kinds supported generically without hardcoding vendor model names.
 const (
 	ProviderOllama       = "ollama"
+	ProviderOllamaCloud  = "ollama_cloud"
 	ProviderOpenAICompat = "openai_compat"
+	ProviderXAIResponses = "xai_responses"
+	ProviderOpenCodeZen  = "opencode_zen"
+	ProviderGeminiAPI    = "gemini_api"
 	ProviderCLIHeadless  = "cli_headless"
 )
 
@@ -42,9 +46,13 @@ type ProviderConfig struct {
 	BaseURL         string   `yaml:"base_url,omitempty"`
 	APIKeyEnv       string   `yaml:"api_key_env,omitempty"`
 	APIKey          string   `yaml:"api_key,omitempty"` // rejected by Validate(); never allowed inline
+	Protocol        string   `yaml:"protocol,omitempty"`
 	Command         string   `yaml:"command,omitempty"`
 	Args            []string `yaml:"args,omitempty"`
 	ModelFlag       string   `yaml:"model_flag,omitempty"`
+	SystemFlag      string   `yaml:"system_flag,omitempty"`
+	PromptMode      string   `yaml:"prompt_mode,omitempty"`
+	DefaultModel    string   `yaml:"default_model,omitempty"`
 	KeepAlive       string   `yaml:"keep_alive,omitempty"`
 	TimeoutSec      int      `yaml:"timeout_sec,omitempty"`
 	ReasoningEffort string   `yaml:"reasoning_effort,omitempty"`
@@ -81,13 +89,29 @@ func (c AIConfig) Validate() error {
 		if strings.TrimSpace(p.APIKey) != "" {
 			return fmt.Errorf("%w: provider %q", ErrInlineSecret, name)
 		}
-		switch strings.ToLower(strings.TrimSpace(p.Kind)) {
-		case ProviderOllama, ProviderOpenAICompat, ProviderCLIHeadless:
+		kind := strings.ToLower(strings.TrimSpace(p.Kind))
+		switch kind {
+		case ProviderOllama, ProviderOllamaCloud, ProviderOpenAICompat,
+			ProviderXAIResponses, ProviderOpenCodeZen, ProviderGeminiAPI, ProviderCLIHeadless:
 		default:
 			return fmt.Errorf("%w: provider %q has invalid kind %q", ErrUnknownProvider, name, p.Kind)
 		}
-		if strings.EqualFold(strings.TrimSpace(p.Kind), ProviderCLIHeadless) && strings.TrimSpace(p.Command) == "" {
-			return fmt.Errorf("%w: cli_headless provider %q requires command", ErrNotConfigured, name)
+		if kind == ProviderCLIHeadless {
+			if strings.TrimSpace(p.Command) == "" {
+				return fmt.Errorf("%w: cli_headless provider %q requires command", ErrNotConfigured, name)
+			}
+			switch strings.ToLower(strings.TrimSpace(p.PromptMode)) {
+			case "", "stdin", "arg":
+			default:
+				return fmt.Errorf("%w: cli_headless provider %q has invalid prompt_mode %q", ErrNotConfigured, name, p.PromptMode)
+			}
+		}
+		if kind == ProviderOpenCodeZen {
+			switch strings.ToLower(strings.TrimSpace(p.Protocol)) {
+			case "", "auto", "openai_compat", "openai_responses", "anthropic_messages", "gemini_api":
+			default:
+				return fmt.Errorf("%w: opencode_zen provider %q has invalid protocol %q", ErrUnknownProvider, name, p.Protocol)
+			}
 		}
 	}
 	if def := strings.TrimSpace(c.DefaultProvider); def != "" {
@@ -136,11 +160,23 @@ func (c AIConfig) Resolve(role string, getenv func(string) string) (ResolvedRole
 		return ResolvedRole{}, fmt.Errorf("%w: %q for role %q (define it in config/ai-providers.yaml)", ErrUnknownProvider, providerName, roleKey)
 	}
 
-	// 2. Resolve model: role env -> legacy provider-specific env -> role YAML.
+	// 2. Resolve model: role env -> legacy provider-specific env -> role YAML (when provider matches) -> provider default_model.
+	// When UKAR_AI_PROVIDER switches away from rc.Provider, prefer prov.DefaultModel so we never send
+	// a local Ollama tag to a remote protocol endpoint.
+	roleProvider := strings.TrimSpace(rc.Provider)
+	roleModel := strings.TrimSpace(rc.Model)
+	provDefault := strings.TrimSpace(prov.DefaultModel)
+	switchedProvider := roleProvider != "" && !strings.EqualFold(roleProvider, providerName)
+	var fallbackModel string
+	if switchedProvider {
+		fallbackModel = firstNonEmpty(provDefault, roleModel)
+	} else {
+		fallbackModel = firstNonEmpty(roleModel, provDefault)
+	}
 	model := firstNonEmpty(
 		strings.TrimSpace(getenv("UKAR_AI_ROLE_"+roleEnv+"_MODEL")),
 		legacyEnvModel(roleKey, prov.Kind, getenv),
-		strings.TrimSpace(rc.Model),
+		fallbackModel,
 	)
 	if model == "" {
 		return ResolvedRole{}, fmt.Errorf("%w: role %q has no model (set roles.%s.model in config/ai-providers.yaml or UKAR_AI_ROLE_%s_MODEL)", ErrNotConfigured, roleKey, roleKey, roleEnv)
@@ -159,20 +195,27 @@ func (c AIConfig) Resolve(role string, getenv func(string) string) (ResolvedRole
 		}
 	}
 
-	// 4. Optional base URL override for standard Ollama/Magnitude env vars.
-	if prov.Kind == ProviderOllama {
+	// 4. Optional base URL override for standard Ollama / Ollama Cloud / Magnitude env vars.
+	switch strings.ToLower(strings.TrimSpace(prov.Kind)) {
+	case ProviderOllama:
 		if u := strings.TrimSpace(getenv("OLLAMA_URL")); u != "" {
 			prov.BaseURL = u
 		}
 		if ka := strings.TrimSpace(getenv("OLLAMA_KEEP_ALIVE")); ka != "" {
 			prov.KeepAlive = ka
 		}
-	} else if prov.Kind == ProviderOpenAICompat && strings.EqualFold(providerName, "magnitude") {
-		if u := strings.TrimSpace(getenv("MAGNITUDE_URL")); u != "" {
+	case ProviderOllamaCloud:
+		if u := firstNonEmpty(strings.TrimSpace(getenv("OLLAMA_CLOUD_URL")), strings.TrimSpace(getenv("UKAR_OLLAMA_CLOUD_URL"))); u != "" {
 			prov.BaseURL = u
 		}
-		if eff := strings.TrimSpace(getenv("MAGNITUDE_REASONING_EFFORT")); eff != "" {
-			prov.ReasoningEffort = eff
+	case ProviderOpenAICompat:
+		if strings.EqualFold(providerName, "magnitude") {
+			if u := strings.TrimSpace(getenv("MAGNITUDE_URL")); u != "" {
+				prov.BaseURL = u
+			}
+			if eff := strings.TrimSpace(getenv("MAGNITUDE_REASONING_EFFORT")); eff != "" {
+				prov.ReasoningEffort = eff
+			}
 		}
 	}
 

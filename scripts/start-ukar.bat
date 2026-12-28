@@ -22,7 +22,11 @@ if not defined HANDOFF_BASE_PATH set "HANDOFF_BASE_PATH=%PROJECT_ROOT%\.ukar\han
 if not defined GRADLE_BASE_PATH set "GRADLE_BASE_PATH=%PROJECT_ROOT%\.ukar\gradle"
 if not defined FILE_BASE_PATH set "FILE_BASE_PATH=%PROJECT_ROOT%"
 if not defined UKAR_ANALYZE_BASE set "UKAR_ANALYZE_BASE=%FILE_BASE_PATH%"
-if not defined OLLAMA_URL set "OLLAMA_URL=http://localhost:11434"
+if not defined UKAR_AI_PROVIDERS_PATH if exist "%USERPROFILE%\.ukar\ai-providers.yaml" set "UKAR_AI_PROVIDERS_PATH=%USERPROFILE%\.ukar\ai-providers.yaml"
+if not defined OLLAMA_URL (
+  if not defined UKAR_AI_PROVIDER set "OLLAMA_URL=http://localhost:11434"
+  if /i "%UKAR_AI_PROVIDER%"=="ollama" set "OLLAMA_URL=http://localhost:11434"
+)
 if not defined UKAR_AGENTS_PATH set "UKAR_AGENTS_PATH=%PROJECT_ROOT%\ukar-agents.yaml"
 if not defined WORKTREE_BASE_PATH set "WORKTREE_BASE_PATH=%PROJECT_ROOT%\.claude\worktrees"
 if not defined REPO_ROOT set "REPO_ROOT=%PROJECT_ROOT%"

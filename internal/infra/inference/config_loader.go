@@ -15,9 +15,7 @@ import (
 const defaultAIProvidersRelPath = "config/ai-providers.yaml"
 
 // LoadAIConfig reads and validates the declarative AI providers YAML.
-// Search order: explicit path -> $UKAR_AI_CONFIG_PATH -> ./config/ai-providers.yaml
-// -> $REPO_ROOT/config/ai-providers.yaml. If no file exists, returns an empty
-// AIConfig so callers fail closed with ErrNotConfigured instead of hardcoding.
+// If no file exists, returns an empty AIConfig so callers fail closed with ErrNotConfigured.
 func LoadAIConfig(explicitPath string) (domaininference.AIConfig, error) {
 	path := resolveAIConfigPath(explicitPath)
 	if path == "" {
@@ -40,12 +38,27 @@ func LoadAIConfig(explicitPath string) (domaininference.AIConfig, error) {
 	return cfg, nil
 }
 
+// ResolveAIConfigPath returns the active AI providers YAML path using the canonical search order:
+// explicit -> $UKAR_AI_PROVIDERS_PATH -> $UKAR_AI_CONFIG_PATH -> ~/.ukar/ai-providers.yaml
+// -> ./config/ai-providers.yaml -> $REPO_ROOT/config/ai-providers.yaml.
+func ResolveAIConfigPath() string {
+	return resolveAIConfigPath("")
+}
+
 func resolveAIConfigPath(explicit string) string {
 	if p := strings.TrimSpace(explicit); p != "" {
 		return p
 	}
-	if p := strings.TrimSpace(os.Getenv("UKAR_AI_CONFIG_PATH")); p != "" {
-		return p
+	for _, envKey := range []string{"UKAR_AI_PROVIDERS_PATH", "UKAR_AI_CONFIG_PATH"} {
+		if p := strings.TrimSpace(os.Getenv(envKey)); p != "" {
+			return p
+		}
+	}
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		cand := filepath.Join(home, ".ukar", "ai-providers.yaml")
+		if _, err := os.Stat(cand); err == nil {
+			return cand
+		}
 	}
 	if _, err := os.Stat(defaultAIProvidersRelPath); err == nil {
 		return defaultAIProvidersRelPath
@@ -58,3 +71,4 @@ func resolveAIConfigPath(explicit string) string {
 	}
 	return ""
 }
+
