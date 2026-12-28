@@ -22,8 +22,9 @@ Ukar runs locally across macOS, Linux (including ARM64), and Windows.
 - [Bootstrap](/Bootstrap) — Differences between the three Ukar concepts named "bootstrap".
 
 ### Software Factory, Swarm & Comparisons
+- [Ontology-Memory-and-Drift](/Ontology-Memory-and-Drift) — Closed-loop domain ontology linking rules, invariants, ADRs, specs, and code with SHA-256 drift detection and auto-injected `≤ 500`-token briefs.
 - [Software-Factory-Swarm](/Software-Factory-Swarm) — Run a governed multi-runtime software factory with Parabok, isolated worktrees, local zero-key models, and Grok Bots.
-- [Comparison-pstack](/Comparison-pstack) — Side-by-side technique evaluation of Ukar vs. `pstack` (Kanban FSM, formal specs, DDD/540 LOC, Parabok vs. `/arena`, and autonomous bots).
+- [Comparison-pstack](/Comparison-pstack) — Side-by-side 8-pillar evaluation of Ukar vs. `pstack` (Kanban FSM, Ontology, formal specs, DDD/540 LOC, Parabok vs. `/arena`, and autonomous bots).
 - [Multi-MCP](/Multi-MCP) — Focused MCP servers over one core and their tool groups.
 - [A2A](/A2A) — Agent-to-agent identity, liveness, compact `UAP/1` messaging, and trust.
 - [Remote-Tailscale-MCP](/Remote-Tailscale-MCP) — Exposing `/mcp/v1/stream` securely to remote bots.

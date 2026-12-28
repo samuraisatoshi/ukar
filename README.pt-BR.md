@@ -29,7 +29,7 @@ Serve tanto para quem está começando (dev júnior ou *vibe coder*) quanto para
 | Quem | A Dor do Dia a Dia | Como o Ukar Ajuda |
 | --- | --- | --- |
 | **Devs Juniores** | *"Minha IA reescreveu 15 arquivos de uma vez e quebrou o build."* | O trabalho segue **cards e checkpoints**: o agente mapeia o código primeiro, mexe só na tarefa ativa e prova os testes antes de fechar. |
-| **Vibe Coders** | *"A cada chat novo a IA esquece o que decidimos ontem."* | **Memória persistente por workspace:** decisões, regras, dicas e o quadro sobrevivem entre sessões, reinícios e agentes diferentes. |
+| **Vibe Coders** | *"A cada chat novo a IA esquece o que decidimos ontem."* | **Ontologia viva + memória por workspace:** briefs de `≤ 500` tokens e hashes SHA-256 evitam que bots esqueçam o que já existe ou quebrem regras antigas. |
 | **Tech Leads & Times** | *"Agentes queimam tokens lendo arquivos gigantes e ficam chutando."* | **Busca antes de leitura + arquitetura limpa:** DomainMap, Oracle e arquivos DDD `≤ 540` linhas mantêm o contexto enxuto e o feedback rápido. |
 | **Bots Autônomos (Grok Bots)** | *"Não dá para ficar olhando cada bot rodando em paralelo."* | **Trilhos rígidos no servidor:** tokens efêmeros `ukar_bot_*` travados a uma tarefa, isolamento por `git worktree`, trava contra loops e revisão `Author != Judge`. |
 | **Troca de Máquina** | *"Preciso levar meu projeto e memória para uma máquina com pouco disco."* | **Portabilidade zero-extract:** gera arquivo [Tipiti](https://github.com/samuraisatoshi/tipiti) (`.tipiti`) comprimido e importa direto no PostgreSQL via NFSv3 sem explodir dump em disco. |
@@ -83,10 +83,11 @@ Valide os checksums, extraia e execute `./bin/ukar-install` (ou `.\bin\ukar-inst
 
 ---
 
-## Capítulos de Destaque: Fábrica de Software & `pstack`
+## Capítulos de Destaque: Ontologia, Fábrica de Software & `pstack`
 
+- **[Ontologia em Circuito Fechado (Memória & Drift) →](docs/Ontology-Memory-and-Drift.md)** — como o grafo TBox liga regras, invariantes, ADRs, specs e código com hashes SHA-256, injeta briefs de `≤ 500` tokens e evita que bots esqueçam o que já existe ou quebrem regras antigas.
 - **[Fábrica de Software com Swarm & Grok Bots →](docs/Software-Factory-Swarm.md)** — como sair de um único chat para uma linha de montagem completa com `Roadmap → Epic → Sprint → CardTask`, experimentos no **Parabok**, worktrees isolados, modelos locais zero-key, **Grok Bots**, portões de qualidade e portabilidade Tipiti.
-- **[Ukar vs. `pstack` (Avaliação de Técnicas) →](docs/Comparison-pstack.md)** — comparação técnica respeitosa entre kits de skills em prompt e o control plane determinístico do Ukar: FSM Kanban governada, specs formais, **DDD + Hexagonal + `≤ 540` linhas** (economia de tokens e qualidade em swarms), **Parabok** (vs. `/arena`) e o que optamos por não trazer.
+- **[Ukar vs. `pstack` (Avaliação de Técnicas) →](docs/Comparison-pstack.md)** — comparação técnica respeitosa em 8 pilares entre kits de skills em prompt e o control plane determinístico do Ukar: FSM Kanban governada, Ontologia viva, specs formais, **DDD + Hexagonal + `≤ 540` linhas**, **Parabok** (vs. `/arena`) e o que optamos por não trazer.
 
 ---
 
@@ -98,7 +99,7 @@ Os detalhes técnicos — benchmarks, arquitetura, variáveis de ambiente, servi
 | --- | --- |
 | **Começando** | [INSTALL.md](INSTALL.md) · [INSTALL_LLM.md](INSTALL_LLM.md) · [SETUP-GUIDE.md](SETUP-GUIDE.md) · [docs/Workspaces.md](docs/Workspaces.md) · [docs/Doctor.md](docs/Doctor.md) |
 | **Dia a Dia & Portabilidade** | [docs/Dev-Best-Practices.md](docs/Dev-Best-Practices.md) · [docs/Oracle.md](docs/Oracle.md) · [docs/Workspace-Portability.md](docs/Workspace-Portability.md) · [docs/Legacy-Codebase-Bootstrap.md](docs/Legacy-Codebase-Bootstrap.md) |
-| **Fábrica, Swarm & Comparações** | [docs/Software-Factory-Swarm.md](docs/Software-Factory-Swarm.md) · [docs/Comparison-pstack.md](docs/Comparison-pstack.md) · [docs/A2A.md](docs/A2A.md) · [docs/Multi-MCP.md](docs/Multi-MCP.md) · [docs/Remote-Tailscale-MCP.md](docs/Remote-Tailscale-MCP.md) |
+| **Ontologia, Swarm & Comparações** | [docs/Ontology-Memory-and-Drift.md](docs/Ontology-Memory-and-Drift.md) · [docs/Software-Factory-Swarm.md](docs/Software-Factory-Swarm.md) · [docs/Comparison-pstack.md](docs/Comparison-pstack.md) · [docs/A2A.md](docs/A2A.md) · [docs/Multi-MCP.md](docs/Multi-MCP.md) · [docs/Remote-Tailscale-MCP.md](docs/Remote-Tailscale-MCP.md) |
 | **Arquitetura, Specs & Decisões** | [docs/Home.md](docs/Home.md) · [docs/Architecture.md](docs/Architecture.md) · [docs/Topology.md](docs/Topology.md) · [docs/Decisions.md](docs/Decisions.md) · [docs/Roadmap.md](docs/Roadmap.md) |
 | **Configuração, Operação & Build** | [docs/Configuration.md](docs/Configuration.md) · [docs/Distribution.md](docs/Distribution.md) · [docs/IaC-Deploy.md](docs/IaC-Deploy.md) · [docs/Development.md](docs/Development.md) · [CHANGELOG.md](CHANGELOG.md) |
 

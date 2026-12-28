@@ -15,12 +15,12 @@ Ukar turns that single chat into a **governed software factory**: you act as the
 ```mermaid
 flowchart LR
   A["Roadmap / Release / Epic"] --> B["Parabok R&D<br/>(Hypotheses + Pareto)"]
-  B --> C["Formal Spec<br/>(Spock / TLA+)"]
-  C --> D["Grooming & Validation<br/>(Sprint + CardTasks)"]
+  B --> C["Ontology & Formal Spec<br/>(TBox · Spock / TLA+)"]
+  C --> D["Grooming & Impact<br/>(ResolveBusinessImpact · CardTasks)"]
   D --> E1["Worktree T1<br/>Ollama / Magnitude"]
   D --> E2["Worktree T2<br/>Grok Build ACP"]
   D --> E3["Worktree T3<br/>Grok Bot (Cloud RBAC)"]
-  E1 --> F["Quality Gates<br/>(Author != Judge · archtest · drift)"]
+  E1 --> F["Quality Gates<br/>(Author != Judge · edges-verify · archtest)"]
   E2 --> F
   E3 --> F
   F --> G["Verified Merge<br/>& .tipiti Portability"]
@@ -47,6 +47,7 @@ Every dispatched worker gets:
 - Its own **branch and `git worktree`** — zero race conditions with neighboring workers.
 - An immutable **`WorkerContractHeader`** — stay in scope, label evidence (`measured` / `inferred` / `guess`), never bypass gates.
 - A codebase shaped by **DDD + Hexagonal Architecture + `≤ 540` LOC per file** (`internal/archtest`), so each bot loads minimal context and builds against clean domain ports with millisecond unit feedback.
+- An auto-injected **`≤ 500`-token Ontology brief** (`ontology.brief`) carrying the business rules, invariants, decisions, drift status, and tests tied to the task ([Ontology-Memory-and-Drift.md](Ontology-Memory-and-Drift.md)).
 
 ### Stage 4 — Hybrid Multi-Runtime Fleet (`RuntimeRouter`)
 Mix the right worker for each task behind one control plane:
@@ -105,6 +106,7 @@ Before any `CardTask` or `Card` moves to `done`, the server enforces:
 
 ## Related Guides
 
+- [Ontology-Memory-and-Drift.md](Ontology-Memory-and-Drift.md) — closed-loop Domain Ontology, auto-injected `≤ 500`-token briefs, and SHA-256 drift checks
 - [Comparison-pstack.md](Comparison-pstack.md) — how Ukar's factory compares with prompt-layer skill packs
 - [A2A.md](A2A.md) — agent-to-agent identity, trust, and compact `UAP/1` messaging (`-67.5%` tokens)
 - [Remote-Tailscale-MCP.md](Remote-Tailscale-MCP.md) — exposing `/mcp/v1/stream` safely to remote bots
