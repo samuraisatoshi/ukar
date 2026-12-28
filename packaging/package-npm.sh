@@ -63,7 +63,7 @@ while [ $i -lt ${#DIST_TARGETS[@]} ]; do
     "ukar-core": "./bin/${bin_name}"
   },
   "files": ["bin/"],
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://github.com/samuraisatoshi/ukar"
@@ -107,7 +107,7 @@ cat > "${MCP_DIR}/package.json" <<PKGJSON
   "version": "${VERSION}",
   "description": "UKAR MCP server bundles — thin HTTP bridge over ukar-core (Claude Code / opencode).",
   "files": ["mcp/"],
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://github.com/samuraisatoshi/ukar"

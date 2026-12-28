@@ -2,6 +2,18 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.19.2] - 2026-12-28
+
+Patch release shipping `AGPL-3.0-only` + Commercial Dual Licensing across all multi-OS release tarballs and npm manifests, editorial documentation with animated demos, and an idempotent GitHub Wiki sync helper.
+
+### Added
+- Add `scripts/sync-wiki.sh` (with `--dry-run`) to stage top-level `docs/*.md` pages, rewrite asset and repository links, generate `_Sidebar.md`, and publish to `ukar.wiki.git` once the GitHub Wiki is initialized.
+
+### Changed
+- Bundle `AGPL-3.0-only` `LICENSE` and `COMMERCIAL-LICENSE.md` in all `v1.19.2` release archives and update `packaging/package-npm.sh` plus all seven `@ukar/*` npm package manifests from `UNLICENSED` to `AGPL-3.0-only`.
+- Carry editorial `README.md`, `README.pt-BR.md`, animated demos (`docs/assets/ukar-deterministic-gates.gif`, `docs/assets/ukar-swarm-factory.gif`), and new deep-dive chapters (`docs/Ontology-Memory-and-Drift.md`, `docs/Comparison-pstack.md`, `docs/Software-Factory-Swarm.md`, `docs/Configuration.md`) into release packaging.
+- Bump MCP server, embedded tool catalog, harness README, and web UI package versions to `1.19.2`.
+
 ## [1.19.1] - 2026-12-28
 
 Patch release completing workspace portability documentation, Oracle guide coverage, autonomous LLM-agent bootstrap, and multi-OS release packaging (`EP-WS-PORTABILITY-01`, `EP-AI-CONFIG-01`).

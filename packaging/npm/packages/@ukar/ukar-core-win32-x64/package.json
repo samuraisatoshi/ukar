@@ -8,7 +8,7 @@
     "ukar-core": "./bin/ukar-core.exe"
   },
   "files": ["bin/"],
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://github.com/samuraisatoshi/ukar"

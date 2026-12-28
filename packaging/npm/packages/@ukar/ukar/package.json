@@ -2,7 +2,7 @@
   "name": "@ukar/ukar",
   "version": "0.2.3",
   "description": "Ukar — zero-touch install for Claude Code (macOS/Linux/Windows)",
-  "license": "UNLICENSED",
+  "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
     "url": "https://github.com/samuraisatoshi/ukar"
