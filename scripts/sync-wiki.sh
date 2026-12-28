@@ -69,6 +69,7 @@ root_docs_re = re.compile(
 src_asset_re = re.compile(r'src="(?:\./)?(?:docs/)?assets/([^"]+)"')
 md_asset_re = re.compile(r"\]\((?:\./)?(?:docs/)?assets/([^)\s]+)\)")
 local_doc_re = re.compile(r"\]\((?:\./)?(?:docs/)?([A-Za-z0-9._-]+)\.md(#[^)\s]*)?\)")
+leading_slash_doc_re = re.compile(r"\]\(/([A-Za-z0-9._-]+)(#[^)\s]*)?\)")
 
 staged_names = set()
 for entry in sorted(os.listdir(docs_dir)):
@@ -91,7 +92,8 @@ def rewrite_markdown(text: str) -> str:
             return f"]({slug}{anchor})"
         return match.group(0)
 
-    return local_doc_re.sub(replace_doc_link, text)
+    text = local_doc_re.sub(replace_doc_link, text)
+    return leading_slash_doc_re.sub(replace_doc_link, text)
 
 count = 0
 for entry in sorted(os.listdir(docs_dir)):
