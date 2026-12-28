@@ -2,161 +2,104 @@
   <img src="docs/assets/ukar-banner.svg" alt="Ukar — Governed AI Engineering Control Plane" width="760" />
 </p>
 
-# Ukar — `ukar-core`
+# Ukar
 
-**Ukar** is a cross-platform, LLM-agnostic control plane for governed agentic software development.
+[English](README.md) · [Português](README.pt-BR.md) · [Wiki](https://github.com/samuraisatoshi/ukar/wiki) · [Releases](https://github.com/samuraisatoshi/ukar/releases/latest) · [Agent Install](INSTALL_LLM.md)
 
-> **Name origin:** *ukar* is a causative verb in **Old Tupi** ("to order, compel, cause to do"). Old Tupi (*Tupi Antigo*) is a classical Indigenous language of the Tupi-Guarani family from Brazil, historically spoken along the coast and across the Amazon basin, where its living descendant *Nheengatu* is still spoken today.
+> **Give your coding agents memory, method, and hard safety rails — without changing your editor or LLM.**
+>
+> *Ukar* is a causative verb in **Old Tupi** (*"to order, compel, cause to do"*), a classical Indigenous language of the Tupi-Guarani family from Brazil, whose living descendant *Nheengatu* is still spoken across the Amazon basin.
 
-`ukar-core` holds all domain logic in a single static Go binary.
-This logic covers kanban, ontology, DomainMap, hybrid GraphRAG, formal verification, IaC, deploy, swarm orchestration, and workspace memory.
-A thin TypeScript MCP layer (`ukar-mcp`) connects clients to `ukar-core`.
-Supported clients are **Antigravity**, **Claude Code**, **Codex**, **OpenCode**, **Grok Build**, and **Grok Cloud** remote bots.
+**Ukar** is a cross-platform control plane that turns AI coding tools — **Antigravity**, **Claude Code**, **Codex**, **Cursor**, **OpenCode**, **Grok Build**, and **Grok Bots** — into disciplined, verifiable teammates.
+It works equally well for a junior developer learning a codebase, a vibe coder building fast without breaking everything, or a team running a swarm of autonomous bots.
 
-## Core Capabilities
+---
 
-- **Closed-Loop Domain Ontology and Hybrid GraphRAG**:
-  - Adds TBox-validated nodes and edges (`objective`, `problem`, `capability`, `business_rule`, `invariant`, `decision`, `constraint`).
-  - Adds a delta index queue, quarantine promotion, brownfield bootstrap, and the `ukar-web` ontology view.
-- **Multi-Workspace Vault Isolation**:
-  - Resolves the workspace dynamically on each request with fail-closed validation.
-  - Uses zero global `UKAR_WORKSPACE_ID` pins.
-- **Universal SDLC Methodology Layer**:
-  - Adds compact MCP front-door instructions (`< 150` tokens) and 7 SDLC prompts.
-  - Exposes `ukar://playbooks/{type}` and `ukar://principles/{id}` resources on demand.
-  - Adds task-typed playbooks and atomic engineering principles to live `kanban.next-step` responses.
-  - Keeps v1/v2 golden policy contracts unchanged.
-  - Injects immutable `WorkerContractHeader` text.
-  - Adds the **Attack-the-Premise** failure gate (`PremiseGateThreshold = 2`, migration `0164`).
-  - Adds a cross-vendor antagonist with `author_vendor` routing across Magnitude, Ollama `noThink`, and optional `claude-cli`.
-  - Binds SHA-256 `artifact_hash` values and sets a 50s fail-closed HTTP deadline.
-- **Formal Verification and Drift Gates**:
-  - Includes Spock formal specifications in `spec/`.
-  - Passes bounded model checks and proves unbounded Z3 SMT obligations.
-  - Adds a real-surface verification scaffolder (`formal-spec.verify-scaffold`).
-  - Adds a negative mutation validator and SHA-256 drift detector (`formal-spec.verify-drift`).
-  - Records ontology drift and enforces the `review -> tested` formal drift gate.
-- **Multi-Runtime Hybrid Swarm and Build-Time Registrar**:
-  - Adds provider-agnostic `RuntimeRouter`, `BackendSupervisor`, and bounded `LocalPoolSemaphore` across `opencode`, `acp`, `cli`, and `remote`.
-  - Adds the Grok Build ACP driver (`internal/infra/swarmacp/`).
-  - Adds the headless streaming CLI driver (`internal/infra/swarmcli/`) with zero-key local Magnitude and Ollama routing.
-  - Adds the Grok Cloud remote driver (`internal/infra/swarmremote/`) with isolated branches and automation YAML generation.
-  - Adds the authenticated Streamable HTTP/SSE MCP Gateway (`/mcp/v1/stream`).
-  - Uses SHA-256 scoped bearer tokens and atomic revocation (`internal/domain/rbac/scoped_token.go`, `internal/infra/mcpgateway/gateway.go`).
-  - Provides a build-time multi-harness registrar (`scripts/register-all.js`) for all 5 harnesses.
-  - Supports optional zero-key local profiles and single-load thin front-door skills.
+## See It in Action
 
-## Design
+| Deterministic Gates vs. Free-Chat Chaos | Multi-Runtime Software Factory (Swarm + Grok Bots) |
+| :---: | :---: |
+| <img src="docs/assets/ukar-deterministic-gates.gif" alt="Side-by-side animated comparison between unguided chat chaos and Ukar deterministic FSM gates" width="370" /> | <img src="docs/assets/ukar-swarm-factory.gif" alt="Animated software factory flow from Roadmap and Parabok through isolated worktrees and Grok Bots to quality gates" width="370" /> |
+| <sub>Server-side FSM gates, search-before-read, `≤ 540` LOC slices, and cross-vendor proof prevent blind retry loops. *(Illustrative flow, not a benchmark.)*</sub> | <sub>From `Roadmap` and **Parabok** experiments to parallel worktrees with local zero-key models, **Grok Build**, and **Grok Bots**.</sub> |
 
-- **Pure Go, `CGO_ENABLED=0`**: Builds one static binary for each OS and simplifies cross-compilation.
-- **Out-of-process local inference**: Uses domain ports for [Ollama](https://ollama.com) (`embeddinggemma-2:latest`, `gpt-oss:20b`) and Magnitude (OpenAI- and Anthropic-compatible local API).
-- **PostgreSQL + pgvector**: Stores durable state, ontology data, and vector embeddings.
-- **Hexagonal architecture (SOLID + DDD)**: Uses bounded contexts, ports, and adapters. `internal/archtest` enforces a 540 LOC limit for each file.
+---
 
-## Repository Layout
+## What Problem Does Ukar Solve?
 
-```text
-cmd/ukar-core/      composition root and HTTP server
-internal/domain/    entities, invariants, and ports (zero infra/app imports)
-internal/app/       application use cases and orchestration
-internal/infra/     adapters (Postgres, Ollama, Magnitude, HTTP, ACP, CLI, Cloud, Gateway)
-ukar-mcp/           thin TypeScript MCP servers (7 split profiles + ukar-core-lean)
-ukar-web/           Vite + Lit web console SPA (embedded into ukar-core)
-spec/               formal Spock specifications
-scripts/            packagers, service installer, governance hooks, multi-harness registrar
-docs/               architecture docs and Oracle tool usage guides (docs/oracle-guides/)
-```
+| Who | The Everyday Pain | How Ukar Helps |
+| --- | --- | --- |
+| **Junior Developers** | *"My AI rewrote 15 files at once and broke the build."* | Work follows **cards and checkpoints**: the agent maps the codebase first, edits only the active task, and proves tests pass before closing. |
+| **Vibe Coders** | *"Every new chat forgets what we decided yesterday."* | **Persistent memory per workspace:** decisions, rules, tips, and board state survive across chats, restarts, and different agents. |
+| **Tech Leads & Teams** | *"Agents burn tokens reading huge files and guess instead of checking."* | **Search before read + clean architecture:** DomainMap, Oracle, and enforced `≤ 540` LOC DDD files keep context small and feedback fast. |
+| **Autonomous Bots (Grok Bots)** | *"I cannot babysit every bot running in parallel."* | **Hard server-side guardrails:** ephemeral `ukar_bot_*` tokens scoped to one task, `git worktree` isolation, loop circuit breakers, and `Author != Judge` review. |
+| **Moving Machines** | *"I need to migrate my project and memory to a low-disk host."* | **Zero-extract portability:** pack into a `.tipiti` archive and stream-import directly into PostgreSQL over NFSv3 without unpacking dumps to disk. |
+| **Honest Boundary** | *Quick 10-minute throwaway script with zero setup* | Plain Markdown skill packs are faster for one-off prototypes. Ukar shines when you want durable governance, memory, and safe multi-agent delivery. |
 
-## Install via Homebrew
+---
 
-On macOS and Linux, install `ukar-core`, `ukar-migrate`, and `ukar-install` from the official tap:
+## Install by Platform
 
+### macOS & Linux (Homebrew — Recommended)
 ```bash
 brew tap samuraisatoshi/tap
 brew install samuraisatoshi/tap/ukar
 ```
-
 Upgrade later with `brew upgrade samuraisatoshi/tap/ukar`.
-See [docs/Distribution.md](docs/Distribution.md) for checksum verification and compiled harness bundles.
 
-## Install from Release
+### Prebuilt Binaries ([Releases → Latest](https://github.com/samuraisatoshi/ukar/releases/latest))
+Download the archive for your platform plus `SHA256SUMS`:
+- **macOS:** `mac-apple-silicon.tar.gz` (`arm64`) · `mac-intel.tar.gz` (`amd64`)
+- **Linux:** `linux-x86_64.tar.gz` (`amd64`) · `linux-arm64.tar.gz` (`arm64`)
+- **Windows:** `windows.zip` (`amd64`)
 
-Download the archive for your platform from [GitHub Releases](https://github.com/samuraisatoshi/ukar/releases):
+Verify checksums, extract, and run `./bin/ukar-install` (or `.\bin\ukar-install.exe` on Windows).
 
-- `ukar-v1.14.0-mac-apple-silicon.tar.gz` (`darwin/arm64`)
-- `ukar-v1.14.0-mac-intel.tar.gz` (`darwin/amd64`)
-- `ukar-v1.14.0-linux-x86_64.tar.gz` (`linux/amd64`)
-- `ukar-v1.14.0-linux-arm64.tar.gz` (`linux/arm64`)
-- `ukar-v1.14.0-windows.zip` (`windows/amd64`)
+> [!TIP]
+> **Prefer your AI agent to install it for you?**
+> Extract the release archive and ask your agent (Grok Build / Grok Bots, Claude Code, OpenCode, Codex, Antigravity, or Cursor) to follow **[INSTALL_LLM.md](INSTALL_LLM.md)** — it covers unattended setup, `config/ai-providers.yaml`, mandatory Oracle reindexing, and optional `.tipiti` workspace import.
 
-Verify checksums with `SHA256SUMS`.
-Extract the archive.
-Run `./bin/ukar-install` (or `.\bin\ukar-install.exe` on Windows).
-See [INSTALL.md](INSTALL.md) and [SETUP-GUIDE.md](SETUP-GUIDE.md) for manual steps.
+---
 
-## Register MCP Servers Across Harnesses
+## Quick Start (First 3 Minutes)
 
-Run `scripts/register-all.js` to register Ukar idempotently.
-The script does not write a global `UKAR_WORKSPACE_ID`.
+1. **Connect your agent** (zero global `UKAR_WORKSPACE_ID` pin):
+   ```bash
+   node scripts/register-all.js --harness all --transport http
+   ```
+   *(Replace `all` with `grok`, `claude`, `opencode`, `codex`, `antigravity`, or `cursor`.)*
 
-```bash
-node scripts/register-all.js --dry-run --harness all --profile split --local-provider magnitude
-node scripts/register-all.js --harness all --profile split --local-provider magnitude
-```
+2. **Open your project folder and ask in plain language:**
+   - *"Register this project in Ukar and map the codebase."*
+   - *"Create a card to add webhook signature verification, break it into tasks, and implement with tests."*
+   - *"Ask the Oracle how to export this workspace to another computer."*
 
-Supported harnesses: `claude`, `codex`, `antigravity`, `opencode`, `grok`, or `all`.
-Supported local zero-key providers: `none`, `magnitude`, or `ollama`.
+3. **Watch your factory live:**
+   Open `http://127.0.0.1:6583` to inspect the Kanban board, ontology view, token spend, and connected workers/providers.
 
-## Build and Package
+---
 
-```bash
-CGO_ENABLED=0 go build ./...                          # compile all Go packages
-make build                                            # host binary -> dist/ukar-core
-bash scripts/package.sh --version v1.14.0              # build all 5 archives + SHA256SUMS
-bash scripts/release-vuln-gate.sh dist/release        # toolchain + govulncheck binary scan
-```
+## Deep Dives: Software Factory & `pstack` Comparison
 
-## Run as a Native Service
+- **[Software Factory with Swarm & Grok Bots →](docs/Software-Factory-Swarm.md)** — how to move from one chat to an assembly line combining `Roadmap → Epic → Sprint → CardTask`, **Parabok** R&D experiments, isolated `git worktree` lanes, local zero-key models, **Grok Bots**, quality gates, and Tipiti portability.
+- **[Ukar vs. `pstack` (Technique Evaluation) →](docs/Comparison-pstack.md)** — a respectful, side-by-side look at prompt-layer skill packs versus Ukar's out-of-prompt control plane: governed Kanban FSM, formal specs, **DDD + Hexagonal + `≤ 540` LOC** for token efficiency and swarm quality, **Parabok** hypothesis graphs (vs. `/arena`), and why we kept some ideas out.
 
-`scripts/install-service.js` installs `ukar-core` as a managed OS service with automatic restart:
+---
 
-```bash
-node scripts/install-service.js --install     # install and start
-node scripts/install-service.js --status      # show current state
-node scripts/install-service.js --uninstall   # stop and remove
-node scripts/install-service.js --print-env   # inspect resolved environment variables
-```
+## Explore the Wiki & Documentation
 
-| Platform | Mechanism | Config location |
-|---|---|---|
-| macOS | `launchd` (`KeepAlive: true`, `RunAtLoad: true`) | `~/Library/LaunchAgents/dev.ukar.core.plist` |
-| Linux | `systemd` user unit (`Restart=on-failure`) | `~/.config/systemd/user/ukar-core.service` |
-| Windows | Task Scheduler (`RestartOnFailure`, logon trigger) | `%LOCALAPPDATA%\Ukar\ukar-core-task.xml` |
+Everything technical — benchmarks, architecture, environment variables, native services, and building from source — lives cleanly in the [**Ukar GitHub Wiki**](https://github.com/samuraisatoshi/ukar/wiki) and `docs/`.
 
-## Key Environment Variables
+### Documentation Subject Index
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `UKAR_ADDR` | `127.0.0.1:6583` | HTTP bind address |
-| `OLLAMA_URL` | _(empty)_ | Ollama base URL (example: `http://localhost:11434`) |
-| `OLLAMA_EMBED_MODEL` | `embeddinggemma-2:latest` | Embedding model name |
-| `OLLAMA_REASONING_MODEL` | `gpt-oss:20b` | Local reasoning model |
-| `MAGNITUDE_URL` | _(empty)_ | Magnitude OpenAI-compatible URL (example: `http://127.0.0.1:10100/inference/v1`) |
-| `MAGNITUDE_MODEL` | _(empty)_ | Default Magnitude model ID |
-| `UKAR_ANTAGONIST_OLLAMA_MODEL` | _(fallback chain)_ | Override Ollama model for cross-vendor antagonist (`noThink`) |
-| `UKAR_SWARM_MAX_LOCAL` | `2` | Maximum concurrent local GPU swarm workers |
-| `UKAR_GROK_BINARY` | `grok` | Grok Build CLI binary path |
-| `UKAR_ACP_TRANSPORT` | `http` | ACP transport mode (`http` or `stdio`) |
-| `VAULT_BASE_PATH` | _(empty)_ | Fallback vault root when workspace resolution does not set it |
-| `HANDOFF_BASE_PATH` | _(empty)_ | Fallback handoff directory |
+| Topic | Documents |
+| --- | --- |
+| **Getting Started** | [INSTALL.md](INSTALL.md) · [INSTALL_LLM.md](INSTALL_LLM.md) · [SETUP-GUIDE.md](SETUP-GUIDE.md) · [docs/Workspaces.md](docs/Workspaces.md) · [docs/Doctor.md](docs/Doctor.md) |
+| **Daily Workflows & Portability** | [docs/Dev-Best-Practices.md](docs/Dev-Best-Practices.md) · [docs/Oracle.md](docs/Oracle.md) · [docs/Workspace-Portability.md](docs/Workspace-Portability.md) · [docs/Legacy-Codebase-Bootstrap.md](docs/Legacy-Codebase-Bootstrap.md) |
+| **Software Factory, Swarm & Comparisons** | [docs/Software-Factory-Swarm.md](docs/Software-Factory-Swarm.md) · [docs/Comparison-pstack.md](docs/Comparison-pstack.md) · [docs/A2A.md](docs/A2A.md) · [docs/Multi-MCP.md](docs/Multi-MCP.md) · [docs/Remote-Tailscale-MCP.md](docs/Remote-Tailscale-MCP.md) |
+| **Architecture, Specs & Decisions** | [docs/Home.md](docs/Home.md) · [docs/Architecture.md](docs/Architecture.md) · [docs/Topology.md](docs/Topology.md) · [docs/Decisions.md](docs/Decisions.md) · [docs/Roadmap.md](docs/Roadmap.md) |
+| **Configuration, Ops & Contributing** | [docs/Configuration.md](docs/Configuration.md) · [docs/Distribution.md](docs/Distribution.md) · [docs/IaC-Deploy.md](docs/IaC-Deploy.md) · [docs/Development.md](docs/Development.md) · [CHANGELOG.md](CHANGELOG.md) |
 
-## Documentation
-
-- [CHANGELOG.md](CHANGELOG.md) — release notes
-- [docs/Home.md](docs/Home.md) — wiki index
-- [docs/Architecture.md](docs/Architecture.md) — architecture and data flow
-- [docs/Multi-MCP.md](docs/Multi-MCP.md) — split MCP server profiles
-- [docs/Oracle.md](docs/Oracle.md) — semantic tool guide index (`docs/oracle-guides/*.md`)
+---
 
 ## Author and License
 
