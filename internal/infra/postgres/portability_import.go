@@ -41,6 +41,22 @@ func (s *PgPortabilityStore) DirectoryOwner(ctx context.Context, dir string) (st
 	return owner, true, nil
 }
 
+type tableLoadPlan struct {
+	entry           portability.TableEntry
+	liveCols        map[string]liveColumnMeta
+	isCatalog       bool
+	embeddingFKCols []string
+	wsFKCols        []string
+	selfRefCols     []string
+	pkCols          []string
+}
+
+type deferredSelfRefUpdate struct {
+	rowNum   int64
+	pkVals   []any
+	selfVals map[string]any
+}
+
 // ImportWorkspaceTx loads all NDJSON tables directly from MountPoint inside one atomic transaction.
 func (s *PgPortabilityStore) ImportWorkspaceTx(ctx context.Context, req portability.ImportTxRequest) (portability.ImportTxResult, error) {
 	tx, err := s.pool.Begin(ctx)
@@ -48,6 +64,10 @@ func (s *PgPortabilityStore) ImportWorkspaceTx(ctx context.Context, req portabil
 		return portability.ImportTxResult{}, fmt.Errorf("portability: begin import tx: %w", err)
 	}
 	defer func() { _ = tx.Rollback(ctx) }()
+
+	if _, err := tx.Exec(ctx, `SET CONSTRAINTS ALL DEFERRED`); err != nil {
+		return portability.ImportTxResult{}, fmt.Errorf("portability: defer constraints: %w", err)
+	}
 
 	localSchema, err := readSchemaVersionTx(ctx, tx)
 	if err != nil {
@@ -75,9 +95,16 @@ func (s *PgPortabilityStore) ImportWorkspaceTx(ctx context.Context, req portabil
 		return portability.ImportTxResult{}, fmt.Errorf("portability: tx check directory conflict: %w", err)
 	}
 
-	var totalRows int64
-	tablesLoaded := 0
+	// Re-order tables against the live target DB non-deferrable FK graph so older archives load cleanly.
+	entryByName := make(map[string]portability.TableEntry, len(req.Manifest.Tables))
+	colsByName := make(map[string]map[string]liveColumnMeta, len(req.Manifest.Tables))
+	catalogSet := make(map[string]bool)
+	presentNames := make([]string, 0, len(req.Manifest.Tables))
+	hasEmbeddings := false
 	for _, entry := range req.Manifest.Tables {
+		if entry.Name == "embeddings" && entry.RowCount > 0 {
+			hasEmbeddings = true
+		}
 		cols, err := liveTableColumns(ctx, tx, entry.Name)
 		if err != nil {
 			return portability.ImportTxResult{}, err
@@ -85,29 +112,39 @@ func (s *PgPortabilityStore) ImportWorkspaceTx(ctx context.Context, req portabil
 		if len(cols) == 0 {
 			continue
 		}
-		var rc io.ReadCloser
-		if req.Archive != nil {
-			if err := portability.ValidateRelativePath(entry.RelPath); err != nil {
-				return portability.ImportTxResult{}, err
-			}
-			rc, err = req.Archive.Open(entry.RelPath)
-		} else {
-			var ndjsonPath string
-			ndjsonPath, err = portability.ConfineJoin(req.MountPoint, entry.RelPath)
-			if err == nil {
-				rc, err = os.Open(ndjsonPath)
-			}
+		if _, dup := entryByName[entry.Name]; dup {
+			continue
 		}
+		entryByName[entry.Name] = entry
+		colsByName[entry.Name] = cols
+		if entry.Catalog || isCatalogTable(entry.Name, cols) {
+			catalogSet[entry.Name] = true
+		}
+		presentNames = append(presentNames, entry.Name)
+	}
+	orderedNames, err := topoSortNonDeferrableTables(ctx, tx, presentNames, catalogSet)
+	if err != nil {
+		return portability.ImportTxResult{}, err
+	}
+
+	var totalRows int64
+	tablesLoaded := 0
+	for _, tbl := range orderedNames {
+		plan, err := buildTableLoadPlan(ctx, tx, entryByName[tbl], colsByName[tbl], catalogSet[tbl], hasEmbeddings)
 		if err != nil {
-			return portability.ImportTxResult{}, fmt.Errorf("portability: open table %s: %w", entry.Name, err)
+			return portability.ImportTxResult{}, err
 		}
-		loaded, err := loadTableFromNDJSON(ctx, tx, entry.Name, rc, cols, req)
+		rc, err := openBundleEntry(req, plan.entry.RelPath)
+		if err != nil {
+			return portability.ImportTxResult{}, fmt.Errorf("portability: open table %s: %w", tbl, err)
+		}
+		loaded, err := loadTableFromNDJSON(ctx, tx, plan, rc, req)
 		_ = rc.Close()
 		if err != nil {
-			return portability.ImportTxResult{}, fmt.Errorf("portability: load table %s: %w", entry.Name, err)
+			return portability.ImportTxResult{}, err
 		}
-		if err := resetTableSequences(ctx, tx, entry.Name, cols); err != nil {
-			return portability.ImportTxResult{}, fmt.Errorf("portability: reset sequence for %s: %w", entry.Name, err)
+		if err := resetTableSequences(ctx, tx, tbl, plan.liveCols); err != nil {
+			return portability.ImportTxResult{}, fmt.Errorf("portability: reset sequence for %s: %w", tbl, err)
 		}
 		totalRows += loaded
 		tablesLoaded++
@@ -124,33 +161,63 @@ func (s *PgPortabilityStore) ImportWorkspaceTx(ctx context.Context, req portabil
 	return portability.ImportTxResult{TablesImported: tablesLoaded, TotalRows: totalRows}, nil
 }
 
-func liveTableColumns(ctx context.Context, tx pgx.Tx, table string) (map[string]bool, error) {
-	rows, err := tx.Query(ctx, `
-		SELECT column_name
-		FROM information_schema.columns
-		WHERE table_schema = 'public'
-		  AND table_name = $1
-		  AND (is_generated IS NULL OR is_generated = 'NEVER')`, table)
-	if err != nil {
-		return nil, fmt.Errorf("portability: query columns for %s: %w", table, err)
-	}
-	defer rows.Close()
-	cols := make(map[string]bool)
-	for rows.Next() {
-		var name string
-		if err := rows.Scan(&name); err != nil {
+func openBundleEntry(req portability.ImportTxRequest, relPath string) (io.ReadCloser, error) {
+	if req.Archive != nil {
+		if err := portability.ValidateRelativePath(relPath); err != nil {
 			return nil, err
 		}
-		cols[name] = true
+		return req.Archive.Open(relPath)
 	}
-	return cols, rows.Err()
+	ndjsonPath, err := portability.ConfineJoin(req.MountPoint, relPath)
+	if err != nil {
+		return nil, err
+	}
+	return os.Open(ndjsonPath)
 }
 
-func loadTableFromNDJSON(ctx context.Context, tx pgx.Tx, table string, r io.Reader, liveCols map[string]bool, req portability.ImportTxRequest) (int64, error) {
+func buildTableLoadPlan(ctx context.Context, tx pgx.Tx, entry portability.TableEntry, cols map[string]liveColumnMeta, isCatalog, hasEmbeddings bool) (tableLoadPlan, error) {
+	plan := tableLoadPlan{
+		entry:     entry,
+		liveCols:  cols,
+		isCatalog: isCatalog,
+	}
+	var err error
+	if !hasEmbeddings {
+		plan.embeddingFKCols, err = queryFKColsReferencing(ctx, tx, entry.Name, "embeddings")
+		if err != nil {
+			return plan, err
+		}
+	}
+	if entry.Name != "workspaces" && !isCatalog {
+		plan.wsFKCols, err = queryFKColsReferencing(ctx, tx, entry.Name, "workspaces")
+		if err != nil {
+			return plan, err
+		}
+	}
+	if entry.Name != "workspaces" {
+		plan.selfRefCols, err = queryNullableSelfRefFKCols(ctx, tx, entry.Name)
+		if err != nil {
+			return plan, err
+		}
+		if len(plan.selfRefCols) > 0 {
+			plan.pkCols, err = queryTablePrimaryKeyCols(ctx, tx, entry.Name)
+			if err != nil {
+				return plan, err
+			}
+		}
+	}
+	return plan, nil
+}
+
+func loadTableFromNDJSON(ctx context.Context, tx pgx.Tx, plan tableLoadPlan, r io.Reader, req portability.ImportTxRequest) (int64, error) {
+	table := plan.entry.Name
 	sc := bufio.NewScanner(r)
 	sc.Buffer(make([]byte, 64*1024), 16*1024*1024)
 	tableIdent := pgx.Identifier{table}.Sanitize()
+	useTwoPass := len(plan.selfRefCols) > 0 && len(plan.pkCols) > 0
+
 	var count int64
+	var deferred []deferredSelfRefUpdate
 	for sc.Scan() {
 		line := strings.TrimSpace(sc.Text())
 		if line == "" {
@@ -158,16 +225,31 @@ func loadTableFromNDJSON(ctx context.Context, tx pgx.Tx, table string, r io.Read
 		}
 		var row map[string]any
 		if err := json.Unmarshal([]byte(line), &row); err != nil {
-			return count, fmt.Errorf("decode row %d: %w", count+1, err)
+			return count, fmt.Errorf("portability: table=%s decode row %d: %w", table, count+1, err)
 		}
-		if err := rewriteRowForTarget(ctx, tx, table, row, liveCols, req); err != nil {
-			return count, err
+		if err := rewriteRowForTarget(ctx, tx, plan, row, req); err != nil {
+			return count, wrapImportPgError(table, count+1, err)
+		}
+		if useTwoPass {
+			if upd, ok := extractDeferredSelfRefs(row, plan.pkCols, plan.selfRefCols, count+1); ok {
+				deferred = append(deferred, upd)
+			}
 		}
 		cols := make([]string, 0, len(row))
-		for k := range row {
-			if liveCols[k] {
-				cols = append(cols, k)
+		needsOverriding := false
+		for k, v := range row {
+			meta, ok := plan.liveCols[k]
+			if !ok {
+				continue
 			}
+			// Omit explicit NULL on NOT NULL DEFAULT/IDENTITY columns so PostgreSQL applies defaults.
+			if v == nil && meta.NotNull && (meta.HasDefault || meta.IsIdentity) {
+				continue
+			}
+			if meta.IsIdentityAlways {
+				needsOverriding = true
+			}
+			cols = append(cols, k)
 		}
 		sort.Strings(cols)
 		if len(cols) == 0 {
@@ -182,30 +264,99 @@ func loadTableFromNDJSON(ctx context.Context, tx pgx.Tx, table string, r io.Read
 		if err != nil {
 			return count, err
 		}
-		sql := fmt.Sprintf(`INSERT INTO %s (%s) SELECT %s FROM jsonb_populate_record(NULL::%s, $1::jsonb)`,
-			tableIdent, colList, colList, tableIdent)
-		if _, err := tx.Exec(ctx, sql, string(rawRow)); err != nil {
-			return count, fmt.Errorf("insert row %d: %w", count+1, err)
+		var sb strings.Builder
+		fmt.Fprintf(&sb, `INSERT INTO %s (%s)`, tableIdent, colList)
+		if needsOverriding {
+			sb.WriteString(` OVERRIDING SYSTEM VALUE`)
+		}
+		fmt.Fprintf(&sb, ` SELECT %s FROM jsonb_populate_record(NULL::%s, $1::jsonb)`, colList, tableIdent)
+		if plan.isCatalog {
+			sb.WriteString(` ON CONFLICT DO NOTHING`)
+		}
+		if _, err := tx.Exec(ctx, sb.String(), string(rawRow)); err != nil {
+			return count, wrapImportPgError(table, count+1, err)
 		}
 		count++
 	}
 	if err := sc.Err(); err != nil {
+		return count, fmt.Errorf("portability: read table %s: %w", table, err)
+	}
+	if err := applyDeferredSelfRefUpdates(ctx, tx, plan, deferred); err != nil {
 		return count, err
 	}
 	return count, nil
 }
 
-func rewriteRowForTarget(ctx context.Context, tx pgx.Tx, table string, row map[string]any, liveCols map[string]bool, req portability.ImportTxRequest) error {
+func extractDeferredSelfRefs(row map[string]any, pkCols, selfRefCols []string, rowNum int64) (deferredSelfRefUpdate, bool) {
+	selfVals := make(map[string]any)
+	for _, col := range selfRefCols {
+		if v, present := row[col]; present && v != nil {
+			selfVals[col] = v
+		}
+	}
+	if len(selfVals) == 0 {
+		return deferredSelfRefUpdate{}, false
+	}
+	pkVals := make([]any, len(pkCols))
+	for i, pk := range pkCols {
+		v, ok := row[pk]
+		if !ok || v == nil {
+			return deferredSelfRefUpdate{}, false
+		}
+		pkVals[i] = v
+	}
+	for col := range selfVals {
+		row[col] = nil
+	}
+	return deferredSelfRefUpdate{rowNum: rowNum, pkVals: pkVals, selfVals: selfVals}, true
+}
+
+func applyDeferredSelfRefUpdates(ctx context.Context, tx pgx.Tx, plan tableLoadPlan, updates []deferredSelfRefUpdate) error {
+	if len(updates) == 0 {
+		return nil
+	}
+	tableIdent := pgx.Identifier{plan.entry.Name}.Sanitize()
+	for _, upd := range updates {
+		cols := make([]string, 0, len(upd.selfVals))
+		for c := range upd.selfVals {
+			cols = append(cols, c)
+		}
+		sort.Strings(cols)
+		args := make([]any, 0, len(cols)+len(plan.pkCols))
+		setParts := make([]string, len(cols))
+		nullGuards := make([]string, 0, len(cols))
+		for i, c := range cols {
+			ci := pgx.Identifier{c}.Sanitize()
+			setParts[i] = fmt.Sprintf(`%s = $%d`, ci, i+1)
+			args = append(args, upd.selfVals[c])
+			if plan.isCatalog {
+				nullGuards = append(nullGuards, fmt.Sprintf(`%s IS NULL`, ci))
+			}
+		}
+		whereParts := make([]string, len(plan.pkCols))
+		for i, pk := range plan.pkCols {
+			whereParts[i] = fmt.Sprintf(`%s = $%d`, pgx.Identifier{pk}.Sanitize(), len(cols)+i+1)
+			args = append(args, upd.pkVals[i])
+		}
+		whereParts = append(whereParts, nullGuards...)
+		q := fmt.Sprintf(`UPDATE %s SET %s WHERE %s`,
+			tableIdent, strings.Join(setParts, ", "), strings.Join(whereParts, " AND "))
+		if _, err := tx.Exec(ctx, q, args...); err != nil {
+			return wrapImportPgError(plan.entry.Name, upd.rowNum, err)
+		}
+	}
+	return nil
+}
+
+func rewriteRowForTarget(ctx context.Context, tx pgx.Tx, plan tableLoadPlan, row map[string]any, req portability.ImportTxRequest) error {
+	table := plan.entry.Name
 	if table == "workspaces" {
 		row["id"] = req.EffectiveWorkspaceID
 		row["directory"] = filepath.Clean(req.TargetDir)
 		if strings.TrimSpace(req.TargetGitRoot) != "" {
 			row["git_root"] = filepath.Clean(req.TargetGitRoot)
-		} else {
-			// Clear stale source machine git_root when relocating without explicit override.
-			if liveCols["git_root"] {
-				row["git_root"] = ""
-			}
+		} else if plan.liveCols["git_root"].Exists {
+			row["git_root"] = ""
 		}
 		if pid, ok := row["parent_id"].(string); ok && strings.TrimSpace(pid) != "" {
 			var parentExists bool
@@ -218,15 +369,40 @@ func rewriteRowForTarget(ctx context.Context, tx pgx.Tx, table string, row map[s
 		}
 		return nil
 	}
-	if liveCols["workspace_id"] {
+	if plan.isCatalog {
+		return nil
+	}
+	if plan.liveCols["workspace_id"].Exists {
 		if _, present := row["workspace_id"]; present {
 			row["workspace_id"] = req.EffectiveWorkspaceID
+		}
+	}
+	for _, col := range plan.embeddingFKCols {
+		if _, present := row[col]; present {
+			row[col] = nil
+		}
+	}
+	for _, col := range plan.wsFKCols {
+		refID, ok := row[col].(string)
+		if !ok || strings.TrimSpace(refID) == "" {
+			continue
+		}
+		if refID == req.Manifest.SourceWorkspaceID {
+			row[col] = req.EffectiveWorkspaceID
+			continue
+		}
+		var parentExists bool
+		if err := tx.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM workspaces WHERE id=$1)`, refID).Scan(&parentExists); err != nil {
+			return err
+		}
+		if !parentExists {
+			row[col] = nil
 		}
 	}
 	return nil
 }
 
-func resetTableSequences(ctx context.Context, tx pgx.Tx, table string, liveCols map[string]bool) error {
+func resetTableSequences(ctx context.Context, tx pgx.Tx, table string, liveCols map[string]liveColumnMeta) error {
 	tableIdent := pgx.Identifier{table}.Sanitize()
 	for col := range liveCols {
 		var seqName *string

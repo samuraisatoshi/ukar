@@ -79,6 +79,7 @@ type TableEntry struct {
 	RowCount int64  `json:"row_count"`
 	Bytes    int64  `json:"bytes"`
 	SHA256   string `json:"sha256"`
+	Catalog  bool   `json:"catalog,omitempty"`
 }
 
 // VaultFileEntry describes one exported vault file in the bundle.

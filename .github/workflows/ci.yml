@@ -10,6 +10,10 @@ on:
       - main
       - 'release/**'
 
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -18,31 +22,66 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check whether code or packaging changed
+        id: changes
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "code=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          CHANGED="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" || true)"
+          if [ -z "${CHANGED}" ]; then
+            echo "code=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if echo "${CHANGED}" | grep -qvE '^(docs/|README.*\.md$|CHANGELOG\.md$|LICENSE|COMMERCIAL-LICENSE\.md$|NOTICE$)'; then
+            echo "code=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "code=false" >> "${GITHUB_OUTPUT}"
+            echo "Docs-only pull request detected; skipping harness/MCP build."
+          fi
       - uses: actions/setup-node@v4
+        if: steps.changes.outputs.code != 'false'
         with:
           node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: |
+            ukar-mcp/package-lock.json
+            ukar-web/package-lock.json
       - uses: actions/setup-go@v5
+        if: steps.changes.outputs.code != 'false'
         with:
           go-version-file: go.mod
+          cache: true
       - name: Check compiled harness trees for drift
+        if: steps.changes.outputs.code != 'false'
         run: node scripts/compile-harnesses.mjs --check
       - name: Run harness compiler tests
+        if: steps.changes.outputs.code != 'false'
         run: node scripts/compile-harnesses.test.js
       - name: Run multi-harness registrar tests
+        if: steps.changes.outputs.code != 'false'
         run: node scripts/register-all.test.js
       - name: Verify Homebrew and winget manifest templates
+        if: steps.changes.outputs.code != 'false'
         run: bash packaging/render_test.sh
       - name: Build and test ukar-mcp
+        if: steps.changes.outputs.code != 'false'
         run: |
           cd ukar-mcp
           npm ci
           npm run build
           npm test
       - name: Check embedded MCP catalog for drift
+        if: steps.changes.outputs.code != 'false'
         run: |
           npm --prefix ukar-mcp run export-catalog
           git diff --exit-code internal/infra/mcphttp/catalog/tool-catalog.json
       - name: Build and test ukar-web
+        if: steps.changes.outputs.code != 'false'
         run: |
           set -euo pipefail
           (cd ukar-web && npm ci && npm test && npm run build)
@@ -53,12 +92,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check whether Go or build files changed
+        id: changes
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "code=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          CHANGED="$(git diff --name-only "origin/${{ github.base_ref }}...HEAD" || true)"
+          if [ -z "${CHANGED}" ]; then
+            echo "code=true" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          if echo "${CHANGED}" | grep -qvE '^(docs/|README.*\.md$|CHANGELOG\.md$|LICENSE|COMMERCIAL-LICENSE\.md$|NOTICE$)'; then
+            echo "code=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "code=false" >> "${GITHUB_OUTPUT}"
+            echo "Docs-only pull request detected; skipping go-core build and tests."
+          fi
       - uses: actions/setup-go@v5
+        if: steps.changes.outputs.code != 'false'
         with:
           go-version-file: go.mod
+          cache: true
       - name: Run go vet
+        if: steps.changes.outputs.code != 'false'
         run: go vet -mod=mod ./...
       - name: Run core architecture and unit tests
+        if: steps.changes.outputs.code != 'false'
         run: go test -mod=mod ./internal/archtest/... ./internal/infra/mcphttp/... ./internal/domain/kanban/... ./cmd/ukar-cli/... ./cmd/ukar-core/... ./internal/app/context/...
 
   public-hygiene:

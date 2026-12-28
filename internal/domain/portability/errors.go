@@ -17,5 +17,6 @@ var (
 	ErrDirtySchema        = errors.New("portability: database schema_migrations is dirty")
 	ErrVaultNotEmpty      = errors.New("portability: target vault directory is not empty")
 	ErrWorkspaceNotFound  = errors.New("portability: workspace not found")
+	ErrImportLoadFailed   = errors.New("portability: import table load failed")
 )
 
