@@ -137,3 +137,6 @@ On success, it returns `true`. Missing fields return `400` `"id and env are requ
 The database stores `activeEnv`, and `workspace_info` returns it. After you set `activeEnv`, run `iac_config-manage action="preflight" env=<activeEnv>` to check configs before deploy.
 
 Example: `workspace_set-active-env id="acme-api" env="prod"`.
+
+## workspace-portability
+Use `workspace_export` and `workspace_import` (or `ukar-cli workspace export|import`) to migrate a workspace between computers with Tipiti compression and zero-extract NFSv3 streaming. See the `workspace-portability` Oracle guide and `docs/Workspace-Portability.md` for parameters, examples, orchestrator/component ordering, and error codes.

@@ -2,6 +2,18 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.19.1] - 2026-12-28
+
+Patch release completing workspace portability documentation, Oracle guide coverage, autonomous LLM-agent bootstrap, and multi-OS release packaging (`EP-WS-PORTABILITY-01`, `EP-AI-CONFIG-01`).
+
+### Added
+- Add `docs/Workspace-Portability.md` and `docs/oracle-guides/workspace-portability.md` (indexed with zero schema violations; covers `workspace.export` and `workspace.import`), plus cross-references in `docs/Workspaces.md`, `docs/Home.md`, and `docs/oracle-guides/workspace.md`.
+
+### Changed
+- Update `scripts/package.sh` to cross-compile and bundle `bin/ukar-cli`, `config/ai-providers.yaml`, and `docs/Workspace-Portability.md` in every release archive.
+- Rewrite `INSTALL_LLM.md` as a deterministic autonomous LLM-agent bootstrap and upgrade guide (multi-harness registration, `config/ai-providers.yaml`, mandatory `oracle.reindex` + `oracle.consult` verification, and optional zero-extract `.tipiti` import).
+- Update `scripts/install-service.js` to propagate `TIPITI_BIN` and `UKAR_AI_PROVIDERS_PATH`, and update `packaging/dist-readme.md.tmpl`.
+
 ## [1.19.0] - 2026-12-27
 
 Config-driven AI providers with fail-closed role models (`EP-AI-CONFIG-01`) and zero-extract cross-machine workspace export and import over Tipiti and NFSv3 (`EP-WS-PORTABILITY-01`).

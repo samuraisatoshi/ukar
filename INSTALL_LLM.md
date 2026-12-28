@@ -1,32 +1,32 @@
-# Ukar Install — Claude Code Execution Guide
+# Ukar Install — Autonomous LLM-Agent Execution Guide
 
-Claude Code reads and runs this file.
+Any LLM coding agent (Grok Build / Grok Bots, Claude Code, OpenCode, Codex, Antigravity, or Cursor) reads and runs this file.
 Follow every step in order. Do not skip steps.
-Do not ask the user for confirmation unless a step tells you to.
+Do not ask the user for confirmation unless a step explicitly requires human input (such as a `sudo` password).
 
 ---
 
-## Step 0 — Detect environment
+## Step 0 — Detect OS and verify package contents
 
-Run these commands to detect the OS and verify the package files:
+Run these commands from the extracted Ukar distribution root:
 
 ```bash
 uname -s   # Darwin = macOS, Linux = Linux
 # Windows: $env:OS = "Windows_NT" in PowerShell
-pwd        # confirm you are in the Ukar distribution directory
-ls bin/    # verify ukar-core (or ukar-core.exe) and ukar-migrate are present
+pwd
+ls bin/    # expect: ukar-core, ukar-migrate, ukar-install, ukar-cli (or .exe on Windows)
+ls config/ # expect: ukar.yaml, ai-providers.yaml, mcp.json.template
+ls docs/   # expect: oracle-guides/ and Workspace-Portability.md
 ```
 
-Set `UKAR_DIR` to the current working directory (the Ukar distribution root).
-
-If `bin/ukar-core` (or `bin/ukar-core.exe`) does not exist, stop. Tell the user the distribution package is incomplete.
+Set `UKAR_DIR` to the current working directory.
+If any required binary in `bin/` or `docs/oracle-guides/` is missing, stop and report an incomplete distribution package.
 
 ---
 
-## Step 1 — Run the installer (canonical wizard binary)
+## Step 1 — Run unattended install and register harnesses
 
-The package includes a cross-platform installer binary.
-Use unattended mode when Claude Code runs the install:
+Run the bundled cross-platform installer in unattended mode:
 
 ```bash
 # macOS / Linux
@@ -36,16 +36,17 @@ Use unattended mode when Claude Code runs the install:
 .\bin\ukar-install.exe --yes --ukar-dir (Get-Location).Path --cli claude
 ```
 
-`--cli` selects the CLI tools that receive MCP server and governance hook registration.
-Valid values are `claude` (default), `opencode`, `cursor`, `both` (claude and opencode), and `all` (claude, opencode, and cursor).
-Use `claude` when you run as Claude Code.
-Pass `opencode`, `both`, or `all` only if the user also uses OpenCode or Cursor.
+`--cli` accepts `claude`, `opencode`, `cursor`, `both` (claude + opencode), or `all` (claude + opencode + cursor).
 
-Expected result: the installer exits with code 0 and prints the installation complete message.
-The installer installs missing dependencies (PostgreSQL 16 + pgvector, Ollama + models, Node.js).
-It also runs migrations, registers MCP servers and hooks, and runs a final check.
+For multi-harness registration (including **Grok Build / Grok Bots**, Codex, Antigravity, Claude Code, OpenCode, and Cursor) over Streamable HTTP with zero global `UKAR_WORKSPACE_ID` pin, run:
 
-Fallback (legacy platform scripts with the same result):
+```bash
+# Replace <harness> with: grok | claude | opencode | codex | antigravity | cursor | all
+node scripts/register-all.js --dry-run --harness <harness> --transport http
+node scripts/register-all.js --harness <harness> --transport http
+```
+
+Fallback (legacy platform scripts if `ukar-install` is not used):
 
 ```bash
 # macOS
@@ -61,8 +62,7 @@ Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
 .\scripts\install.ps1 -Yes -UkarDir (Get-Location).Path
 ```
 
-If a `sudo` prompt appears on Linux, inform the user and wait.
-Do not try to supply the password.
+If a `sudo` prompt appears, stop and ask the user to run that command manually. Do not try to supply a password.
 
 ---
 
@@ -77,29 +77,27 @@ $env:PGPASSWORD = "ukar"
 psql -U ukar -d ukar -c "SELECT version();"
 ```
 
-Expected result: the command returns a PostgreSQL 16.x version string.
-If the connection fails, check that the `postgresql@16` service runs:
+Expected result: PostgreSQL 16+ version string.
+If connection fails, inspect service state:
 
 ```bash
 # macOS
 brew services list | grep postgresql
-
 # Linux
 systemctl status postgresql
-
 # Windows
 Get-Service -Name postgresql*
 ```
 
 ---
 
-## Step 3 — Verify pgvector extension
+## Step 3 — Verify `pgvector` extension
 
 ```bash
 psql postgres://ukar@localhost/ukar -c "CREATE EXTENSION IF NOT EXISTS vector; SELECT extversion FROM pg_extension WHERE extname='vector';"
 ```
 
-Expected result: the command returns the `vector` extension version string (for example, `0.8.0`).
+Expected result: a `vector` extension version string (for example, `0.8.0`).
 
 ---
 
@@ -107,95 +105,71 @@ Expected result: the command returns the `vector` extension version string (for 
 
 ```bash
 # macOS / Linux
-UKAR_DB_URL="postgres://ukar@localhost/ukar" bin/ukar-migrate up
+UKAR_DB_URL="postgres://ukar@localhost/ukar" ./bin/ukar-migrate up
 
 # Windows (PowerShell)
 $env:UKAR_DB_URL = "postgres://ukar:ukar@localhost/ukar"
 .\bin\ukar-migrate.exe up
 ```
 
-Expected result: the command applies migrations without errors.
-`No migrations to apply` also means the database is up to date.
+Expected result: migrations succeed or print `No migrations to apply`.
 
 ---
 
-## Step 5 — Verify Ollama and canonical models
+## Step 5 — Verify AI provider configuration (`config/ai-providers.yaml`) and models
 
-On a low-resource host (Windows, 16GB RAM or less, no dedicated GPU), `ukar-install` can skip local Ollama (`CD-INSTALLER-LOW-RESOURCE-HOST-ADVISORY`).
-Check `~/.ukar/env` for `OLLAMA_URL` first.
-If `OLLAMA_URL` is absent, skip this step.
-Features that need local inference automatically fall back to the `claude` CLI headless backend.
-Do not treat a missing Ollama install as an error on this host type.
-If `OLLAMA_URL` is present with `OLLAMA_REASONING_MODEL=gpt-oss:20b-cloud`, `ollama list` does not include `gpt-oss:20b` by design.
-In that case, only `embeddinggemma` and `llama3.2` must exist locally.
+Starting in `v1.19.0` (`EP-AI-CONFIG-01`), Ukar contains zero hardcoded provider or model literals in Go code.
+Role models resolve from `config/ai-providers.yaml` (override path with `UKAR_AI_PROVIDERS_PATH`).
+A missing role model or undefined provider fails closed with `ErrNotConfigured`.
+
+Check `~/.ukar/env` for `OLLAMA_URL` and `UKAR_AI_PROVIDER`:
+
+- If `OLLAMA_URL` is configured, verify the embedding model and configured role models exist locally:
 
 ```bash
 ollama list
 ```
 
-Expected output includes all three models:
-- `embeddinggemma`
-- `gpt-oss:20b`
-- `llama3.2`
-
-If any model does not appear in the output, pull it:
+Ensure `embeddinggemma-2:latest` (or the model configured under `roles.embed` in `config/ai-providers.yaml`) is present. Pull any missing model configured in `config/ai-providers.yaml`:
 
 ```bash
 ollama pull <missing-model-name>
 ```
 
----
-
-## Step 6 — Verify TLA+ tooling (OPTIONAL — do not fail the install)
-
-TLA+ model checking uses the `tlc-rs` binary and needs no Java.
-Install it with `brew install samuraisatoshi/tap/tlc-rs`, or set `UKAR_TLC_RS_BIN` to the binary path.
-If `tlc-rs --version` fails, report a warning and continue.
-This step never blocks the install.
+- On low-resource hosts (no local GPU / 16GB RAM or less) where `OLLAMA_URL` is absent, skip Ollama and configure a headless CLI or `openai_compat` provider (such as `magnitude`, `openrouter`, `claude-cli`, or `agy-cli`) in `config/ai-providers.yaml`. Never put literal API keys in YAML — use `api_key_env`.
 
 ---
 
-## Step 7 — Verify MCP server registration
+## Step 6 — Verify optional tools (`tipiti` and `tlc-rs`)
 
-The installer registers MCP servers in the Claude Code global config `~/.claude.json`.
-On Windows, this path is `%USERPROFILE%\.claude.json`.
-Hooks and the status line live in `~/.claude/settings.json`.
+These checks are non-blocking. Log a warning and continue if either binary is absent.
+
+- **Tipiti (for workspace export and zero-extract NFSv3 import):**
+  Lookup order is explicit path, `TIPITI_BIN`, `PATH`, `/opt/homebrew/bin/tipiti`, then `/usr/local/bin/tipiti`.
 
 ```bash
-# macOS / Linux
+tipiti --version
+```
+
+- **tlc-rs (for formal TLA+ model checking):**
+
+```bash
+tlc-rs --version
+```
+
+---
+
+## Step 7 — Verify MCP registration and zero dangling hooks
+
+If using Claude Code (`~/.claude.json` and `~/.claude/settings.json`):
+
+```bash
 grep -c "ukar-kanban" ~/.claude.json
-
-# Windows (PowerShell)
-Select-String -Path "$env:USERPROFILE\.claude.json" -Pattern "ukar-kanban" -Quiet
 ```
 
-Expected result: at least one match for `ukar-kanban`.
-If `--cli` includes `opencode` or `all`, check the OpenCode registration too.
-The OpenCode config lives at `~/.config/opencode/` on macOS and Linux, and `%APPDATA%\opencode\` on Windows.
-Verify that `.opencode/plugins/ukar.ts` exists as a symlink on macOS and Linux.
-On Windows, verify that it exists as a copy. See the OpenCode section in `docs/Install.md` for details.
-If the file or entry does not exist, run `bin/ukar-install` again, or generate it manually:
+Check that no registered hook points to a missing file:
 
 ```bash
-# macOS / Linux — substitute actual path
-node -e "
-const fs = require('fs');
-const tpl = fs.readFileSync('config/mcp.json.template', 'utf8')
-  .replace(/\{\{UKAR_DIR\}\}/g, process.env.PWD)
-  .replace(/\{\{WORKSPACE_ID\}\}/g, 'default');
-const dest = require('os').homedir() + '/.claude.json';
-let cfg = {};
-try { cfg = JSON.parse(fs.readFileSync(dest, 'utf8')); } catch {}
-cfg.mcpServers = { ...(cfg.mcpServers||{}), ...JSON.parse(tpl).mcpServers };
-fs.writeFileSync(dest, JSON.stringify(cfg, null, 2));
-console.log('written', dest);
-"
-```
-
-Verify that no registered hook points to a missing file (missing hook paths broke v0.4.0 installs):
-
-```bash
-# macOS / Linux — every 'node <path>' hook command in settings.json must exist
 node -e "
 const fs=require('fs'),os=require('os');
 let cfg={}; try{cfg=JSON.parse(fs.readFileSync(os.homedir()+'/.claude/settings.json','utf8'))}catch{}
@@ -207,13 +181,21 @@ for (const evt of Object.values(cfg.hooks||{}))
 "
 ```
 
-Expected result: no `DANGLING:` output.
-If any `DANGLING:` line appears, run `bin/ukar-install` again.
-The installer removes stale Ukar entries and registers only existing files.
+Expected result: no `DANGLING:` output. If any appears, rerun `./bin/ukar-install`.
+
+For Streamable HTTP harnesses (including Grok Build, OpenCode, Codex, and Antigravity), confirm the harness config points to `http://127.0.0.1:6583/mcp/<profile>` (or the remote Tailscale URL) without a global `UKAR_WORKSPACE_ID`.
 
 ---
 
-## Step 8 — Start Ukar Core
+## Step 8 — Start `ukar-core` and verify healthcheck
+
+Install and start the background service (preferred):
+
+```bash
+node scripts/install-service.js --install
+```
+
+Or run directly:
 
 ```bash
 # macOS / Linux
@@ -223,45 +205,116 @@ bash scripts/start-ukar.sh
 .\scripts\start-ukar.bat
 ```
 
-Wait 3 seconds. Then verify that `ukar-core` listens on port 6583:
+Wait 3 seconds, then check `GET /tools/healthcheck`:
 
 ```bash
 # macOS / Linux
-curl -s http://127.0.0.1:6583/health
+curl -fsS http://127.0.0.1:6583/tools/healthcheck
 
 # Windows (PowerShell)
-Invoke-RestMethod http://127.0.0.1:6583/health
+Invoke-RestMethod http://127.0.0.1:6583/tools/healthcheck
 ```
 
-Expected result: a JSON response with `{"status":"ok"}` or similar.
-If the port does not listen after 10 seconds, check the log output from `start-ukar.sh`.
+Verify:
+- `components.daemon.status` is `"ok"` and matches the installed version.
+- `components.pg.status` is `"ok"`.
+- `components.broker.status` is `"ok"`.
+- `components.ollama.status` or `components.magnitude.status` is `"ok"` (if enabled).
+- `components.tipiti.status` is `"ok"` if `tipiti` is installed (required for Step 10).
 
 ---
 
-## Step 9 — Report install result to user
+## Step 9 — Bootstrap and reindex Oracle (REQUIRED on install AND upgrade)
 
-After all steps pass, send this report:
+`ukar-core` skips boot-time Oracle auto-indexing whenever the Oracle RAG namespace already contains chunks.
+Therefore, on **every fresh install and every upgrade**, run an explicit reindex to load all guides from `docs/oracle-guides/`.
+
+Set auth header arguments if `UKAR_API_TOKEN` is configured:
+
+```bash
+AUTH_ARGS=()
+if [ -n "${UKAR_API_TOKEN:-}" ]; then
+  AUTH_ARGS=(-H "Authorization: Bearer ${UKAR_API_TOKEN}")
+fi
+
+# 1. Start full Oracle reindex (async)
+curl -fsS -X POST "${AUTH_ARGS[@]}" http://127.0.0.1:6583/tools/oracle.reindex
+
+# 2. Poll until running == false
+for i in $(seq 1 60); do
+  RESP=$(curl -fsS "${AUTH_ARGS[@]}" http://127.0.0.1:6583/tools/oracle.reindex-status)
+  echo "$RESP"
+  echo "$RESP" | grep -q '"running":false' && break
+  sleep 2
+done
+
+# 3. Verify Oracle answers workspace portability queries
+curl -fsS -X POST "${AUTH_ARGS[@]}" \
+  -H "Content-Type: application/json" \
+  -d '{"intent":"how to export and import a workspace between computers using tipiti and nfsv3"}' \
+  http://127.0.0.1:6583/tools/oracle.consult
+```
+
+Expected result:
+- `oracle.reindex-status` finishes with `"running": false`, no `"last_error"`, and `indexed_files > 0`.
+- `oracle.consult` returns `"covered": true` with `workspace-portability` as the recommended tool.
+
+If `oracle.consult` returns `"covered": false` or references the wrong guide, check `UKAR_ORACLE_GUIDES_PATH` points to `<UKAR_DIR>/docs/oracle-guides` and rerun Step 9.
+
+---
+
+## Step 10 — Import a transferred workspace `.tipiti` archive (OPTIONAL)
+
+Use this step only when migrating a workspace from another machine.
+`workspace.import` is workspace-free — it works before any workspace is registered locally.
+See `docs/Workspace-Portability.md` for full details.
+
+```bash
+# CLI (preferred)
+./bin/ukar-cli workspace import \
+  --archive /absolute/path/to/workspace.tipiti \
+  --target-dir /absolute/path/to/target/project
+
+# HTTP equivalent
+curl -fsS -X POST "${AUTH_ARGS[@]}" \
+  -H "Content-Type: application/json" \
+  -d '{"archive_path":"/absolute/path/to/workspace.tipiti","target_dir":"/absolute/path/to/target/project"}' \
+  http://127.0.0.1:6583/tools/workspace.import
+```
+
+Rules for LLM agents:
+- Never extract a `.tipiti` archive manually to disk before import.
+- Never run OS `mount_nfs` manually; `ukar-core` runs `tipiti mount --serve-only` and streams over its pure-Go NFSv3 RPC client (`mount_mode: "nfsv3-ro"`, `zero_extract: true`).
+- Always pass absolute paths for `--archive` and `--target-dir`.
+- For an `orchestrator` workspace with child `component` workspaces, **always import the parent `orchestrator` first**, then each child `component`.
+
+---
+
+## Step 11 — Reconnect MCP sessions and report result
+
+`ukar-core` advertises `tools.listChanged: false`, so any MCP session already open before an upgrade caches the old tool list.
+Restart or reconnect every active agent session so it loads the updated tools (including `workspace_export` and `workspace_import`).
+
+After all steps pass, send this summary:
 
 ```text
-Ukar is installed and running.
+Ukar is installed, bootstrapped, and running.
 
-  Core:    http://127.0.0.1:6583
-  MCP:     registered in Claude Code settings
-  Models:  embeddinggemma, gpt-oss:20b, llama3.2
+  Core:      http://127.0.0.1:6583 (version verified via /tools/healthcheck)
+  CLI:       ./bin/ukar-cli
+  AI config: config/ai-providers.yaml
+  Oracle:    reindexed and verified (workspace-portability covered)
+  Tipiti:    <ok | not installed>
+  Harnesses: <registered harnesses>
 
-Restart Claude Code to load the new MCP servers.
+Restart or reconnect active agent sessions to load the latest MCP tool list.
 ```
-
-If any step fails, report the exact failed step and error message.
-Do not continue past a failed step.
 
 ---
 
-## Error handling rules for Claude Code
+## Error handling rules for LLM agents
 
-- A non-zero exit code from any shell command means a failure. Stop and report it.
-- A missing binary (`command not found`, `No such file`) means a dependency is not present.
-- Identify the missing dependency and show the manual install command from `INSTALL.md`.
-- Do not suppress errors. Do not retry silently.
-- Report every failure to the user with the exact error output.
-- If a `sudo` step returns permission denied, ask the user to run it manually in a terminal. Then continue from the next step.
+- Any non-zero exit code is a failure. Stop and report the exact step and error output.
+- Do not suppress errors or retry silently.
+- Missing optional binaries (`tipiti`, `tlc-rs`) produce a warning only and do not abort the install.
+- If a `sudo` step requires a password, pause and ask the human user to execute it manually, then resume from the next step.
