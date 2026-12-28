@@ -16,6 +16,9 @@ type PluginDescriptor struct {
 	EnvBin           string   `json:"env_bin,omitempty" yaml:"env_bin,omitempty"`
 	EnvMCPCmd        string   `json:"env_mcp_cmd,omitempty" yaml:"env_mcp_cmd,omitempty"`
 	EnvHTTPURL       string   `json:"env_http_url,omitempty" yaml:"env_http_url,omitempty"`
+	EnvUnixSocket    string   `json:"env_unix_socket,omitempty" yaml:"env_unix_socket,omitempty"`
+	EnvAuthToken     string   `json:"env_auth_token,omitempty" yaml:"env_auth_token,omitempty"`
+	EnvAuthTokenFile string   `json:"env_auth_token_file,omitempty" yaml:"env_auth_token_file,omitempty"`
 	CapabilitiesURI  string   `json:"capabilities_uri,omitempty" yaml:"capabilities_uri,omitempty"`
 	CapabilitiesPath string   `json:"capabilities_path,omitempty" yaml:"capabilities_path,omitempty"`
 	EnableEnvVar     string   `json:"enable_env_var,omitempty" yaml:"enable_env_var,omitempty"`
@@ -53,7 +56,7 @@ type Binary struct {
 type PluginStatus struct {
 	State       string   `json:"state"` // "installed" | "outdated" | "not_installed" | "error"
 	Enabled     bool     `json:"enabled,omitempty"`
-	Transport   string   `json:"transport,omitempty"` // "binary" | "mcp-stdio" | "http"
+	Transport   string   `json:"transport,omitempty"` // "binary" | "mcp-stdio" | "af-unix" | "http"
 	Path        string   `json:"path,omitempty"`
 	Version     string   `json:"version,omitempty"`
 	MinVersion  string   `json:"min_version"`

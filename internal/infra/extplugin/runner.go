@@ -70,9 +70,16 @@ func (r *ExecRunner) ProbeStatus(ctx context.Context, desc domain.PluginDescript
 			return r.statusFromRemoteProbe(desc, "mcp-stdio", path, caps, err, checkedAt)
 		}
 	}
+	bearerToken := resolvePluginBearerToken(desc.EnvAuthToken, desc.EnvAuthTokenFile)
+	if desc.EnvUnixSocket != "" {
+		if sockPath := strings.TrimSpace(os.Getenv(desc.EnvUnixSocket)); sockPath != "" {
+			caps, path, err := probeCapabilitiesUnix(ctx, sockPath, desc.CapabilitiesPath, bearerToken)
+			return r.statusFromRemoteProbe(desc, "af-unix", path, caps, err, checkedAt)
+		}
+	}
 	if desc.EnvHTTPURL != "" {
 		if httpURL := strings.TrimSpace(os.Getenv(desc.EnvHTTPURL)); httpURL != "" {
-			caps, path, err := probeCapabilitiesHTTP(ctx, httpURL, desc.CapabilitiesPath)
+			caps, path, err := probeCapabilitiesHTTP(ctx, httpURL, desc.CapabilitiesPath, bearerToken)
 			return r.statusFromRemoteProbe(desc, "http", path, caps, err, checkedAt)
 		}
 	}

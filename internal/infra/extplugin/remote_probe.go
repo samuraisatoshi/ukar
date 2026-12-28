@@ -6,10 +6,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"strings"
+	"time"
 
 	domain "github.com/samuraisatoshi/ukar/internal/domain/extplugin"
 )
@@ -53,6 +55,44 @@ func mergedPluginEnv(extra []string) []string {
 		env = append(env, "MANS_MCP_MODE="+v)
 	}
 	return append(env, extra...)
+}
+
+// resolvePluginBearerToken reads a bearer token from an env var name or token file env var name.
+// It never logs or returns file paths in error output.
+func resolvePluginBearerToken(envToken, envTokenFile string) string {
+	var rawTok, tokFile string
+	if envToken != "" {
+		rawTok = os.Getenv(envToken)
+	}
+	if envTokenFile != "" {
+		tokFile = os.Getenv(envTokenFile)
+	}
+	return resolveBearerTokenValue(rawTok, tokFile)
+}
+
+func resolveBearerTokenValue(rawTok, tokFile string) string {
+	if tok := strings.TrimSpace(rawTok); tok != "" {
+		return tok
+	}
+	if path := strings.TrimSpace(tokFile); path != "" {
+		if b, err := os.ReadFile(path); err == nil {
+			return strings.TrimSpace(string(b))
+		}
+	}
+	return ""
+}
+
+func newUnixHTTPClient(sockPath string, timeout time.Duration) *http.Client {
+	dialer := &net.Dialer{Timeout: timeout}
+	return &http.Client{
+		Timeout: timeout,
+		Transport: &http.Transport{
+			DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+				return dialer.DialContext(ctx, "unix", sockPath)
+			},
+			DisableKeepAlives: false,
+		},
+	}
 }
 
 func probeCapabilitiesMCPStdio(ctx context.Context, cmdSpec, capURI string) (domain.Capabilities, string, error) {
@@ -141,10 +181,33 @@ func probeCapabilitiesMCPStdio(ctx context.Context, cmdSpec, capURI string) (dom
 	return caps, bin, nil
 }
 
-func probeCapabilitiesHTTP(ctx context.Context, baseURL, capPath string) (domain.Capabilities, string, error) {
-	url := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+func probeCapabilitiesHTTP(ctx context.Context, baseURL, capPath, bearerToken string) (domain.Capabilities, string, error) {
+	url := buildCapabilitiesURL(baseURL, capPath)
 	if url == "" {
 		return domain.Capabilities{}, "", fmt.Errorf("empty http url")
+	}
+	client := &http.Client{Timeout: probeTimeout}
+	return fetchCapabilitiesWithClient(ctx, client, url, bearerToken)
+}
+
+func probeCapabilitiesUnix(ctx context.Context, sockPath, capPath, bearerToken string) (domain.Capabilities, string, error) {
+	clean := strings.TrimSpace(sockPath)
+	if clean == "" {
+		return domain.Capabilities{}, "", fmt.Errorf("empty unix socket path")
+	}
+	if _, err := os.Stat(clean); err != nil {
+		return domain.Capabilities{}, clean, fmt.Errorf("unix socket unavailable: %w", err)
+	}
+	url := buildCapabilitiesURL("http://127.0.0.1", capPath)
+	client := newUnixHTTPClient(clean, probeTimeout)
+	caps, _, err := fetchCapabilitiesWithClient(ctx, client, url, bearerToken)
+	return caps, clean, err
+}
+
+func buildCapabilitiesURL(baseURL, capPath string) string {
+	url := strings.TrimRight(strings.TrimSpace(baseURL), "/")
+	if url == "" {
+		return ""
 	}
 	if p := strings.TrimSpace(capPath); p != "" {
 		if !strings.HasPrefix(p, "/") {
@@ -152,28 +215,34 @@ func probeCapabilitiesHTTP(ctx context.Context, baseURL, capPath string) (domain
 		}
 		url += p
 	}
+	return url
+}
+
+func fetchCapabilitiesWithClient(ctx context.Context, client *http.Client, url, bearerToken string) (domain.Capabilities, string, error) {
 	reqCtx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, url, nil)
 	if err != nil {
-		return domain.Capabilities{}, "", err
+		return domain.Capabilities{}, url, err
 	}
-	client := &http.Client{Timeout: probeTimeout}
+	if bearerToken != "" {
+		req.Header.Set("Authorization", "Bearer "+bearerToken)
+	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return domain.Capabilities{}, "", fmt.Errorf("http capabilities probe: %w", err)
+		return domain.Capabilities{}, url, fmt.Errorf("http capabilities probe: %w", err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return domain.Capabilities{}, "", fmt.Errorf("http capabilities probe status %d", resp.StatusCode)
+		return domain.Capabilities{}, url, fmt.Errorf("http capabilities probe status %d", resp.StatusCode)
 	}
 	body, err := io.ReadAll(io.LimitReader(resp.Body, 256*1024))
 	if err != nil {
-		return domain.Capabilities{}, "", err
+		return domain.Capabilities{}, url, err
 	}
 	var caps domain.Capabilities
 	if err := json.Unmarshal(body, &caps); err != nil {
-		return domain.Capabilities{}, "", fmt.Errorf("parse http capabilities JSON: %w", err)
+		return domain.Capabilities{}, url, fmt.Errorf("parse http capabilities JSON: %w", err)
 	}
 	return caps, url, nil
 }

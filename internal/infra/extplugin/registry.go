@@ -35,7 +35,7 @@ func LoadDescriptors(path string) ([]domain.PluginDescriptor, error) {
 		return nil, fmt.Errorf("parse external plugin registry %s: %w", path, err)
 	}
 	for i, d := range file.Plugins {
-		if d.Name == "" || d.MinVersion == "" || (d.Binary == "" && d.EnvMCPCmd == "" && d.EnvHTTPURL == "") {
+		if d.Name == "" || d.MinVersion == "" || (d.Binary == "" && d.EnvMCPCmd == "" && d.EnvUnixSocket == "" && d.EnvHTTPURL == "") {
 			return nil, fmt.Errorf("external plugin entry %d requires name, min_version, and a binary or remote transport env", i)
 		}
 	}

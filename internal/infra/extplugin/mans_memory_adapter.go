@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"os"
 	"os/exec"
 	"strings"
 	"sync"
@@ -24,24 +25,29 @@ const (
 )
 
 // MansMemoryConfig configures the optional mans.ukar.memory v1.0 client.
-// Set either MCPCmd (persistent stdio MCP session) or HTTPURL (HTTP POST /mcp).
+// Precedence: MCPCmd (persistent stdio), UnixSocket (AF_UNIX HTTP), HTTPURL (loopback Plane 2).
 type MansMemoryConfig struct {
 	MCPCmd        string
+	UnixSocket    string
 	HTTPURL       string
+	AuthToken     string
+	AuthTokenFile string
 	RecallTimeout time.Duration
 	InitTimeout   time.Duration
 }
 
 // MansMemoryAdapter implements domain.EpisodicMemoryPort over MCP 2025-03-26.
 type MansMemoryAdapter struct {
-	cfg        MansMemoryConfig
-	httpClient *http.Client
-	seq        atomic.Int64
+	cfg         MansMemoryConfig
+	bearerToken string
+	httpClient  *http.Client
+	seq         atomic.Int64
 
-	mu     sync.Mutex
-	cmd    *exec.Cmd
-	stdin  io.WriteCloser
-	reader *bufio.Reader
+	mu        sync.Mutex
+	sessionID string
+	cmd       *exec.Cmd
+	stdin     io.WriteCloser
+	reader    *bufio.Reader
 }
 
 // NewMansMemoryAdapter constructs an optional mans.ukar.memory v1.0 adapter.
@@ -52,9 +58,14 @@ func NewMansMemoryAdapter(cfg MansMemoryConfig) *MansMemoryAdapter {
 	if cfg.InitTimeout <= 0 {
 		cfg.InitTimeout = defaultInitTimeout
 	}
+	client := &http.Client{Timeout: defaultMutationTimeout}
+	if sock := strings.TrimSpace(cfg.UnixSocket); sock != "" {
+		client = newUnixHTTPClient(sock, defaultMutationTimeout)
+	}
 	return &MansMemoryAdapter{
-		cfg:        cfg,
-		httpClient: &http.Client{Timeout: defaultMutationTimeout},
+		cfg:         cfg,
+		bearerToken: resolveBearerTokenValue(cfg.AuthToken, cfg.AuthTokenFile),
+		httpClient:  client,
 	}
 }
 
@@ -158,8 +169,10 @@ func (a *MansMemoryAdapter) EpisodeConsolidate(ctx context.Context, req domain.E
 		"idempotency_key":  req.IdempotencyKey,
 		"actor":            domain.EpisodicMemoryActor,
 		"op":               "episode_consolidate",
-		"episode_id":       req.EpisodeID,
 		"outcome":          req.Outcome,
+	}
+	if req.EpisodeID > 0 {
+		args["episode_id"] = req.EpisodeID
 	}
 	setOptStr(args, "workspace", req.Workspace)
 	setOptStr(args, "epistemic_grade", req.EpistemicGrade)
@@ -220,10 +233,12 @@ func (a *MansMemoryAdapter) callMutation(ctx context.Context, op string, args ma
 }
 
 // Close terminates any persistent MCP stdio child process cleanly.
+// Per MANS Plane 2 contract, DELETE /mcp is never sent over HTTP or AF_UNIX.
 func (a *MansMemoryAdapter) Close() error {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 	a.resetLocked()
+	a.sessionID = ""
 	return nil
 }
 
@@ -321,8 +336,17 @@ func (a *MansMemoryAdapter) callPartnerContract(ctx context.Context, args map[st
 	var err error
 	if strings.TrimSpace(a.cfg.MCPCmd) != "" {
 		rawRPC, err = a.callStdio(ctx, rpcReq)
+	} else if sock := strings.TrimSpace(a.cfg.UnixSocket); sock != "" {
+		if _, serr := os.Stat(sock); serr != nil {
+			return nil, fmt.Errorf("%w: unix socket unavailable: %v", domain.ErrUnavailable, serr)
+		}
+		rawRPC, err = a.callHTTP(ctx, "http://127.0.0.1/mcp", rpcReq)
 	} else if strings.TrimSpace(a.cfg.HTTPURL) != "" {
-		rawRPC, err = a.callHTTP(ctx, rpcReq)
+		url := strings.TrimRight(strings.TrimSpace(a.cfg.HTTPURL), "/")
+		if !strings.HasSuffix(url, "/mcp") {
+			url += "/mcp"
+		}
+		rawRPC, err = a.callHTTP(ctx, url, rpcReq)
 	} else {
 		return nil, domain.ErrUnavailable
 	}
@@ -340,7 +364,6 @@ func (a *MansMemoryAdapter) callStdio(ctx context.Context, rpcReq map[string]any
 	}
 	raw, err := a.roundTripStdioLocked(ctx, rpcReq)
 	if err != nil && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
-		// One reconnect attempt on broken pipe / EOF.
 		a.resetLocked()
 		if err2 := a.ensureStdioLocked(ctx); err2 != nil {
 			return nil, err2
@@ -350,11 +373,7 @@ func (a *MansMemoryAdapter) callStdio(ctx context.Context, rpcReq map[string]any
 	return raw, err
 }
 
-func (a *MansMemoryAdapter) callHTTP(ctx context.Context, rpcReq map[string]any) ([]byte, error) {
-	url := strings.TrimRight(strings.TrimSpace(a.cfg.HTTPURL), "/")
-	if !strings.HasSuffix(url, "/mcp") {
-		url += "/mcp"
-	}
+func (a *MansMemoryAdapter) callHTTP(ctx context.Context, url string, rpcReq map[string]any) ([]byte, error) {
 	body, err := json.Marshal(rpcReq)
 	if err != nil {
 		return nil, err
@@ -364,11 +383,28 @@ func (a *MansMemoryAdapter) callHTTP(ctx context.Context, rpcReq map[string]any)
 		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/json")
+	if a.bearerToken != "" {
+		req.Header.Set("Authorization", "Bearer "+a.bearerToken)
+	}
+	a.mu.Lock()
+	sid := a.sessionID
+	a.mu.Unlock()
+	if sid != "" {
+		req.Header.Set("Mcp-Session-Id", sid)
+	}
 	resp, err := a.httpClient.Do(req)
 	if err != nil {
 		return nil, err
 	}
 	defer resp.Body.Close()
+	if respSID := strings.TrimSpace(resp.Header.Get("Mcp-Session-Id")); respSID != "" {
+		a.mu.Lock()
+		a.sessionID = respSID
+		a.mu.Unlock()
+	}
+	if resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusMethodNotAllowed || resp.StatusCode == http.StatusServiceUnavailable {
+		return nil, fmt.Errorf("%w: mcp http status %d", domain.ErrUnavailable, resp.StatusCode)
+	}
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("mcp http status %d", resp.StatusCode)
 	}

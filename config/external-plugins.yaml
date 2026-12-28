@@ -23,7 +23,10 @@ plugins:
     binary: mans-node
     env_bin: UKAR_MANS_BIN
     env_mcp_cmd: UKAR_MANS_MCP_CMD
+    env_unix_socket: UKAR_MANS_UNIX_SOCK
     env_http_url: UKAR_MANS_HTTP_URL
+    env_auth_token: MANS_MCP_AUTH_TOKEN
+    env_auth_token_file: MANS_MCP_AUTH_TOKEN_FILE
     capabilities_uri: "mans://capabilities"
     capabilities_path: "/v1/capabilities"
     enable_env_var: UKAR_EPISODIC_MEMORY_PLUGIN
@@ -31,7 +34,10 @@ plugins:
     required_features:
       - episodic_memory
       - mans.ukar.memory.v1
-    install_hint: "Install MANS >= 0.13.0 or set UKAR_MANS_MCP_CMD / UKAR_MANS_HTTP_URL (optional; Ukar runs fully standalone without it)"
-    default_http_url: "http://127.0.0.1:8787"
+    install_hint: "Install MANS >= 0.14.0 Plane 2 (--partner-memory-only on 127.0.0.1:8788 or ~/.mans/run/partner-memory.sock) or set UKAR_MANS_UNIX_SOCK / UKAR_MANS_HTTP_URL / UKAR_MANS_MCP_CMD (optional; Ukar runs fully standalone without it)"
+    default_http_url: "http://127.0.0.1:8788"
     contract_ids:
+      - MANS/contracts/mans-ukar-memory-v1.md
+      - MANS/contracts/mans-partner-plane2-transport-v1.md
+      - MANS/contracts/mans-cold-archive-bulk-transport-v1.md
       - schemas/contracts/mans_ukar_memory_v1.schema.json

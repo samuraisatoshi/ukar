@@ -2,8 +2,12 @@ package extplugin
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"net/http"
+	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -20,7 +24,7 @@ for line in sys.stdin:
     m = req.get("method")
     if m == "initialize":
         init_count += 1
-        resp = {"jsonrpc":"2.0","id":rid,"result":{"protocolVersion":"2025-03-26","serverInfo":{"name":"mans","version":"0.13.0"}}}
+        resp = {"jsonrpc":"2.0","id":rid,"result":{"protocolVersion":"2025-03-26","serverInfo":{"name":"mans","version":"0.14.0"}}}
     elif m == "tools/call":
         args = req["params"]["arguments"]
         op = args["op"]
@@ -102,5 +106,110 @@ for line in sys.stdin:
 	}
 	if time.Since(start) > 350*time.Millisecond {
 		t.Fatalf("recall timeout did not abort promptly: %v", time.Since(start))
+	}
+}
+
+func TestMansMemoryAdapter_Plane2UnixSocketBearerSessionAndFailOpen(t *testing.T) {
+	const token = "plane2-secret-token-0123456789abcdef"
+	const sid = "sess-plane2-001"
+	var sawDELETE atomic.Bool
+	var sawSIDHeader atomic.Bool
+	var forceStatus atomic.Int32
+
+	sock := startUnixHTTPServer(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodDelete {
+			sawDELETE.Store(true)
+			w.WriteHeader(http.StatusMethodNotAllowed)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer "+token {
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if code := forceStatus.Load(); code != 0 {
+			w.WriteHeader(int(code))
+			return
+		}
+		if r.Header.Get("Mcp-Session-Id") == sid {
+			sawSIDHeader.Store(true)
+		}
+		var req struct {
+			ID     any `json:"id"`
+			Params struct {
+				Arguments map[string]any `json:"arguments"`
+			} `json:"params"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Mcp-Session-Id", sid)
+		w.Header().Set("Content-Type", "application/json")
+		args := req.Params.Arguments
+		op, _ := args["op"].(string)
+		body := map[string]any{
+			"ok":               true,
+			"contract_id":      "mans.ukar.memory",
+			"contract_version": "1.0",
+			"op":               op,
+			"correlation_id":   args["correlation_id"],
+			"episode_id":       1,
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"jsonrpc": "2.0",
+			"id":      req.ID,
+			"result":  map[string]any{"structuredContent": body, "isError": false},
+		})
+	}))
+
+	ad := NewMansMemoryAdapter(MansMemoryConfig{
+		UnixSocket:    sock,
+		AuthToken:     token,
+		RecallTimeout: 150 * time.Millisecond,
+	})
+	ctx := context.Background()
+
+	if _, err := ad.EpisodeRecall(ctx, domain.EpisodeRecallRequest{
+		CorrelationID: "u-r1", Workspace: "ukar", Query: "plane2",
+	}); err != nil {
+		t.Fatalf("EpisodeRecall over AF_UNIX failed: %v", err)
+	}
+	if _, err := ad.SegmentRecord(ctx, domain.SegmentRecordRequest{
+		CorrelationID: "u-s1", IdempotencyKey: "ik-u-s1", Workspace: "ukar", Kind: "lesson", Note: "plane2 ok",
+	}); err != nil {
+		t.Fatalf("SegmentRecord over AF_UNIX failed: %v", err)
+	}
+	if !sawSIDHeader.Load() {
+		t.Fatal("expected second call to send persisted Mcp-Session-Id header")
+	}
+
+	// 401, 405, and 503 all fail open wrapping domain.ErrUnavailable.
+	for _, code := range []int32{http.StatusUnauthorized, http.StatusMethodNotAllowed, http.StatusServiceUnavailable} {
+		forceStatus.Store(code)
+		_, err := ad.EpisodeRecall(ctx, domain.EpisodeRecallRequest{
+			CorrelationID: "u-fail", Workspace: "ukar", Query: "plane2",
+		})
+		if !errors.Is(err, domain.ErrUnavailable) {
+			t.Fatalf("status %d: expected ErrUnavailable, got %v", code, err)
+		}
+	}
+
+	// Close must never send DELETE /mcp against Plane 2.
+	if err := ad.Close(); err != nil {
+		t.Fatalf("Close failed: %v", err)
+	}
+	if sawDELETE.Load() {
+		t.Fatal("adapter must never send DELETE /mcp against Plane 2")
+	}
+
+	// Missing socket fails open with domain.ErrUnavailable.
+	missing := NewMansMemoryAdapter(MansMemoryConfig{
+		UnixSocket: filepath.Join(t.TempDir(), "does-not-exist.sock"),
+		AuthToken:  token,
+	})
+	if _, err := missing.EpisodeRecall(ctx, domain.EpisodeRecallRequest{
+		CorrelationID: "u-miss", Workspace: "ukar", Query: "plane2",
+	}); !errors.Is(err, domain.ErrUnavailable) {
+		t.Fatalf("missing socket: expected ErrUnavailable, got %v", err)
 	}
 }

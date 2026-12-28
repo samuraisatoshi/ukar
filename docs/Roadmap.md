@@ -1,6 +1,6 @@
 # Roadmap
 
-Current release target: **Ukar v1.15.0 — Compact UAP/1 TSV A2A and Remote API-Key A2A** (`v1.15.0`).
+Current release: **Ukar v1.19.3 — Fresh-DB Workspace Portability Fixes & Plane 2 Alignment** (`v1.19.3`).
 
 ## Epics
 
@@ -29,6 +29,12 @@ Current release target: **Ukar v1.15.0 — Compact UAP/1 TSV A2A and Remote API-
 | **EP-PLUGIN-CONTRACT-01** | `v1.13` | Generic external plugin interface and contract consumer | ✅ done — `extplugin` port, cached probe, `ukar-cli plugin`, `--with-plugin` registrar. |
 | **EP-MULTI-FACTORY-SWARM-01** | `v1.14` | Multi-factory native swarm and dual-mode providers (ADR-016) | ✅ done — `RuntimeNative` default, dynamic `GitRoot`, dual-mode Grok/Gemini `WorkerFactory`, OS Keyring + `/providers` panel, Postgres squads, boundary LOW fixes. |
 | **EP-A2A-COMPACT-REMOTE-01** | `v1.15` | Compact `UAP/1` TSV wire format and remote API-key A2A (ADR-017) | ✅ done — Escaped 10-column TSV codec (`-67.5%` tokens vs `ASD-STE100` prose in Parabok `H4`), remote scoped `mcp_api_keys` A2A auth under `enforce`, exact `/` and `/web` redirect fix. |
+| **EP-ONTO-WORKFLOW-01** | `v1.16` | Ontology-enforced deterministic workflow and zero-opt-in gates (ADR-018) | ✅ done — Multi-workspace parity, diff-scoped ontology checks, anti-self-waive `Author != Judge`, doing-card file gates, persistent mine hashes (`v1.16.1`). |
+| **EP-CORE-OPS-HARDENING-01** | `v1.17` | Core operational hardening and test determinism | ✅ done — `workspace.relocate`, stale review gate auto-resolution, daemon healthcheck probe, deterministic grooming tests. |
+| **EP-ONTO-EDGE-VERIFICATION-01** | `v1.18` | Deterministic ontology edge verification and non-regressing bootstrap | ✅ done — `ontology.edges-verify`, SHA-256 drift coverage, quarantine reject edge cascade. |
+| **EP-AI-CONFIG-01** | `v1.19` | Config-driven AI providers and fail-closed role models | ✅ done — `config/ai-providers.yaml`, zero hardcoded model literals (`no_hardcoded_models_test.go`). |
+| **EP-WS-PORTABILITY-01** | `v1.19` | Portable workspace export and zero-extract NFSv3 import via Tipiti | ✅ done — `.tipiti` streaming export, pure-Go NFSv3 client, LLM-agent install guide, fresh-DB Issue #17 fixes (`v1.19.3`). |
+| **EP-MANS-SIDECAR-EVAL-01** | `v1.20` | Evaluate optional MANS episodic memory sidecar (`mans.ukar.memory.v1`) | 🔄 in progress — Aligned with `MANS v0.14.0` Plane 2 (`127.0.0.1:8788`, `AF_UNIX`, Bearer auth, fail-open `401/405/503`). |
 
 ## Foundation Phases (`v1.0`) ✅
 
