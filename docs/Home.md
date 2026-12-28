@@ -6,25 +6,40 @@ Ukar runs locally across macOS, Linux (including ARM64), and Windows.
 
 > See also the [Ukar GitHub Wiki](https://github.com/samuraisatoshi/ukar/wiki) for the token-efficiency architecture guides.
 
-## Index
+## Index by Theme
 
+### Getting Started
 - [Install](/Install) — Walkthrough for the TUI installer, prerequisites, platform choices, and troubleshooting.
 - [Workspaces](/Workspaces) — Workspace types, registration for orchestrator and component workspaces, and session workspace resolution.
-- [Workspace-Portability](/Workspace-Portability) — Export workspaces into Tipiti archives and import them zero-extract over NFSv3.
-- [Bootstrap](/Bootstrap) — Differences between the three Ukar concepts named "bootstrap".
+- [Configuration](/Configuration) — Native OS service (`install-service.js`), harness registration, environment variables, repository layout, and build commands.
 - [Doctor](/Doctor) — Use `ukar-install --doctor` to diagnose a prior install, inspect breakage, and get headless help.
-- [Architecture](/Architecture) — Layers, DDD layout, and bounded contexts.
-- [Multi-MCP](/Multi-MCP) — Seven focused MCP servers over one core and their tool groups.
-- [Oracle](/Oracle) — How agents find and use tools without reading every schema.
+
+### Daily Workflows & Portability
 - [Dev-Best-Practices](/Dev-Best-Practices) — Practical guide for developers and agents in an UKAR-governed repository.
+- [Workspace-Portability](/Workspace-Portability) — Export workspaces into Tipiti archives and import them zero-extract over NFSv3.
+- [Oracle](/Oracle) — How agents find and use tools without reading every schema.
 - [Legacy-Codebase-Bootstrap](/Legacy-Codebase-Bootstrap) — How to onboard a legacy codebase with large files and map code before you read it.
+- [Bootstrap](/Bootstrap) — Differences between the three Ukar concepts named "bootstrap".
+
+### Software Factory, Swarm & Comparisons
+- [Ontology-Memory-and-Drift](/Ontology-Memory-and-Drift) — Closed-loop domain ontology linking rules, invariants, ADRs, specs, and code with SHA-256 drift detection and auto-injected `≤ 500`-token briefs.
+- [Software-Factory-Swarm](/Software-Factory-Swarm) — Run a governed multi-runtime software factory with Parabok, isolated worktrees, local zero-key models, and Grok Bots.
+- [Comparison-pstack](/Comparison-pstack) — Side-by-side 8-pillar evaluation of Ukar vs. `pstack` (Kanban FSM, Ontology, formal specs, DDD/540 LOC, Parabok vs. `/arena`, and autonomous bots).
+- [Multi-MCP](/Multi-MCP) — Focused MCP servers over one core and their tool groups.
+- [A2A](/A2A) — Agent-to-agent identity, liveness, compact `UAP/1` messaging, and trust.
+- [Remote-Tailscale-MCP](/Remote-Tailscale-MCP) — Exposing `/mcp/v1/stream` securely to remote bots.
+
+### Architecture, Formal Specs & Decisions
+- [Architecture](/Architecture) — Layers, DDD layout, and bounded contexts.
 - [Topology](/Topology) — Mermaid diagrams for components, runtime, DDD, RAG, and git flow.
-- [IaC & Deploy](/IaC-Deploy) — IaC and deploy contexts, FSMs, tools, and diagrams.
+- [Decisions](/Decisions) — Architectural decision log (ADRs) and Parabok experiment campaigns.
+- [Roadmap](/Roadmap) — Release and epic status.
+
+### Operations & Distribution
+- [IaC-Deploy](/IaC-Deploy) — IaC and deploy contexts, FSMs, tools, and diagrams.
 - [Distribution](/Distribution) — Cross-platform binaries, installers, and release flow.
 - [Viewer](/Viewer) — Read-only Next.js and tRPC live view of `ukar-core` for board and deploy data.
 - [Development](/Development) — Build, run, test, and git flow.
-- [Roadmap](/Roadmap) — Release and epic status.
-- [Decisions](/Decisions) — Architectural decision log (ADRs).
 
 ## At a glance
 

@@ -4,7 +4,7 @@ class UkarCore < Formula
   desc "Governed AI engineering control plane (ukar-core, ukar-migrate, ukar-install)"
   homepage "https://github.com/samuraisatoshi/ukar"
   version "@VERSION@"
-  license :cannot_represent
+  license "AGPL-3.0-only"
 
   on_macos do
     if Hardware::CPU.arm?
@@ -29,6 +29,7 @@ class UkarCore < Formula
   def install
     bin.install "bin/ukar-core", "bin/ukar-migrate", "bin/ukar-install"
     prefix.install "LICENSE", "NOTICE" if File.exist?("LICENSE") && File.exist?("NOTICE")
+    prefix.install "COMMERCIAL-LICENSE.md" if File.exist?("COMMERCIAL-LICENSE.md")
     pkgshare.install "harness" if Dir.exist?("harness")
   end
 

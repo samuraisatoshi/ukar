@@ -6,7 +6,7 @@ Publisher: Ukar
 PublisherUrl: https://github.com/samuraisatoshi/ukar
 PackageName: ukar-core
 PackageUrl: https://github.com/samuraisatoshi/ukar
-License: LicenseRef-Ukar-MITNC-1.0
+License: AGPL-3.0-only
 ShortDescription: Ukar core — LLM-agnostic agentic software engine.
 Tags:
   - agentic

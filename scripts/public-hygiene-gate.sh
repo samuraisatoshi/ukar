@@ -273,29 +273,34 @@ for dirpath, dirnames, filenames in os.walk(root):
                     if len(samples["secret_hits"][name]) < 3:
                         samples["secret_hits"][name].append(f"{rel}:{idx}")
 
-# 5. License and Notice checks.
-REQUIRED_LICENSE_TOKENS = [
-    "Júlio Fábio de O. Chagas",
-    "Anthropic, PBC",
-    "ClaudeBot",
-    "2019/790",
-]
-for req_file in ("LICENSE", "NOTICE"):
+# 5. License, Notice, and Commercial License checks (AGPL-3.0-only + Dual Licensing).
+REQUIRED_FILE_TOKENS = {
+    "LICENSE": [
+        "GNU AFFERO GENERAL PUBLIC LICENSE",
+        "Version 3, 19 November 2007",
+    ],
+    "NOTICE": [
+        "Júlio Fábio de O. Chagas",
+        "AGPL-3.0-only",
+    ],
+    "COMMERCIAL-LICENSE.md": [
+        "Júlio Fábio de O. Chagas",
+        "AGPL-3.0-only",
+    ],
+}
+for req_file, req_tokens in REQUIRED_FILE_TOKENS.items():
     path = os.path.join(root, req_file)
     if not os.path.isfile(path):
         violations["license_issues"].append(f"missing root {req_file}")
         continue
     content = open(path, encoding="utf-8", errors="ignore").read()
-    for tok in REQUIRED_LICENSE_TOKENS:
+    for tok in req_tokens:
         if tok not in content:
             violations["license_issues"].append(f"{req_file} missing token: {tok}")
-    if req_file == "LICENSE":
-        if re.search(r"SPDX-License-Identifier:\s*MIT\s*$", content, re.M):
-            violations["license_issues"].append("LICENSE must not claim plain SPDX-License-Identifier: MIT")
-        if "[CONTACT_EMAIL]" in content:
-            violations["license_issues"].append("LICENSE still contains [CONTACT_EMAIL] placeholder")
-    if req_file == "NOTICE" and "[CONTACT_EMAIL]" in content:
-        violations["license_issues"].append("NOTICE still contains [CONTACT_EMAIL] placeholder")
+    if req_file == "LICENSE" and re.search(r"SPDX-License-Identifier:\s*MIT\s*$", content, re.M):
+        violations["license_issues"].append("LICENSE must not claim plain SPDX-License-Identifier: MIT")
+    if "[CONTACT_EMAIL]" in content:
+        violations["license_issues"].append(f"{req_file} still contains [CONTACT_EMAIL] placeholder")
 
 total_issues = (
     len(violations["forbidden_paths"])

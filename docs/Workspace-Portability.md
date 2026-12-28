@@ -20,6 +20,8 @@ This design calls zero kernel `mount_nfs` syscalls, needs zero root or `CAP_SYS_
 
 - `ukar-core` `v1.19.0` or later.
 - `tipiti` CLI installed on both source and destination machines.
+  [Tipiti](https://github.com/samuraisatoshi/tipiti) is a newly released companion archival container by the same author that compresses by content type and serves read-only loopback NFSv3 mounts without unpacking to disk.
+  Install via `brew install samuraisatoshi/tap/tipiti` or from [Tipiti Releases](https://github.com/samuraisatoshi/tipiti/releases/latest).
   Ukar searches in this order:
   1. Explicit configured path
   2. `TIPITI_BIN` environment variable

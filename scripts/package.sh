@@ -255,7 +255,7 @@ assemble() {
     chmod +x "${pkg_dir}/scripts/"*.sh 2>/dev/null || true
     chmod +x "${pkg_dir}/scripts/hooks/pre-push" 2>/dev/null || true
 
-    for f in LICENSE NOTICE INSTALL.md INSTALL_LLM.md SETUP-GUIDE.md; do
+    for f in LICENSE NOTICE COMMERCIAL-LICENSE.md INSTALL.md INSTALL_LLM.md SETUP-GUIDE.md; do
       [[ -f "${REPO_ROOT}/${f}" ]] && cp "${REPO_ROOT}/${f}" "${pkg_dir}/"
     done
 
