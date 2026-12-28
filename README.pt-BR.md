@@ -32,8 +32,13 @@ Serve tanto para quem está começando (dev júnior ou *vibe coder*) quanto para
 | **Vibe Coders** | *"A cada chat novo a IA esquece o que decidimos ontem."* | **Memória persistente por workspace:** decisões, regras, dicas e o quadro sobrevivem entre sessões, reinícios e agentes diferentes. |
 | **Tech Leads & Times** | *"Agentes queimam tokens lendo arquivos gigantes e ficam chutando."* | **Busca antes de leitura + arquitetura limpa:** DomainMap, Oracle e arquivos DDD `≤ 540` linhas mantêm o contexto enxuto e o feedback rápido. |
 | **Bots Autônomos (Grok Bots)** | *"Não dá para ficar olhando cada bot rodando em paralelo."* | **Trilhos rígidos no servidor:** tokens efêmeros `ukar_bot_*` travados a uma tarefa, isolamento por `git worktree`, trava contra loops e revisão `Author != Judge`. |
-| **Troca de Máquina** | *"Preciso levar meu projeto e memória para uma máquina com pouco disco."* | **Portabilidade zero-extract:** gera arquivo `.tipiti` comprimido e importa direto no PostgreSQL via NFSv3 sem explodir dump em disco. |
+| **Troca de Máquina** | *"Preciso levar meu projeto e memória para uma máquina com pouco disco."* | **Portabilidade zero-extract:** gera arquivo [Tipiti](https://github.com/samuraisatoshi/tipiti) (`.tipiti`) comprimido e importa direto no PostgreSQL via NFSv3 sem explodir dump em disco. |
 | **Limite Honesto** | *Script descartável de 10 minutos sem infra* | Pacotes de skills puramente em Markdown são mais rápidos para protótipos rápidos. O Ukar brilha quando você precisa de governança durável, memória e operação segura multi-agente. |
+
+> [!NOTE]
+> **Ferramentas complementares (mesmo autor, opcionais):** o Ukar funciona sozinho e se integra opcionalmente a duas ferramentas irmãs do mesmo autor:
+> - **[Tipiti](https://github.com/samuraisatoshi/tipiti)** (`brew install samuraisatoshi/tap/tipiti`) — contêiner de arquivo recém-lançado com reconhecimento de domínio e mount NFSv3 loopback zero-extract, usado para exportar e importar workspaces entre máquinas.
+> - **[Parabok](https://github.com/samuraisatoshi/parabok)** (`brew install samuraisatoshi/tap/parabok`) — grafo de hipóteses e fronteira de Pareto fora do Git, usado em experimentos de P&D com métricas reais.
 
 ---
 

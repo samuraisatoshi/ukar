@@ -67,7 +67,7 @@ Before any `CardTask` or `Card` moves to `done`, the server enforces:
 
 ### Stage 6 — Observability and Portable Hand-Off
 - **Live Console (`ukar-web`):** Track boards, active workers, provider configs (`Workers & Factories` at `/providers`), and token spend per card, sprint, epic, and roadmap item.
-- **Cross-Machine Portability ([Workspace-Portability.md](Workspace-Portability.md)):** Export any workspace (and its vault) into a compressed `.tipiti` archive and import it **zero-extract over loopback NFSv3** on a bot host — no unpacked database dump required.
+- **Cross-Machine Portability ([Workspace-Portability.md](Workspace-Portability.md)):** Export any workspace (and its vault) into a compressed `.tipiti` archive using [Tipiti](https://github.com/samuraisatoshi/tipiti) *(companion domain-aware archive and zero-extract NFSv3 tool by the same author, optional)* and import it **zero-extract over loopback NFSv3** on a bot host — no unpacked database dump required.
 
 ---
 

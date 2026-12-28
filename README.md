@@ -32,8 +32,13 @@ It works equally well for a junior developer learning a codebase, a vibe coder b
 | **Vibe Coders** | *"Every new chat forgets what we decided yesterday."* | **Persistent memory per workspace:** decisions, rules, tips, and board state survive across chats, restarts, and different agents. |
 | **Tech Leads & Teams** | *"Agents burn tokens reading huge files and guess instead of checking."* | **Search before read + clean architecture:** DomainMap, Oracle, and enforced `≤ 540` LOC DDD files keep context small and feedback fast. |
 | **Autonomous Bots (Grok Bots)** | *"I cannot babysit every bot running in parallel."* | **Hard server-side guardrails:** ephemeral `ukar_bot_*` tokens scoped to one task, `git worktree` isolation, loop circuit breakers, and `Author != Judge` review. |
-| **Moving Machines** | *"I need to migrate my project and memory to a low-disk host."* | **Zero-extract portability:** pack into a `.tipiti` archive and stream-import directly into PostgreSQL over NFSv3 without unpacking dumps to disk. |
+| **Moving Machines** | *"I need to migrate my project and memory to a low-disk host."* | **Zero-extract portability:** pack into a [Tipiti](https://github.com/samuraisatoshi/tipiti) (`.tipiti`) archive and stream-import directly into PostgreSQL over NFSv3 without unpacking dumps to disk. |
 | **Honest Boundary** | *Quick 10-minute throwaway script with zero setup* | Plain Markdown skill packs are faster for one-off prototypes. Ukar shines when you want durable governance, memory, and safe multi-agent delivery. |
+
+> [!NOTE]
+> **Companion tools (same author, optional):** Ukar works standalone, and integrates optionally with two sibling open-source tools by the same author:
+> - **[Tipiti](https://github.com/samuraisatoshi/tipiti)** (`brew install samuraisatoshi/tap/tipiti`) — newly released domain-aware archive container with zero-extract loopback NFSv3 mount, used for cross-machine workspace export and import.
+> - **[Parabok](https://github.com/samuraisatoshi/parabok)** (`brew install samuraisatoshi/tap/parabok`) — hypothesis graph and Pareto frontier engine outside Git, used for measured R&D experiments.
 
 ---
 
