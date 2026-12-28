@@ -12,9 +12,66 @@ providers:
     keep_alive: "10m"
     timeout_sec: 120
 
+  ollama-cloud:
+    kind: ollama_cloud
+    base_url: "https://ollama.com"
+    api_key_env: "OLLAMA_API_KEY"
+    default_model: "gemma4:31b"
+    timeout_sec: 180
+
   magnitude:
     kind: openai_compat
     base_url: "http://127.0.0.1:10100/inference/v1"
+    timeout_sec: 120
+
+  antigravity:
+    kind: cli_headless
+    command: "agy"
+    args: ["-p", "--output-format", "text", "--disable-slash-commands"]
+    model_flag: "--model"
+    prompt_mode: "stdin"
+    default_model: "default"
+    timeout_sec: 180
+
+  gemini-api:
+    kind: gemini_api
+    base_url: "https://generativelanguage.googleapis.com"
+    api_key_env: "GEMINI_API_KEY"
+    default_model: "gemini-2.5-flash"
+    timeout_sec: 120
+
+  grok-build:
+    kind: cli_headless
+    command: "grok"
+    args: ["-p", "--output-format", "plain", "--no-subagents", "--max-turns", "1"]
+    model_flag: "-m"
+    system_flag: "--system-prompt"
+    prompt_mode: "arg"
+    default_model: "grok-4"
+    timeout_sec: 180
+
+  grok-bot:
+    kind: xai_responses
+    base_url: "https://api.x.ai"
+    api_key_env: "XAI_API_KEY"
+    default_model: "grok-4"
+    timeout_sec: 120
+
+  opencode-cli:
+    kind: cli_headless
+    command: "opencode"
+    args: ["run", "--format", "default"]
+    model_flag: "--model"
+    prompt_mode: "arg"
+    default_model: "opencode/big-pickle"
+    timeout_sec: 180
+
+  opencode-api:
+    kind: opencode_zen
+    base_url: "https://opencode.ai/zen/v1"
+    api_key_env: "OPENCODE_API_KEY"
+    protocol: "auto"
+    default_model: "kimi-k2.5"
     timeout_sec: 120
 
   openrouter:
@@ -28,14 +85,17 @@ providers:
     command: "claude"
     args: ["-p", "--output-format", "text"]
     model_flag: "--model"
+    prompt_mode: "stdin"
     timeout_sec: 120
 
   agy-cli:
     kind: cli_headless
     command: "agy"
-    args: ["run", "--headless"]
+    args: ["-p", "--output-format", "text", "--disable-slash-commands"]
     model_flag: "--model"
-    timeout_sec: 120
+    prompt_mode: "stdin"
+    default_model: "default"
+    timeout_sec: 180
 
 roles:
   simple:

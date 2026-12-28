@@ -16,6 +16,7 @@ UKAR_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 WORKSPACE_ID="${UKAR_WORKSPACE_ID:-default}"
 ASSUME_YES="${UKAR_ASSUME_YES:-0}"
 CLI_TARGET="${UKAR_CLI_TARGET:-both}"
+AI_PROVIDER="${UKAR_AI_PROVIDER:-auto}"
 
 # MCP servers → ~/.claude.json (global config); hooks/statusline → settings.json.
 CLAUDE_GLOBAL="${HOME}/.claude.json"
@@ -37,6 +38,10 @@ PGB_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/pg-bootstrap.sh"
 [[ -f "${PGB_LIB}" ]] || die "missing ${PGB_LIB}: the installer package is incomplete"
 # shellcheck source=lib/pg-bootstrap.sh
 source "${PGB_LIB}"
+AIP_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/ai-provider.sh"
+[[ -f "${AIP_LIB}" ]] || die "missing ${AIP_LIB}: the installer package is incomplete"
+# shellcheck source=lib/ai-provider.sh
+source "${AIP_LIB}"
 
 confirm() {
   if [[ "${ASSUME_YES}" == "1" ]]; then return 0; fi
@@ -52,10 +57,12 @@ parse_args() {
       --ukar-dir)       UKAR_DIR="$2"; shift 2 ;;
       --workspace-id)  WORKSPACE_ID="$2"; shift 2 ;;
       --cli)           CLI_TARGET="$2"; shift 2 ;;
+      --ai-provider)   AI_PROVIDER="$2"; shift 2 ;;
       -y|--yes)        ASSUME_YES=1; shift ;;
       *) shift ;;
     esac
   done
+  ukar_valid_ai_provider "${AI_PROVIDER}" || die "invalid --ai-provider value '${AI_PROVIDER}' — expected one of: auto, ollama, magnitude, antigravity, grok-build, grok-bot, opencode-cli, opencode-api, ollama-cloud, gemini-api, claude-cli"
   case "${CLI_TARGET}" in
     claude|opencode|cursor|both|all) ;;
     *) die "invalid --cli value '${CLI_TARGET}' — expected one of: claude, opencode, cursor, both, all" ;;
@@ -379,7 +386,9 @@ main() {
 
   detect_pkg_manager
   install_postgres
-  install_ollama
+  if ukar_select_ai_provider; then
+    install_ollama
+  fi
   install_nodejs
   ensure_tla
   register_clis

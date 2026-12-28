@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"time"
 
 	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
 	ollamainfra "github.com/samuraisatoshi/ukar/internal/infra/ollama"
@@ -19,8 +20,23 @@ func (u unconfiguredInference) Complete(_ context.Context, _ domaininference.Com
 	return "", u.err
 }
 
+// unconfiguredEmbedder fails every Embed call closed with an actionable configuration error.
+type unconfiguredEmbedder struct {
+	err error
+}
+
+func (u unconfiguredEmbedder) Embed(_ context.Context, _ string) ([]float32, error) {
+	return nil, u.err
+}
+
+func (u unconfiguredEmbedder) EmbedBatch(_ context.Context, _ []string) ([][]float32, error) {
+	return nil, u.err
+}
+
+func (u unconfiguredEmbedder) Dimensions() int { return 768 }
+
 // ResolveRole resolves the configured provider and model for role using
-// config/ai-providers.yaml (or $UKAR_AI_CONFIG_PATH) plus environment overrides.
+// ai-providers.yaml (see ResolveAIConfigPath) plus environment overrides.
 func ResolveRole(role string) (domaininference.ResolvedRole, error) {
 	cfg, err := LoadAIConfig("")
 	if err != nil {
@@ -47,7 +63,7 @@ func SelectRole(role string) domaininference.LocalInference {
 	if err != nil {
 		return unconfiguredInference{err: err}
 	}
-	return buildAdapterForRole(rr)
+	return BuildAdapterForRole(rr)
 }
 
 // SelectRoleOrNil returns nil when role is unconfigured (for optional best-effort hooks).
@@ -56,7 +72,7 @@ func SelectRoleOrNil(role string) domaininference.LocalInference {
 	if err != nil {
 		return nil
 	}
-	return buildAdapterForRole(rr)
+	return BuildAdapterForRole(rr)
 }
 
 // SelectGroomer returns the backend configured for RoleGrooming.
@@ -64,21 +80,39 @@ func SelectGroomer() domaininference.LocalInference {
 	return SelectRole(domaininference.RoleGrooming)
 }
 
-// buildAdapterForRole instantiates the generic adapter matching rr.Provider.Kind.
-func buildAdapterForRole(rr domaininference.ResolvedRole) domaininference.LocalInference {
+// BuildAdapterForRole instantiates the protocol adapter matching rr.Provider.Kind.
+func BuildAdapterForRole(rr domaininference.ResolvedRole) domaininference.LocalInference {
+	noThink := rr.Think != nil && !*rr.Think
 	switch strings.ToLower(strings.TrimSpace(rr.Provider.Kind)) {
 	case domaininference.ProviderOllama:
 		baseURL := strings.TrimSpace(rr.Provider.BaseURL)
+		apiKey := ""
+		if env := strings.TrimSpace(rr.Provider.APIKeyEnv); env != "" {
+			apiKey = strings.TrimSpace(os.Getenv(env))
+		}
+		timeout := 300 * time.Second
+		if rr.Provider.TimeoutSec > 0 {
+			timeout = time.Duration(rr.Provider.TimeoutSec) * time.Second
+		}
 		var client *ollamainfra.Client
-		if baseURL != "" {
+		if apiKey != "" {
+			client = ollamainfra.NewClientWithAuth(baseURL, apiKey, timeout)
+		} else if baseURL != "" {
 			client = ollamainfra.NewClientWithURL(baseURL)
 		} else {
 			client = ollamainfra.NewClient()
 		}
-		noThink := rr.Think != nil && !*rr.Think
 		return ollamainfra.NewLocalInferenceWithOptions(client, rr.Model, rr.NumCtx, noThink)
+	case domaininference.ProviderOllamaCloud:
+		return NewOllamaCloudInference(rr.ProviderName, rr.Provider, rr.Model, noThink)
 	case domaininference.ProviderOpenAICompat:
 		return NewOpenAICompatInference(rr.ProviderName, rr.Provider, rr.Model)
+	case domaininference.ProviderXAIResponses:
+		return NewXAIResponsesInference(rr.ProviderName, rr.Provider, rr.Model)
+	case domaininference.ProviderOpenCodeZen:
+		return NewOpenCodeZenInference(rr.ProviderName, rr.Provider, rr.Model)
+	case domaininference.ProviderGeminiAPI:
+		return NewGeminiAPIInference(rr.ProviderName, rr.Provider, rr.Model)
 	case domaininference.ProviderCLIHeadless:
 		return NewCLIHeadlessInference(rr.ProviderName, rr.Provider, rr.Model)
 	default:
@@ -86,11 +120,46 @@ func buildAdapterForRole(rr domaininference.ResolvedRole) domaininference.LocalI
 	}
 }
 
-// SelectEmbedder returns an Embedder bound to the configured RoleEmbed model.
-// Fails closed with ErrNotConfigured on Embed/EmbedBatch if unconfigured.
-func SelectEmbedder(client *ollamainfra.Client) *ollamainfra.OllamaEmbedder {
-	if m, err := ResolveRoleModel(domaininference.RoleEmbed); err == nil && m != "" {
-		return ollamainfra.NewEmbedderForModel(client, m)
+// SelectEmbedder returns an Embedder bound to the configured RoleEmbed provider and model.
+// Supports ollama (with optional api_key_env), ollama_cloud, openai_compat, and gemini_api.
+// CLI-only / non-embedding providers fail closed with an actionable ErrNotConfigured message.
+func SelectEmbedder(client *ollamainfra.Client) domaininference.Embedder {
+	rr, err := ResolveRole(domaininference.RoleEmbed)
+	if err != nil {
+		if client != nil {
+			return ollamainfra.NewEmbedder(client)
+		}
+		return unconfiguredEmbedder{err: err}
 	}
-	return ollamainfra.NewEmbedder(client)
+	switch strings.ToLower(strings.TrimSpace(rr.Provider.Kind)) {
+	case domaininference.ProviderOllama:
+		baseURL := strings.TrimSpace(rr.Provider.BaseURL)
+		apiKey := ""
+		if env := strings.TrimSpace(rr.Provider.APIKeyEnv); env != "" {
+			apiKey = strings.TrimSpace(os.Getenv(env))
+		}
+		if apiKey != "" {
+			timeout := 120 * time.Second
+			if rr.Provider.TimeoutSec > 0 {
+				timeout = time.Duration(rr.Provider.TimeoutSec) * time.Second
+			}
+			return ollamainfra.NewEmbedderForModel(ollamainfra.NewClientWithAuth(baseURL, apiKey, timeout), rr.Model)
+		}
+		if client != nil {
+			return ollamainfra.NewEmbedderForModel(client, rr.Model)
+		}
+		return ollamainfra.NewEmbedderForModel(ollamainfra.NewClientWithURL(baseURL), rr.Model)
+	case domaininference.ProviderOllamaCloud:
+		return NewOllamaCloudEmbedder(rr.ProviderName, rr.Provider, rr.Model)
+	case domaininference.ProviderOpenAICompat:
+		return NewOpenAICompatEmbedder(rr.ProviderName, rr.Provider, rr.Model)
+	case domaininference.ProviderGeminiAPI:
+		return NewGeminiAPIEmbedder(rr.ProviderName, rr.Provider, rr.Model)
+	default:
+		return unconfiguredEmbedder{
+			err: fmt.Errorf("%w: provider %q (%s) does not support embeddings; configure roles.embed on ollama, ollama_cloud, openai_compat, or gemini_api",
+				domaininference.ErrNotConfigured, rr.ProviderName, rr.Provider.Kind),
+		}
+	}
 }
+

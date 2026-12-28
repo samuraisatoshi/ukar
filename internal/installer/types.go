@@ -37,6 +37,18 @@ type Config struct {
 	// Ollama falls back to the claude-cli headless backend when OLLAMA_URL is
 	// absent (CD-INSTALLER-LOW-RESOURCE-HOST-ADVISORY part 2).
 	SkipLocalOllama bool
+	// AIProvider selects the configured inference backend (ollama, magnitude,
+	// antigravity, grok-build, grok-bot, opencode-cli, opencode-api, ollama-cloud,
+	// gemini-api, claude-cli). Empty / "auto" preserves auto-detection.
+	AIProvider string
+	// AIAPIKey holds an API key entered interactively during setup; written only
+	// to ~/.ukar/env (mode 0600), NEVER to ai-providers.yaml.
+	AIAPIKey string
+	// AIModel optionally overrides the provider's default model in ~/.ukar/ai-providers.yaml.
+	AIModel string
+	// RoleOverrides holds repeatable --role <role>=<provider>:<model>[,think=false][,num_ctx=N]
+	// specs allowing heterogeneous per-task provider/model routing at install time.
+	RoleOverrides []string
 }
 
 type OS int

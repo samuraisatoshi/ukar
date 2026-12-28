@@ -213,9 +213,16 @@ func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDe
 	rgMetadataHandlers := raghttp.NewRAGMetadataHandlers(deps.ragSvc)
 	rgTopologyHandlers := raghttp.NewRAGTopologyHandlers(deps.ragSvc)
 	rgFileSearchHandlers := raghttp.NewRAGFileSearchHandlers(deps.ragSvc)
-	rgFileQueryHandlers := raghttp.NewFileQueryHandlers(deps.ragSvc, "").WithModelResolver(func() (string, error) {
-		return infselect.ResolveRoleModel(domaininference.RoleFileQuery)
-	})
+	fileQueryInf := infselect.SelectRoleOrNil(domaininference.RoleFileQuery)
+	rgFileQueryHandlers := raghttp.NewFileQueryHandlers(deps.ragSvc, "").
+		WithModelResolver(func() (string, error) {
+			return infselect.ResolveRoleModel(domaininference.RoleFileQuery)
+		})
+	if fileQueryInf != nil {
+		rgFileQueryHandlers.WithCompleter(func(ctx context.Context, prompt string) (string, error) {
+			return fileQueryInf.Complete(ctx, domaininference.CompletionRequest{Prompt: prompt})
+		})
+	}
 	rgFileIndexHandlers := raghttp.NewRAGFileIndexHandlers(deps.ragSvc)
 	rgPromptHandlers := raghttp.NewPromptHandlers()
 	fedKnowledgeSvc := buildFederatedKnowledgeService(pool, deps.ragSvc, deps.ontologySvc, relationRepo)

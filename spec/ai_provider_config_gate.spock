@@ -7,7 +7,11 @@ type ProviderKind =
     | PKUnconfigured
     | PKUnknown
     | PKOllama
+    | PKOllamaCloud
     | PKOpenAICompat
+    | PKXAIResponses
+    | PKOpenCodeZen
+    | PKGeminiAPI
     | PKCLIHeadless
 
 type ResolutionOutcome =
@@ -50,13 +54,13 @@ impl State {
     }
 
     action resolve_and_call(self) -> State {
-        let pk = one_of({ PKUnconfigured, PKUnknown, PKOllama, PKOpenAICompat, PKCLIHeadless });
+        let pk = one_of({ PKUnconfigured, PKUnknown, PKOllama, PKOllamaCloud, PKOpenAICompat, PKXAIResponses, PKOpenCodeZen, PKGeminiAPI, PKCLIHeadless });
         let pdef = one_of({ false, true });
         let hm = one_of({ false, true });
         let secret = one_of({ false, true });
         let tf = one_of({ false, true });
 
-        let kind_known = pk == PKOllama || pk == PKOpenAICompat || pk == PKCLIHeadless;
+        let kind_known = pk == PKOllama || pk == PKOllamaCloud || pk == PKOpenAICompat || pk == PKXAIResponses || pk == PKOpenCodeZen || pk == PKGeminiAPI || pk == PKCLIHeadless;
 
         if secret && !BUG_ALLOW_INLINE_SECRET {
             Self {

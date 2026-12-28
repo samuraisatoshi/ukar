@@ -153,3 +153,15 @@ func TestPatchMissingReasoningModel_IdempotentWhenAlreadyPresent(t *testing.T) {
 		t.Fatalf("file changed when OLLAMA_REASONING_MODEL was already present: got %q, want unchanged %q", got, original)
 	}
 }
+
+func TestRunDoctorChecks_SkipsReasoningPinForNonOllamaProvider(t *testing.T) {
+	home := setTempHome(t)
+	if err := os.MkdirAll(filepath.Join(home, ".ukar"), 0o755); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	writeFileHelper(t, filepath.Join(home, ".ukar", "env"), "UKAR_PG_DSN=postgres://ukar:ukar@localhost:5432/ukar\nUKAR_AI_PROVIDER=grok-bot\n")
+	report := RunDoctorChecks(Config{}, &fakeRunner{})
+	if hasFinding(report, "ollama-reasoning-model-missing") {
+		t.Fatalf("must not flag ollama-reasoning-model-missing when UKAR_AI_PROVIDER=grok-bot: %+v", report.Findings)
+	}
+}

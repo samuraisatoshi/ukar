@@ -15,7 +15,6 @@ import (
 	swarmapp "github.com/samuraisatoshi/ukar/internal/app/swarm"
 	wsapp "github.com/samuraisatoshi/ukar/internal/app/workspace"
 	cardtaskdomain "github.com/samuraisatoshi/ukar/internal/domain/cardtask"
-	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
 	"github.com/samuraisatoshi/ukar/internal/domain/kanban"
 	sessionqadomain "github.com/samuraisatoshi/ukar/internal/domain/sessionqa"
 	wsdomain "github.com/samuraisatoshi/ukar/internal/domain/workspace"
@@ -28,8 +27,6 @@ import (
 	obshttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/obs"
 	infselect "github.com/samuraisatoshi/ukar/internal/infra/inference"
 	kbinfra "github.com/samuraisatoshi/ukar/internal/infra/kanban"
-	"github.com/samuraisatoshi/ukar/internal/infra/magnitude"
-	ollamainfra "github.com/samuraisatoshi/ukar/internal/infra/ollama"
 	"github.com/samuraisatoshi/ukar/internal/infra/opencodeserve"
 	"github.com/samuraisatoshi/ukar/internal/infra/postgres"
 	raginfra "github.com/samuraisatoshi/ukar/internal/infra/rag"
@@ -42,49 +39,7 @@ import (
 	"strings"
 )
 
-// buildAntagonistService wires the cross-vendor antagonist pool using configured
-// local zero-key providers first (Magnitude, Ollama) and claude-cli when present.
-func buildAntagonistService() *kbapp.AntagonistService {
-	var backends []kbapp.AntagonistBackend
-	if strings.TrimSpace(os.Getenv("MAGNITUDE_URL")) != "" {
-		magModel := strings.TrimSpace(os.Getenv("MAGNITUDE_REASONING_MODEL"))
-		if magModel == "" {
-			magModel = strings.TrimSpace(os.Getenv("MAGNITUDE_MODEL"))
-		}
-		backends = append(backends, kbapp.AntagonistBackend{
-			Vendor:    kbapp.VendorMagnitude,
-			Model:     magModel,
-			Inference: magnitude.NewReasoningInference(magnitude.NewClient()),
-		})
-	}
-	if strings.TrimSpace(os.Getenv("OLLAMA_URL")) != "" {
-		ollamaModel := strings.TrimSpace(os.Getenv("UKAR_ANTAGONIST_OLLAMA_MODEL"))
-		if ollamaModel == "" {
-			ollamaModel = strings.TrimSpace(os.Getenv("OLLAMA_REASONING_MODEL"))
-		}
-		if ollamaModel == "" {
-			ollamaModel = strings.TrimSpace(os.Getenv("OLLAMA_SIMPLE_MODEL"))
-		}
-		if ollamaModel == "" {
-			ollamaModel, _ = infselect.ResolveRoleModel(domaininference.RoleAntagonist)
-		}
-		if ollamaModel != "" {
-			backends = append(backends, kbapp.AntagonistBackend{
-				Vendor:    kbapp.VendorOllama,
-				Model:     ollamaModel,
-				Inference: ollamainfra.NewLocalInferenceForModelNoThink(ollamainfra.NewClient(), ollamaModel),
-			})
-		}
-	}
-	if claudecli.Available() {
-		backends = append(backends, kbapp.AntagonistBackend{
-			Vendor:    kbapp.VendorAnthropic,
-			Model:     kbapp.AntagonistModel,
-			Inference: claudecli.AntagonistInference(),
-		})
-	}
-	return kbapp.NewMultiProviderAntagonistService(backends...)
-}
+// buildAntagonistService lives in antagonist_wiring.go to keep register_kanban.go concise.
 
 func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.GovernanceService {
 	pool := deps.pool

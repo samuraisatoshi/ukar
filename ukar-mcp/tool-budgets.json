@@ -146,6 +146,22 @@
       "class": "other",
       "tokens": 1500
     },
+    "ai-config_get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "ai-config_set-provider": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "ai-config_set-role": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "ai-config_validate": {
+      "class": "exec",
+      "tokens": 1500
+    },
     "azure-board-column-list": {
       "class": "list",
       "tokens": 1500

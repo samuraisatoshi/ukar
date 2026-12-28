@@ -22,6 +22,7 @@ var workspaceFreeTools = map[string]struct{}{
 	"rag.oracle-index": {}, "rag.oracle-search": {},
 	// Global config and artifact refs.
 	"config.get": {}, "config.list": {}, "config.set": {}, "config.reset": {},
+	"ai-config.get": {}, "ai-config.set-role": {}, "ai-config.set-provider": {}, "ai-config.validate": {},
 	"ref.put": {}, "ref.read": {},
 	// Persistent MCP API keys are server-scoped rather than workspace-scoped.
 	"security.api-key-create": {}, "security.api-key-list": {}, "security.api-key-revoke": {},

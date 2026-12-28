@@ -33,8 +33,8 @@ func (m Model) updateCLI(msg tea.KeyMsg) (tea.Model, tea.Cmd) {
 		m.cliTarget = cliOptions()[m.cliCursor].target
 		m.cfg.CLITarget = m.cliTarget
 		m.deps = installer.FilterByCLITarget(append([]installer.Dependency(nil), m.allDeps...), m.cliTarget)
-		if m.lowResourceReason != "" {
-			m.phase = phaseLowResourceAdvisory
+		if m.promptAIProvider || m.lowResourceReason != "" {
+			m.phase = phaseAIProvider
 		} else {
 			m.phase = phaseSelect
 		}

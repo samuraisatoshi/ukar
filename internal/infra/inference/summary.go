@@ -23,10 +23,7 @@ func summaryModel() string {
 	return ""
 }
 
-// fixedModelInference forces req.Model when the caller left it empty, so a
-// request-driven backend (claude-cli reads req.Model) can be pinned to a single
-// model (e.g. "haiku") even when the caller's CompletionRequest carries no Model.
-// An explicit non-empty req.Model from the caller is preserved.
+// fixedModelInference forces req.Model when the caller left it empty.
 type fixedModelInference struct {
 	inner domaininference.LocalInference
 	model string
@@ -39,11 +36,7 @@ func (f fixedModelInference) Complete(ctx context.Context, req domaininference.C
 	return f.inner.Complete(ctx, req)
 }
 
-// fallbackInference tries primary; on ANY error it logs a warning and tries
-// secondary. This is a RUNTIME fallback (per-call), unlike SelectCompleter/
-// SelectReasoner which only choose a backend at construction time by env
-// presence — so a configured-but-unreachable Ollama (local AND cloud down)
-// degrades to the secondary instead of failing the call.
+// fallbackInference tries primary; on ANY error it logs a warning and tries secondary.
 type fallbackInference struct {
 	primary   domaininference.LocalInference
 	secondary domaininference.LocalInference
@@ -56,39 +49,50 @@ func (f fallbackInference) Complete(ctx context.Context, req domaininference.Com
 		return out, nil
 	}
 	if f.log != nil {
-		f.log.Warn("summary primary backend failed; falling back to claude-cli", "err", err)
+		f.log.Warn("summary primary backend failed; falling back to secondary", "err", err)
 	}
 	return f.secondary.Complete(ctx, req)
 }
 
-// SelectSummarizer returns the summariser backend with a runtime fallback chain:
-// Ollama (summary model, default gemma4:31b-cloud) → Claude CLI (Haiku) when the
-// primary call errors. When only one backend is available it is used directly;
-// when neither is, a noop that fails every call is returned (missing config is
-// fatal per guardrails — callers surface the error rather than silent output).
-//
-// Scope: the runbook log summariser (EP-SUMMARIZATION, CD-SUMMARIZER-WIRE-GEMMA-
-// FALLBACK). NewReasoningInference and other reasoning consumers are unchanged.
+// SelectSummarizer returns the summariser backend honoring heterogeneous per-role routing in
+// ai-providers.yaml as well as legacy Ollama/Magnitude/Claude CLI paths.
 func SelectSummarizer(logger *slog.Logger) domaininference.LocalInference {
 	provider := strings.ToLower(strings.TrimSpace(os.Getenv("UKAR_AI_PROVIDER")))
+	hasOllama := strings.TrimSpace(os.Getenv("OLLAMA_URL")) != ""
+	hasMagnitude := strings.TrimSpace(os.Getenv("MAGNITUDE_URL")) != ""
+
 	var primary domaininference.LocalInference
 	switch {
+	case provider != "" && provider != "auto" && provider != "ollama" && provider != "magnitude" && provider != "claude-cli":
+		primary = SelectRoleOrNil(domaininference.RoleSummary)
+	case provider == "" || provider == "auto":
+		if rr, err := ResolveRole(domaininference.RoleSummary); err == nil && isRemoteOrNonOllamaRole(rr) {
+			primary = BuildAdapterForRole(rr)
+		} else if !hasOllama && !hasMagnitude {
+			if defName, _, ok := ActiveProviderName(); ok && !strings.EqualFold(defName, "ollama") {
+				primary = SelectRoleOrNil(domaininference.RoleSummary)
+			}
+		} else if hasOllama {
+			if m := summaryModel(); m != "" {
+				primary = ollamainfra.NewLocalInferenceForModel(ollamainfra.NewClient(), m)
+			}
+		} else if hasMagnitude {
+			model := strings.TrimSpace(os.Getenv("MAGNITUDE_SUMMARY_MODEL"))
+			if model == "" {
+				model = strings.TrimSpace(os.Getenv("MAGNITUDE_MODEL"))
+			}
+			primary = magnitude.NewLocalInferenceForModel(magnitude.NewClient(), model)
+		}
 	case provider == "magnitude":
 		model := strings.TrimSpace(os.Getenv("MAGNITUDE_SUMMARY_MODEL"))
 		if model == "" {
 			model = strings.TrimSpace(os.Getenv("MAGNITUDE_MODEL"))
 		}
 		primary = magnitude.NewLocalInferenceForModel(magnitude.NewClient(), model)
-	case provider != "claude-cli" && strings.TrimSpace(os.Getenv("OLLAMA_URL")) != "":
+	case provider == "ollama" && hasOllama:
 		if m := summaryModel(); m != "" {
 			primary = ollamainfra.NewLocalInferenceForModel(ollamainfra.NewClient(), m)
 		}
-	case provider != "claude-cli" && strings.TrimSpace(os.Getenv("MAGNITUDE_URL")) != "":
-		model := strings.TrimSpace(os.Getenv("MAGNITUDE_SUMMARY_MODEL"))
-		if model == "" {
-			model = strings.TrimSpace(os.Getenv("MAGNITUDE_MODEL"))
-		}
-		primary = magnitude.NewLocalInferenceForModel(magnitude.NewClient(), model)
 	}
 	var secondary domaininference.LocalInference
 	if claudecli.Available() {

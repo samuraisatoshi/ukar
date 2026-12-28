@@ -30,7 +30,7 @@ Run the bundled cross-platform installer in unattended mode:
 
 ```bash
 # macOS / Linux
-./bin/ukar-install --yes --ukar-dir "$PWD" --cli claude
+./bin/ukar-install --yes --ukar-dir "$PWD" --cli claude --ai-provider auto
 
 # Windows (PowerShell)
 .\bin\ukar-install.exe --yes --ukar-dir (Get-Location).Path --cli claude
@@ -122,21 +122,50 @@ Starting in `v1.19.0` (`EP-AI-CONFIG-01`), Ukar contains zero hardcoded provider
 Role models resolve from `config/ai-providers.yaml` (override path with `UKAR_AI_PROVIDERS_PATH`).
 A missing role model or undefined provider fails closed with `ErrNotConfigured`.
 
-Check `~/.ukar/env` for `OLLAMA_URL` and `UKAR_AI_PROVIDER`:
+Ukar supports **heterogeneous per-role routing**: each of the 9 task roles (`simple`, `triage`, `file_query`, `grooming`, `reasoning`, `summary`, `guide_factory`, `antagonist`, `embed`) can bind to a different `(provider, model)` pair — for example Provider A + Model A for `simple`, Provider A + Model B for `reasoning`, Provider B + Model C for `antagonist`, and Provider C + Model D for `embed`.
 
-- If `OLLAMA_URL` is configured, verify the embedding model and configured role models exist locally:
-
-```bash
-ollama list
-```
-
-Ensure `embeddinggemma-2:latest` (or the model configured under `roles.embed` in `config/ai-providers.yaml`) is present. Pull any missing model configured in `config/ai-providers.yaml`:
+Run these autonomous commands (works offline BEFORE `ukar-core` starts; pure JSON output):
 
 ```bash
-ollama pull <missing-model-name>
+# 1. Discover available providers, wire protocols, CLI binaries, and env status
+./bin/ukar-cli ai providers
+
+# 2. Configure heterogeneous per-role routing in one atomic validated write
+#    (adjust provider:model pairs to match what is available on this host)
+./bin/ukar-cli ai configure \
+  --default-provider opencode-api \
+  --role simple=opencode-api:kimi-k2.5 \
+  --role triage=opencode-api:kimi-k2.5 \
+  --role reasoning=opencode-api:claude-sonnet-4-5,think=false \
+  --role grooming=opencode-api:claude-sonnet-4-5,think=false \
+  --role summary=opencode-api:claude-sonnet-4-5,think=false \
+  --role guide_factory=opencode-api:claude-sonnet-4-5,think=false \
+  --role antagonist=grok-bot:grok-4 \
+  --role file_query=antigravity:default \
+  --role embed=ollama-cloud:embeddinggemma
+
+# 3. Store API keys safely in ~/.ukar/env (mode 0600 — NEVER put keys in YAML)
+printf '%s\n' "$OPENCODE_API_KEY" | ./bin/ukar-cli ai set-key --provider opencode-api --api-key-stdin
+printf '%s\n' "$XAI_API_KEY"      | ./bin/ukar-cli ai set-key --provider grok-bot --api-key-stdin
+printf '%s\n' "$OLLAMA_API_KEY"   | ./bin/ukar-cli ai set-key --provider ollama-cloud --api-key-stdin
+
+# 4. Validate schema, all 9 roles, and provider readiness (exit 0 = ready)
+./bin/ukar-cli ai validate
 ```
 
-- On low-resource hosts (no local GPU / 16GB RAM or less) where `OLLAMA_URL` is absent, skip Ollama and configure a headless CLI or `openai_compat` provider (such as `magnitude`, `openrouter`, `claude-cli`, or `agy-cli`) in `config/ai-providers.yaml`. Never put literal API keys in YAML — use `api_key_env`.
+Supported providers and native protocols:
+- **Local (only when GPU or >24 GB RAM):** `ollama`, `magnitude`
+- **Harness CLI (no API key needed):** `antigravity` (`agy`), `grok-build` (`grok`), `opencode-cli` (`opencode`), `claude-cli` (`claude`)
+- **API Key (native protocol):** `ollama-cloud` (`OLLAMA_API_KEY`, `/api/chat` + `/api/embed`), `opencode-api` (`OPENCODE_API_KEY`, OpenCode Zen multi-protocol), `grok-bot` (`XAI_API_KEY`, `/v1/responses`), `gemini-api` (`GEMINI_API_KEY`, `generateContent` + `embedContent`)
+
+When `ukar-core` is already running, you can also configure live without restarting via workspace-free MCP tools in `ukar-code`: `ai-config.get`, `ai-config.set-role` (single or batch `roles` map), `ai-config.set-provider`, and `ai-config.validate`.
+See `docs/oracle-guides/ai-provider-configuration.md` for full details.
+
+Rules for LLM agents:
+- Never set a global `UKAR_AI_PROVIDER` in `~/.ukar/env` when using heterogeneous per-role routing (it overrides `roles.<role>.provider`). `ukar-cli ai configure` automatically strips stale `UKAR_AI_PROVIDER=` lines.
+- Never write literal API keys in YAML. Always use `api_key_env` and `ukar-cli ai set-key --api-key-stdin`.
+- Never bind `roles.embed` to a `cli_headless` or chat-only provider; use `ollama`, `ollama_cloud`, `gemini_api`, or `openai_compat`.
+- Do not pull local Ollama models on no-GPU / <=24 GB RAM hosts.
 
 ---
 
@@ -219,7 +248,7 @@ Verify:
 - `components.daemon.status` is `"ok"` and matches the installed version.
 - `components.pg.status` is `"ok"`.
 - `components.broker.status` is `"ok"`.
-- `components.ollama.status` or `components.magnitude.status` is `"ok"` (if enabled).
+- `components.ai_provider.status` is `"ok"` for your configured provider (local Ollama is skipped cleanly when another provider is active).
 - `components.tipiti.status` is `"ok"` if `tipiti` is installed (required for Step 10).
 
 ---

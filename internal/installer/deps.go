@@ -129,7 +129,8 @@ func BuildPlan(cfg Config, r Runner) []Dependency {
 	// Ollama or pulling models — every dependent feature falls back to
 	// claude-cli headless when OLLAMA_URL is unset (buildEnvFile already
 	// omits it for this cfg).
-	if cfg.SkipLocalOllama {
+	normAI := strings.ToLower(strings.TrimSpace(cfg.AIProvider))
+	if cfg.SkipLocalOllama || (normAI != "" && normAI != "auto" && normAI != "ollama") {
 		deps = removeDep(deps, DepOllama)
 		deps = removeDep(deps, DepModels)
 	}

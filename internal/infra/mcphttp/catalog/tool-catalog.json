@@ -785,6 +785,10 @@
       "agent.status",
       "agent.think",
       "agent.update",
+      "ai-config.get",
+      "ai-config.set-provider",
+      "ai-config.set-role",
+      "ai-config.validate",
       "azure-board-column-list",
       "azure-board-field-map",
       "azure-board-setup",
@@ -1244,6 +1248,10 @@
       "agent.status",
       "agent.think",
       "agent.update",
+      "ai-config.get",
+      "ai-config.set-provider",
+      "ai-config.set-role",
+      "ai-config.validate",
       "config.get",
       "config.list",
       "config.reset",
@@ -2177,7 +2185,7 @@
     "system": "ukar-system",
     "workspace": "ukar-workspace"
   },
-  "server_version": "1.19.3",
+  "server_version": "1.20.0",
   "static_resources": [
     {
       "description": "Canonical UKAR governance, MCP topology, kanban lifecycle and guardrails (on-demand depth).",
@@ -3081,6 +3089,188 @@
         "type": "object"
       },
       "name": "agent.update"
+    },
+    "ai-config.get": {
+      "description": "Inspect the active declarative AI provider config (ai-providers.yaml): providers, wire protocols, all 9 canonical roles, and live readiness (never exposes secrets).",
+      "dispatch": {
+        "endpoint": "ai-config.get",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config_path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "ai-config.get"
+    },
+    "ai-config.set-provider": {
+      "description": "Add or update a provider backend in ai-providers.yaml (kinds: ollama, ollama_cloud, openai_compat, xai_responses, opencode_zen, gemini_api, cli_headless). Never pass inline api_key — use api_key_env and store secrets in ~/.ukar/env (0600).",
+      "dispatch": {
+        "endpoint": "ai-config.set-provider",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "api_key_env": {
+            "type": "string"
+          },
+          "args": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "base_url": {
+            "type": "string"
+          },
+          "command": {
+            "type": "string"
+          },
+          "config_path": {
+            "type": "string"
+          },
+          "default_model": {
+            "type": "string"
+          },
+          "keep_alive": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "ollama",
+              "ollama_cloud",
+              "openai_compat",
+              "xai_responses",
+              "opencode_zen",
+              "gemini_api",
+              "cli_headless"
+            ],
+            "type": "string"
+          },
+          "model_flag": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "prompt_mode": {
+            "enum": [
+              "stdin",
+              "arg"
+            ],
+            "type": "string"
+          },
+          "protocol": {
+            "type": "string"
+          },
+          "system_flag": {
+            "type": "string"
+          },
+          "timeout_sec": {
+            "maximum": 9007199254740991,
+            "minimum": 1,
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "kind"
+        ],
+        "type": "object"
+      },
+      "name": "ai-config.set-provider"
+    },
+    "ai-config.set-role": {
+      "description": "Assign heterogeneous per-role (provider, model) routing in ai-providers.yaml. Supports a single role (role+provider+model) or a batch map (roles) so different tasks use different providers and models simultaneously.",
+      "dispatch": {
+        "endpoint": "ai-config.set-role",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config_path": {
+            "type": "string"
+          },
+          "default_provider": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "num_ctx": {
+            "maximum": 9007199254740991,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "provider": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "roles": {
+            "additionalProperties": {
+              "additionalProperties": false,
+              "properties": {
+                "model": {
+                  "type": "string"
+                },
+                "num_ctx": {
+                  "maximum": 9007199254740991,
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "provider": {
+                  "type": "string"
+                },
+                "role": {
+                  "type": "string"
+                },
+                "think": {
+                  "type": "boolean"
+                }
+              },
+              "required": [
+                "provider",
+                "model"
+              ],
+              "type": "object"
+            },
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "think": {
+            "type": "boolean"
+          }
+        },
+        "type": "object"
+      },
+      "name": "ai-config.set-role"
+    },
+    "ai-config.validate": {
+      "description": "Validate ai-providers.yaml schema, check all 9 canonical roles resolve cleanly, and probe every referenced provider without exposing secrets or making paid API calls.",
+      "dispatch": {
+        "endpoint": "ai-config.validate",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "config_path": {
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "ai-config.validate"
     },
     "azure-board-column-list": {
       "description": "List the current columns for an Azure DevOps team board.",

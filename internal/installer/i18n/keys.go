@@ -243,4 +243,14 @@ const (
 	KeyBrewPrefixEmptyTemplate      Key = "postgres.brew_prefix_empty"
 	KeyPgFatalPrefix                Key = "verify.pg_fatal_prefix"
 	KeyPgUnknownValue               Key = "postgres.unknown_value"
+
+	// Multi-protocol AI provider selection (flags + TUI)
+	KeyFlagAIProvider               Key = "main.flag.ai_provider"
+	KeyFlagAIModel                  Key = "main.flag.ai_model"
+	KeyErrorInvalidAIProvider       Key = "main.error.invalid_ai_provider"
+	KeyTuiAIProviderTitle           Key = "tui.ai_provider.title"
+	KeyTuiAIProviderBody            Key = "tui.ai_provider.body"
+	KeyTuiAIProviderKeyPromptFmt    Key = "tui.ai_provider.key_prompt"
+	KeyTuiAIProviderKeyHint         Key = "tui.ai_provider.key_hint"
+	KeyAIProviderAutoSkippedWarning Key = "hardware.advisory.ai_provider_skipped"
 )
