@@ -166,6 +166,27 @@ func buildDomainHandlers(deps coreDeps) domainHandlerSet {
 		healthcheck: func() *syshttp.HealthcheckHandlers {
 			h := syshttp.NewHealthcheckHandlers(os.Getenv("OLLAMA_URL")).
 				WithVersion(version).
+				WithPGProber(func(ctx context.Context) syshttp.HealthStatus {
+					rep := postgres.InspectDBConfig(ctx, deps.pgCfg, true)
+					status := "ok"
+					if !rep.Reachable || !rep.Valid {
+						status = "error"
+					} else if len(rep.Issues) > 0 {
+						status = "warn"
+					}
+					detail := "mode=" + string(rep.Mode) + " provider=" + string(rep.Provider) + " tls=" + rep.TLSMode + " pooler=" + string(rep.PoolerMode)
+					if rep.Extensions != nil {
+						if rep.Extensions.Ready() {
+							detail += " ext=ok"
+						} else {
+							detail += " ext=missing"
+						}
+					}
+					if len(rep.Issues) > 0 {
+						detail += " (" + rep.Issues[0] + ")"
+					}
+					return syshttp.HealthStatus{Status: status, Detail: detail, LatencyMs: rep.LatencyMs}
+				}).
 				WithAIProviderProber(func(ctx context.Context) syshttp.HealthStatus {
 					ph := infselect.ProbeAllActiveProviders(ctx)
 					return syshttp.HealthStatus{Status: ph.Status, Detail: ph.Detail, LatencyMs: ph.LatencyMs}

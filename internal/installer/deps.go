@@ -32,11 +32,21 @@ func BuildPlan(cfg Config, r Runner) []Dependency {
 			},
 		},
 		{
-			Key:       DepPostgres,
-			Name:      "PostgreSQL + pgvector",
-			Detail:    i18n.T(i18n.KeyDepPostgresDetail),
-			Installed: ukarDatabaseUsable(cfg, r),
-			Install:   func(r Runner) (string, error) { return InstallPostgres(cfg, r, pm) },
+			Key:  DepPostgres,
+			Name: "PostgreSQL + pgvector",
+			Detail: func() string {
+				if cfg.SkipLocalPostgres || (cfg.DBProvider != "" && cfg.DBProvider != "local") {
+					return "skipped (BYO remote PostgreSQL configured)"
+				}
+				return i18n.T(i18n.KeyDepPostgresDetail)
+			}(),
+			Installed: cfg.SkipLocalPostgres || (cfg.DBProvider != "" && cfg.DBProvider != "local") || ukarDatabaseUsable(cfg, r),
+			Install: func(r Runner) (string, error) {
+				if cfg.SkipLocalPostgres || (cfg.DBProvider != "" && cfg.DBProvider != "local") {
+					return "skipped (remote PostgreSQL)", nil
+				}
+				return InstallPostgres(cfg, r, pm)
+			},
 		},
 		{
 			Key:       DepNode,

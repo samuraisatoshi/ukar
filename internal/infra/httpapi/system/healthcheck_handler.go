@@ -55,6 +55,13 @@ type HealthcheckHandlers struct {
 	tipitiProber       func(context.Context) portability.ProbeResult
 	aiProviderProber   func(context.Context) HealthStatus
 	activeProviderName func() string
+	pgProber           func(context.Context) HealthStatus
+}
+
+// WithPGProber injects a rich database probe (mode, TLS, pooler, latency, extensions).
+func (h *HealthcheckHandlers) WithPGProber(fn func(context.Context) HealthStatus) *HealthcheckHandlers {
+	h.pgProber = fn
+	return h
 }
 
 // WithAIProviderProber injects a config-driven active AI provider health probe.
@@ -119,9 +126,13 @@ func (h *HealthcheckHandlers) handle(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
+	pgProbe := h.probePG
+	if h.pgProber != nil {
+		pgProbe = h.pgProber
+	}
 	probes := []namedProbe{
 		{"daemon", h.probeDaemon},
-		{"pg", h.probePG},
+		{"pg", pgProbe},
 		{"ollama", ollamaProbe},
 		{"mcp", h.probeMCP},
 		{"broker", h.probeBroker},

@@ -31,6 +31,8 @@ func main() {
 		os.Exit(cmdProvider(args[1:]))
 	case "ai":
 		os.Exit(cmdAI(args[1:]))
+	case "db":
+		os.Exit(cmdDB(args[1:]))
 	case "workspace", "ws":
 		os.Exit(cmdWorkspace(args[1:]))
 	case "tool":
@@ -63,6 +65,7 @@ Usage:
   ukar-cli plugin <list|status|doctor|sync> ...   # external plugin contract bridge
   ukar-cli provider <list|configure|test|revoke>  # worker factories and keyring keys
   ukar-cli ai <providers|status|configure|set-role|set-provider|set-key|validate>
+  ukar-cli db <presets|status|configure|bind-workspace|validate>  # BYO remote PostgreSQL
   ukar-cli workspace <export|import> ...          # export/import workspace via Tipiti + NFSv3
   ukar-cli tool <name> [--json '{...}']
   ukar-cli help "texto"                  # consulta o oracle guide (rag.oracle-search)

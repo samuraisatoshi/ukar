@@ -114,6 +114,19 @@ $env:UKAR_DB_URL = "postgres://ukar:ukar@localhost/ukar"
 
 Expected result: migrations succeed or print `No migrations to apply`.
 
+### Optional: BYO Remote PostgreSQL (Neon, Supabase, Aiven, Railway, Custom)
+
+Instead of running PostgreSQL locally, agents can connect multiple machines to a user-owned remote PostgreSQL instance (see `docs/oracle-guides/remote-postgres-byo.md`):
+
+```bash
+./bin/ukar-cli db presets
+printf '%s\n' "$REMOTE_DSN" | ./bin/ukar-cli db configure --provider neon --dsn-stdin --direct-dsn-env REMOTE_DIRECT_DSN --max-conns 5
+./bin/ukar-cli db bind-workspace --workspace <WS_ID> --dir <local-abs-path> --git-root <local-abs-path>
+./bin/ukar-cli db validate
+```
+
+Optional Split DB mode: set `UKAR_INDEX_PG_DSN` to a local PostgreSQL instance so Kanban/Roadmap/Ontology/KB/Tips/A2A stay on the remote control plane while DomainMap AST and `pgvector` embeddings remain local.
+
 ---
 
 ## Step 5 — Verify AI provider configuration (`config/ai-providers.yaml`) and models
