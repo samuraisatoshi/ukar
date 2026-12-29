@@ -44,7 +44,7 @@ func TestCmdDBConfigureAndBindWorkspace(t *testing.T) {
 	bCode := cmdDB([]string{
 		"bind-workspace",
 		"--workspace", "UKAR",
-		"--dir", "/home/bot/ukar",
+		"--dir", "/opt/host-b/ukar",
 		"--bindings-file", bindPath,
 	})
 	if bCode != 0 {
@@ -54,7 +54,7 @@ func TestCmdDBConfigureAndBindWorkspace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(bRaw), "/home/bot/ukar") {
+	if !strings.Contains(string(bRaw), "/opt/host-b/ukar") {
 		t.Fatalf("unexpected bindings file:\n%s", string(bRaw))
 	}
 

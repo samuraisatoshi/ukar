@@ -25,8 +25,8 @@ func TestLocalBindingsOverlayAndHostIsolation(t *testing.T) {
 
 	if err := SaveLocalBinding(path, HostBinding{
 		WorkspaceID: "UKAR",
-		Directory:   "/home/bot/ukar",
-		GitRoot:     "/home/bot/ukar",
+		Directory:   "/opt/host-b/ukar",
+		GitRoot:     "/opt/host-b/ukar",
 		VaultRel:    "vault-b",
 	}); err != nil {
 		t.Fatalf("SaveLocalBinding: %v", err)
@@ -37,18 +37,18 @@ func TestLocalBindingsOverlayAndHostIsolation(t *testing.T) {
 		t.Fatalf("LoadLocalBindings: %v", err)
 	}
 	b, ok := m["ukar"]
-	if !ok || b.Directory != "/home/bot/ukar" || b.HostID != "host-b" {
+	if !ok || b.Directory != "/opt/host-b/ukar" || b.HostID != "host-b" {
 		t.Fatalf("unexpected loaded binding: %+v", b)
 	}
 
 	// Applying Host B binding overrides in-memory view without mutating Host A's original record values.
-	origDir := "/Users/dev/ukar"
+	origDir := "/opt/host-a/ukar"
 	ws := &workspace.Workspace{ID: workspace.MustWorkspaceID("UKAR"), Directory: origDir, GitRoot: origDir}
 	applyBindingToWorkspace(ws, b)
-	if ws.Directory != "/home/bot/ukar" || ws.VaultRel != "vault-b" {
+	if ws.Directory != "/opt/host-b/ukar" || ws.VaultRel != "vault-b" {
 		t.Fatalf("binding not applied: %+v", ws)
 	}
-	if origDir != "/Users/dev/ukar" {
+	if origDir != "/opt/host-a/ukar" {
 		t.Fatal("host A path mutated")
 	}
 }
