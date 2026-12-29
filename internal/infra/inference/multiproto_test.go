@@ -162,16 +162,44 @@ func TestOpenCodeZenInference_RoutesAllFourProtocols(t *testing.T) {
 }
 
 func TestGeminiAPIInferenceAndEmbedder(t *testing.T) {
+	var singleDims float64
+	var batchSizes []int
+	var batchModel string
+	var batchDims float64
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("x-goog-api-key") != "gem-key-7" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
+		raw, _ := io.ReadAll(r.Body)
 		switch {
 		case strings.HasSuffix(r.URL.Path, ":generateContent"):
 			_, _ = w.Write([]byte(`{"candidates":[{"content":{"parts":[{"text":"gemini-ok"}]}}]}`))
 		case strings.HasSuffix(r.URL.Path, ":embedContent"):
-			_, _ = w.Write([]byte(`{"embedding":{"values":[0.5,0.6]}}`))
+			var req map[string]any
+			_ = json.Unmarshal(raw, &req)
+			if d, ok := req["outputDimensionality"].(float64); ok {
+				singleDims = d
+			}
+			_, _ = w.Write([]byte(`{"embedding":{"values":[3.0,4.0]}}`))
+		case strings.HasSuffix(r.URL.Path, ":batchEmbedContents"):
+			var req struct {
+				Requests []struct {
+					Model                string  `json:"model"`
+					OutputDimensionality float64 `json:"outputDimensionality"`
+				} `json:"requests"`
+			}
+			_ = json.Unmarshal(raw, &req)
+			batchSizes = append(batchSizes, len(req.Requests))
+			if len(req.Requests) > 0 {
+				batchModel = req.Requests[0].Model
+				batchDims = req.Requests[0].OutputDimensionality
+			}
+			embs := make([]map[string]any, len(req.Requests))
+			for i := range req.Requests {
+				embs[i] = map[string]any{"values": []float32{3.0, 4.0}}
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"embeddings": embs})
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -189,10 +217,35 @@ func TestGeminiAPIInferenceAndEmbedder(t *testing.T) {
 	if err != nil || out != "gemini-ok" {
 		t.Fatalf("gemini generate failed: out=%q err=%v", out, err)
 	}
-	emb := NewGeminiAPIEmbedder("gemini-api", prov, "gem-emb")
+	emb := NewGeminiAPIEmbedder("gemini-api", prov, "gemini-embedding-001")
 	vec, err := emb.Embed(context.Background(), "hi")
 	if err != nil || len(vec) != 2 {
 		t.Fatalf("gemini embed failed: vec=%v err=%v", vec, err)
+	}
+	if singleDims != 768 {
+		t.Fatalf("embedContent outputDimensionality = %v, want 768", singleDims)
+	}
+	if vec[0] < 0.599 || vec[0] > 0.601 || vec[1] < 0.799 || vec[1] > 0.801 {
+		t.Fatalf("expected L2-normalized [0.6 0.8], got %v", vec)
+	}
+
+	// Verify batchEmbedContents sub-batches >100 inputs (125 -> 100 + 25).
+	texts := make([]string, 125)
+	for i := range texts {
+		texts[i] = "chunk"
+	}
+	vecs, err := emb.EmbedBatch(context.Background(), texts)
+	if err != nil || len(vecs) != 125 {
+		t.Fatalf("gemini batch embed failed: count=%d err=%v", len(vecs), err)
+	}
+	if len(batchSizes) != 2 || batchSizes[0] != 100 || batchSizes[1] != 25 {
+		t.Fatalf("expected sub-batches [100 25], got %v", batchSizes)
+	}
+	if batchModel != "models/gemini-embedding-001" || batchDims != 768 {
+		t.Fatalf("batch item model=%q dims=%v, want models/gemini-embedding-001 / 768", batchModel, batchDims)
+	}
+	if vecs[0][0] < 0.599 || vecs[0][0] > 0.601 {
+		t.Fatalf("batch vector not L2-normalized: %v", vecs[0])
 	}
 }
 

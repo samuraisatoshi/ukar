@@ -142,3 +142,22 @@ func TestWriteUserAIProvidersYAML_AppliesHeterogeneousRoleOverrides(t *testing.T
 		}
 	}
 }
+
+func TestWriteUserAIProvidersYAML_GeminiUsesGeminiEmbedding001(t *testing.T) {
+	dir := t.TempDir()
+	path, err := WriteUserAIProvidersYAML(dir, Config{AIProvider: "gemini-api"})
+	if err != nil {
+		t.Fatalf("WriteUserAIProvidersYAML: %v", err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read yaml: %v", err)
+	}
+	txt := string(raw)
+	if strings.Contains(txt, "text-embedding-004") {
+		t.Fatalf("retired text-embedding-004 must not appear in YAML:\n%s", txt)
+	}
+	if !strings.Contains(txt, "embed:\n    provider: gemini-api\n    model: \"gemini-embedding-001\"") {
+		t.Fatalf("expected gemini-embedding-001 for embed role, got:\n%s", txt)
+	}
+}
