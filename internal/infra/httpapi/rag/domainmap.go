@@ -200,6 +200,7 @@ type analyzeReq struct {
 	Mode        string `json:"mode"`
 	WorkspaceID string `json:"workspace_id"`
 	Language    string `json:"language"`
+	Force       bool   `json:"force,omitempty"`
 }
 
 type entityListReq struct {
@@ -298,12 +299,26 @@ func (h *DomainMapHandlers) handleAnalyze(w http.ResponseWriter, r *http.Request
 		return
 	}
 
+	guard := CheckRemoteDomainMapBranchGuard(r.Context(), opts.Root, req.Force)
+	if guard.Blocked {
+		httputil.WriteError(w, http.StatusConflict, guard.Warning)
+		return
+	}
+
 	snap, err := h.analyzer.Analyze(r, opts)
 	if err != nil {
 		httputil.WriteError(w, domainErr(err), err.Error())
 		return
 	}
-	httputil.WriteJSON(w, http.StatusOK, analyzeResp{Snapshot: snap, Notice: callNoticeFor(r.Context(), h.rootSvc, req.WorkspaceID)})
+	notice := callNoticeFor(r.Context(), h.rootSvc, req.WorkspaceID)
+	if guard.Warning != "" {
+		if notice != "" {
+			notice += " | " + guard.Warning
+		} else {
+			notice = guard.Warning
+		}
+	}
+	httputil.WriteJSON(w, http.StatusOK, analyzeResp{Snapshot: snap, Notice: notice})
 }
 
 func (h *DomainMapHandlers) handleEntityList(w http.ResponseWriter, r *http.Request) {
