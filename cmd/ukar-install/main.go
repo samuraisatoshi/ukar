@@ -33,7 +33,12 @@ func main() {
 		lang        = flag.String("lang", "", i18n.T(i18n.KeyFlagLang))
 		doctor      = flag.Bool("doctor", false, i18n.T(i18n.KeyFlagDoctor))
 		aiProvider  = flag.String("ai-provider", "auto", i18n.T(i18n.KeyFlagAIProvider))
-		aiModel     = flag.String("ai-model", "", i18n.T(i18n.KeyFlagAIModel))
+		aiModel      = flag.String("ai-model", "", i18n.T(i18n.KeyFlagAIModel))
+		dbProvider   = flag.String("db-provider", "local", "PostgreSQL backend preset: local|neon|supabase|aiven|railway|custom")
+		dbDSNEnv     = flag.String("db-dsn-env", "", "Env var name holding remote PostgreSQL DSN")
+		dbDirectEnv  = flag.String("db-direct-dsn-env", "", "Env var name holding direct/session PostgreSQL DSN for migrations")
+		indexDSNEnv  = flag.String("index-dsn-env", "", "Env var name holding local index-plane DSN (Split DB mode)")
+		skipLocalPG  = flag.Bool("skip-local-pg", false, "Skip installing local PostgreSQL/pgvector (use remote BYO DB)")
 	)
 	var roleOverrides stringListFlag
 	flag.Var(&roleOverrides, "role", "Per-role routing override <role>=<provider>:<model>[,think=true|false][,num_ctx=N] (repeatable)")
@@ -84,14 +89,20 @@ func main() {
 		fmt.Printf(i18n.T(i18n.KeyRelocatedNoticeTemplate), sourceDir, destDir)
 	}
 
+	dbProv := strings.ToLower(strings.TrimSpace(*dbProvider))
 	cfg := installer.Config{
-		UKARDir:     destDir,
-		WorkspaceID: *workspaceID,
-		Version:     version,
-		CLITarget:   *cliTarget,
-		AIProvider:  strings.ToLower(strings.TrimSpace(*aiProvider)),
-		AIModel:       strings.TrimSpace(*aiModel),
-		RoleOverrides: roleOverrides,
+		UKARDir:           destDir,
+		WorkspaceID:       *workspaceID,
+		Version:           version,
+		CLITarget:         *cliTarget,
+		AIProvider:        strings.ToLower(strings.TrimSpace(*aiProvider)),
+		AIModel:           strings.TrimSpace(*aiModel),
+		RoleOverrides:     roleOverrides,
+		DBProvider:        dbProv,
+		RemotePGDSN:       strings.TrimSpace(os.Getenv(strings.TrimSpace(*dbDSNEnv))),
+		RemotePGDirectDSN: strings.TrimSpace(os.Getenv(strings.TrimSpace(*dbDirectEnv))),
+		IndexPGDSN:        strings.TrimSpace(os.Getenv(strings.TrimSpace(*indexDSNEnv))),
+		SkipLocalPostgres: *skipLocalPG || (dbProv != "" && dbProv != "local"),
 	}
 
 	runner := installer.ExecRunner{}

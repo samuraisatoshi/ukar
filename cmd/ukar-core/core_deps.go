@@ -47,8 +47,9 @@ type coreDeps struct {
 	clock       systemClock
 
 	// Persistence
-	pool  *pgxpool.Pool
-	pgCfg postgres.Config
+	pool      *pgxpool.Pool
+	indexPool *pgxpool.Pool
+	pgCfg     postgres.Config
 
 	// Embeddings / RAG
 	embedder domaininference.Embedder
@@ -133,6 +134,13 @@ type coreDeps struct {
 	ontologySvc  *ontoapp.Service
 }
 
+func (d coreDeps) effectiveIndexPool() *pgxpool.Pool {
+	if d.indexPool != nil {
+		return d.indexPool
+	}
+	return d.pool
+}
+
 // buildCoreDeps constructs all shared infrastructure. Calls os.Exit(1) on fatal
 // configuration or connectivity errors — mirrors existing fail-fast behaviour.
 func buildCoreDeps(ctx context.Context, logger *slog.Logger) coreDeps {
@@ -162,11 +170,27 @@ func buildCoreDeps(ctx context.Context, logger *slog.Logger) coreDeps {
 		logger.Error("postgres: failed to connect", "dsn", maskDSN(pgCfg.DSN))
 		os.Exit(1)
 	}
-	if err := postgres.RunMigrations(pgCfg.DSN); err != nil {
+	if err := postgres.RunMigrationsWithConfig(pgCfg); err != nil {
 		logger.Error("postgres: migrations failed — refusing to start", "err", err.Error())
 		os.Exit(1)
 	}
 	logger.Info("postgres: schema migrations applied (boot)")
+
+	indexPool := pool
+	if pgCfg.IsSplitDB() {
+		idxCfg := pgCfg.IndexPoolConfig()
+		var idxErr error
+		indexPool, idxErr = postgres.NewPool(ctx, idxCfg)
+		if idxErr != nil {
+			logger.Error("postgres: failed to connect index pool (split-db)", "dsn", maskDSN(idxCfg.DSN))
+			os.Exit(1)
+		}
+		if err := postgres.RunMigrationsWithConfig(idxCfg); err != nil {
+			logger.Error("postgres: index pool migrations failed — refusing to start", "err", err.Error())
+			os.Exit(1)
+		}
+		logger.Info("postgres: split-db mode active (control=remote, index=separate)")
+	}
 
 	domainTBox, tboxErr := ontology.LoadDomainTBox()
 	if tboxErr != nil {
@@ -188,8 +212,8 @@ func buildCoreDeps(ctx context.Context, logger *slog.Logger) coreDeps {
 	}
 	embedder := infselect.SelectEmbedder(ollamaClient)
 	chk := chunker.New(512, 0)
-	oracleStore := postgres.NewOracleStore(pool)
-	ragSvc := ragapp.NewService(chk, embedder, postgres.NewVectorStore(pool)).
+	oracleStore := postgres.NewOracleStore(indexPool)
+	ragSvc := ragapp.NewService(chk, embedder, postgres.NewVectorStore(indexPool)).
 		WithOracleChunker(chunker.NewOracleChunker()).
 		WithOracleStore(oracleStore).
 		WithContractChunker(chunker.NewContractChunker()).
@@ -346,7 +370,7 @@ func buildCoreDeps(ctx context.Context, logger *slog.Logger) coreDeps {
 	return coreDeps{
 		addr: addr, token: token, authOpts: authOpts, apiKeySvc: apiKeySvc, workspaceID: workspaceID,
 		logger: logger, clock: systemClock{},
-		pool: pool, pgCfg: pgCfg,
+		pool: pool, indexPool: indexPool, pgCfg: pgCfg,
 		embedder: embedder, ragSvc: ragSvc, ollamaClient: ollamaClient, oracleStore: oracleStore,
 		wsRepo: wsRepo, cardRepo: cardRepo,
 		sprintRepo: sprintRepo, epicRepo: epicRepo,

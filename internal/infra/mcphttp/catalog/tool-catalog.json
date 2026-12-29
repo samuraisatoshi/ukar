@@ -2185,7 +2185,7 @@
     "system": "ukar-system",
     "workspace": "ukar-workspace"
   },
-  "server_version": "1.20.0",
+  "server_version": "1.21.0",
   "static_resources": [
     {
       "description": "Canonical UKAR governance, MCP topology, kanban lifecycle and guardrails (on-demand depth).",

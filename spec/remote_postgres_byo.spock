@@ -1,0 +1,221 @@
+// BYO Remote PostgreSQL and multi-machine host path binding invariants (EP-REMOTE-DB-01).
+// Guarantees:
+//   1. Remote non-loopback connections require TLS (sslmode=require or verify-full).
+//   2. Inline secrets are rejected from declarative YAML configs.
+//   3. Schema migrations over transaction poolers require a direct/session DSN.
+//   4. Workspace host path resolution never uses another host's filesystem path.
+//   5. Split DB mode routes index-plane operations (DomainMap/pgvector) to the local index pool.
+
+type DBMode =
+    | DMUnconfigured
+    | DMLocal
+    | DMRemoteUnified
+    | DMRemoteSplit
+
+type PoolerMode =
+    | PMDirect
+    | PMSession
+    | PMTransaction
+
+type TLSMode =
+    | TLSDisable
+    | TLSRequire
+    | TLSVerifyFull
+
+type TargetPlane =
+    | PlaneNone
+    | PlaneRemoteControl
+    | PlaneLocalIndex
+
+const BUG_ALLOW_REMOTE_NO_TLS: Bool;
+const BUG_ALLOW_INLINE_SECRET: Bool;
+const BUG_MIGRATE_OVER_TX_POOLER: Bool;
+const BUG_USE_OTHER_HOST_PATH: Bool;
+const BUG_SPLIT_ROUTE_INDEX_TO_REMOTE: Bool;
+
+struct State {
+    db_mode: DBMode,
+    pooler_mode: PoolerMode,
+    tls_mode: TLSMode,
+    has_direct_dsn: Bool,
+    has_inline_secret: Bool,
+    config_accepted: Bool,
+    connected: Bool,
+    migrated: Bool,
+    used_other_host_path: Bool,
+    index_plane: TargetPlane,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            db_mode: DMUnconfigured,
+            pooler_mode: PMDirect,
+            tls_mode: TLSDisable,
+            has_direct_dsn: false,
+            has_inline_secret: false,
+            config_accepted: false,
+            connected: false,
+            migrated: false,
+            used_other_host_path: false,
+            index_plane: PlaneNone,
+        }
+    }
+
+    action configure_and_connect(self) -> State {
+        let mode = one_of({ DMLocal, DMRemoteUnified, DMRemoteSplit });
+        let tls = one_of({ TLSDisable, TLSRequire, TLSVerifyFull });
+        let secret = one_of({ false, true });
+        let is_remote = mode == DMRemoteUnified || mode == DMRemoteSplit;
+
+        if secret && !BUG_ALLOW_INLINE_SECRET {
+            Self {
+                ..self,
+                db_mode: mode,
+                tls_mode: tls,
+                has_inline_secret: true,
+                config_accepted: false,
+                connected: false,
+                index_plane: PlaneNone,
+            }
+        } else if is_remote && tls == TLSDisable && !BUG_ALLOW_REMOTE_NO_TLS {
+            Self {
+                ..self,
+                db_mode: mode,
+                tls_mode: tls,
+                has_inline_secret: secret,
+                config_accepted: false,
+                connected: false,
+                index_plane: PlaneNone,
+            }
+        } else {
+            let idx_plane = if mode == DMRemoteSplit {
+                if BUG_SPLIT_ROUTE_INDEX_TO_REMOTE { PlaneRemoteControl } else { PlaneLocalIndex }
+            } else if mode == DMRemoteUnified {
+                PlaneRemoteControl
+            } else {
+                PlaneLocalIndex
+            };
+            Self {
+                ..self,
+                db_mode: mode,
+                tls_mode: tls,
+                has_inline_secret: secret,
+                config_accepted: true,
+                connected: true,
+                index_plane: idx_plane,
+            }
+        }
+    }
+
+    action run_migrate(self) -> State {
+        let pm = one_of({ PMDirect, PMSession, PMTransaction });
+        let direct = one_of({ false, true });
+        if pm == PMTransaction && !direct && !BUG_MIGRATE_OVER_TX_POOLER {
+            Self {
+                ..self,
+                pooler_mode: pm,
+                has_direct_dsn: false,
+                migrated: false,
+            }
+        } else {
+            Self {
+                ..self,
+                pooler_mode: pm,
+                has_direct_dsn: direct,
+                migrated: true,
+            }
+        }
+    }
+
+    action resolve_host_path(self) -> State {
+        let other_host_binding = one_of({ false, true });
+        let bad_host = other_host_binding && BUG_USE_OTHER_HOST_PATH;
+        Self {
+            ..self,
+            used_other_host_path: bad_host,
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            self.configure_and_connect(),
+            self.run_migrate(),
+            self.resolve_host_path(),
+            self.stutter(),
+        }
+    }
+
+    fn inv_remote_requires_tls(self) -> Bool {
+        let is_remote = self.db_mode == DMRemoteUnified || self.db_mode == DMRemoteSplit;
+        (self.connected && is_remote) ==> self.tls_mode != TLSDisable
+    }
+
+    fn inv_no_inline_secret(self) -> Bool {
+        self.has_inline_secret ==> !self.config_accepted
+    }
+
+    fn inv_pooler_requires_direct_migrate(self) -> Bool {
+        (self.migrated && self.pooler_mode == PMTransaction) ==> self.has_direct_dsn
+    }
+
+    fn inv_host_binding_isolated(self) -> Bool {
+        !self.used_other_host_path
+    }
+
+    fn inv_split_db_routing(self) -> Bool {
+        (self.db_mode == DMRemoteSplit && self.index_plane != PlaneNone) ==> self.index_plane == PlaneLocalIndex
+    }
+}
+
+model safe_remote_postgres_byo {
+    const BUG_ALLOW_REMOTE_NO_TLS = false;
+    const BUG_ALLOW_INLINE_SECRET = false;
+    const BUG_MIGRATE_OVER_TX_POOLER = false;
+    const BUG_USE_OTHER_HOST_PATH = false;
+    const BUG_SPLIT_ROUTE_INDEX_TO_REMOTE = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_remote_requires_tls,
+        State::inv_no_inline_secret,
+        State::inv_pooler_requires_direct_migrate,
+        State::inv_host_binding_isolated,
+        State::inv_split_db_routing,
+    ];
+    deadlock = false;
+}
+
+model bug_allow_remote_no_tls {
+    ..safe_remote_postgres_byo;
+    const BUG_ALLOW_REMOTE_NO_TLS = true;
+    expect = invariant(State::inv_remote_requires_tls);
+}
+
+model bug_allow_inline_secret {
+    ..safe_remote_postgres_byo;
+    const BUG_ALLOW_INLINE_SECRET = true;
+    expect = invariant(State::inv_no_inline_secret);
+}
+
+model bug_migrate_over_tx_pooler {
+    ..safe_remote_postgres_byo;
+    const BUG_MIGRATE_OVER_TX_POOLER = true;
+    expect = invariant(State::inv_pooler_requires_direct_migrate);
+}
+
+model bug_use_other_host_path {
+    ..safe_remote_postgres_byo;
+    const BUG_USE_OTHER_HOST_PATH = true;
+    expect = invariant(State::inv_host_binding_isolated);
+}
+
+model bug_split_route_index_to_remote {
+    ..safe_remote_postgres_byo;
+    const BUG_SPLIT_ROUTE_INDEX_TO_REMOTE = true;
+    expect = invariant(State::inv_split_db_routing);
+}

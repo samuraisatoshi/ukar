@@ -39,7 +39,10 @@ type dataDeps struct {
 }
 
 func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDeps {
+	// Control plane stays on deps.pool (ontology, workspaces, ICG).
+	// Index plane uses deps.effectiveIndexPool() (DomainMap AST, relations, pgvector embeddings).
 	pool := deps.pool
+	indexPool := deps.effectiveIndexPool()
 
 	// Extractors + domainmap services
 	// CD-1157: language→Extractor map lives in newLanguageExtractors(), which has
@@ -48,16 +51,16 @@ func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDe
 	// languages so ukar-core builds without a C toolchain.
 	compositeExt := domainmap.NewCompositeExtractor(newLanguageExtractors())
 
-	unitOfWork := postgres.NewPgUnitOfWork(pool)
-	vectorStore := postgres.NewVectorStore(pool)
+	unitOfWork := postgres.NewPgUnitOfWork(indexPool)
+	vectorStore := postgres.NewVectorStore(indexPool)
 	// CD-DOMAINMAP-SECURITY-ROLES: the role step tags entities after persist, into an overlay table.
 	secRoleRules, err := dmapp.DefaultSecRoleRules()
 	if err != nil {
 		panic(fmt.Sprintf("register data: %v", err))
 	}
-	entityRepo := postgres.NewPgEntityRepo(pool)
-	relationRepo := postgres.NewPgRelationRepo(pool)
-	richCtxBridge := newRichEntityContextBridge(pool, relationRepo, deps.ontologySvc)
+	entityRepo := postgres.NewPgEntityRepo(indexPool)
+	relationRepo := postgres.NewPgRelationRepo(indexPool)
+	richCtxBridge := newRichEntityContextBridge(indexPool, relationRepo, deps.ontologySvc)
 	deltaQueue := dmapp.NewDeltaIndexQueue()
 	if deps.ontologySvc != nil {
 		deps.ontologySvc.SetOnMutation(func(workspaceID, nodeID string) {
@@ -78,7 +81,7 @@ func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDe
 		dmapp.Config{
 			Clock:        systemClock{},
 			RoleTagger:   extractor.NewFileSecRoleTagger(secRoleRules),
-			RoleStore:    postgres.NewPgEntityRoleStore(pool),
+			RoleStore:    postgres.NewPgEntityRoleStore(indexPool),
 			TagScanner:   extractor.NewFileOntologyTagScanner(),
 			OntologySink: ontoSink,
 			DeltaQueue:   deltaQueue,
@@ -93,12 +96,12 @@ func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDe
 		WithContextProvider(richCtxBridge).
 		Run(context.Background())
 
-	snapshotRepo := postgres.NewSnapshotRepo(pool, 0)
-	domainRootRepo := postgres.NewPgDomainRootRepo(pool)
+	snapshotRepo := postgres.NewSnapshotRepo(indexPool, 0)
+	domainRootRepo := postgres.NewPgDomainRootRepo(indexPool)
 	domainRootSvc := dmapp.NewDomainRootService(domainRootRepo)
-	viewRepo := postgres.NewViewRepo(pool)
-	contractRepo := postgres.NewContractRepo(pool)
-	conformanceChecker := postgres.NewConformanceChecker(pool)
+	viewRepo := postgres.NewViewRepo(indexPool)
+	contractRepo := postgres.NewContractRepo(indexPool)
+	conformanceChecker := postgres.NewConformanceChecker(indexPool)
 
 	querySvc := dmapp.NewQueryService(
 		entityRepo, entityRepo, relationRepo, relationRepo,
@@ -107,7 +110,7 @@ func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDe
 	conformanceSvc := dmapp.NewConformanceService(conformanceChecker).
 		WithSemanticChecker(newOntologySprint6Adapter(pool, deps.ontologySvc))
 	reportSvc := dmapp.NewReportService(entityRepo, relationRepo, snapshotRepo).WithOntologyReader(dmOntoAdapter)
-	dmGhostPurger := postgres.NewPgVectorPurger(pool)
+	dmGhostPurger := postgres.NewPgVectorPurger(indexPool)
 	resetSvc := dmapp.NewResetService(entityRepo, relationRepo)
 	resetSvc.SetVectorPurger(dmGhostPurger)
 

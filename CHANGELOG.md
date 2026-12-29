@@ -2,6 +2,21 @@
 
 This file lists all notable changes to Ukar.
 
+## [1.21.0] - 2026-12-29
+
+Minor release adding BYO remote PostgreSQL support (`local`, `neon`, `supabase`, `aiven`, `railway`, `custom`), multi-machine workspace host path bindings, an offline `ukar-cli db` setup CLI, installer remote-DB presets, and optional Split DB mode (`EP-REMOTE-DB-01`).
+
+### Added
+- Add formal Spock model `spec/remote_postgres_byo.spock` (`6/6` models passed) and stdlib-only `internal/domain/remotedb` with provider presets (`local`, `neon`, `supabase`, `aiven`, `railway`, `custom`), fail-closed remote TLS validation, transaction pooler detection (`:6543` / `-pooler.`), inline secret rejection, and credential masking (`CD-REMOTEDB-01`).
+- Add remote-safe `BuildPoolConfig`, `RunMigrationsWithConfig` (`UKAR_PG_DIRECT_DSN`), `SimpleProtocol` for transaction poolers, `search_path=public,extensions`, default remote `MaxConns=5`, and `PreflightExtensions` (`vector`, `pg_trgm`) in `internal/infra/postgres` (`CD-REMOTEDB-02`).
+- Add migration `0171_workspace_host_bindings`, local YAML overlay `~/.ukar/local-bindings.yaml`, host-scoped resolution in `PgWorkspaceRepo`, and remote unified DB branch guard in `domainmap.analyze` (`CD-REMOTEDB-03`).
+- Add atomic `0600` `~/.ukar/env` writer (`db_config_writer.go`), offline `ukar-cli db presets|status|configure|bind-workspace|validate`, `ukar-install` remote DB flags, automatic local Postgres skip in shell/PowerShell installers, rich `GET /tools/healthcheck` PG probe, Oracle guide `docs/oracle-guides/remote-postgres-byo.md`, and `INSTALL_LLM.md` update (`CD-REMOTEDB-04`).
+- Add optional Split DB mode via `UKAR_INDEX_PG_DSN` separating the remote control pool (Kanban, Roadmap, Ontology, KB, Tips, A2A, workspaces, ICG) from the local index pool (DomainMap AST, relations, `pgvector` embeddings, Oracle embeddings) (`CD-REMOTEDB-05`).
+
+### Changed
+- Register `context remotedb` in `internal/archtest/contexts.txt` and keep `domainmap_branch_guard.go` self-contained without cross-domain imports.
+- Bump MCP server, embedded tool catalog, harness README, and web UI package versions to `1.21.0`.
+
 ## [1.20.0] - 2026-12-28
 
 Minor release adding native multi-protocol AI provider support (Antigravity, Grok Build, Grok Bot, OpenCode, and Ollama Cloud), heterogeneous per-role `(provider, model)` routing, an offline pre-boot configuration CLI, live workspace-free `ai-config.*` MCP tools, and an Oracle configuration guide (`CD-AI-PROVIDER-MULTIPROTO-01`).

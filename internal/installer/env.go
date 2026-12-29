@@ -103,6 +103,9 @@ func PatchMissingReasoningModel() (string, error) {
 // what this function always wrote before that card.
 func buildEnvFile(cfg Config) string {
 	pgDSN := defaultPgDSN
+	if strings.TrimSpace(cfg.RemotePGDSN) != "" {
+		pgDSN = strings.TrimSpace(cfg.RemotePGDSN)
+	}
 
 	lines := []string{
 		i18n.T(i18n.KeyEnvFileHeaderComment1),
@@ -111,6 +114,15 @@ func buildEnvFile(cfg Config) string {
 		// No UKAR_WORKSPACE_ID (CD-WORKSPACE-GLOBAL-PIN): a session takes the workspace
 		// of its start folder; a fixed value here sends every project to one workspace.
 		"UKAR_PG_DSN=" + pgDSN,
+	}
+	if p := strings.ToLower(strings.TrimSpace(cfg.DBProvider)); p != "" && p != "local" {
+		lines = append(lines, "UKAR_PG_PROVIDER="+p)
+	}
+	if d := strings.TrimSpace(cfg.RemotePGDirectDSN); d != "" {
+		lines = append(lines, "UKAR_PG_DIRECT_DSN="+d)
+	}
+	if idx := strings.TrimSpace(cfg.IndexPGDSN); idx != "" {
+		lines = append(lines, "UKAR_INDEX_PG_DSN="+idx)
 	}
 
 	normAI := strings.ToLower(strings.TrimSpace(cfg.AIProvider))

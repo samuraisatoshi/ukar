@@ -589,7 +589,11 @@ function Main {
   $pm = Get-PackageManager
   Write-Step "Using package manager: $pm"
 
-  Install-Postgres  $pm
+  if (($env:UKAR_DB_PROVIDER -and $env:UKAR_DB_PROVIDER -ne "local") -or ($env:UKAR_SKIP_LOCAL_PG -eq "1")) {
+    Write-Ok "Skipping local PostgreSQL (BYO remote DB: $($env:UKAR_DB_PROVIDER))"
+  } else {
+    Install-Postgres  $pm
+  }
   Configure-AiProvider $pm
   Install-NodeJs    $pm
   Install-LspServers $pm

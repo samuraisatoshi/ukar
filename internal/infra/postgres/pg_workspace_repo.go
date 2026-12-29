@@ -472,7 +472,9 @@ func (r *PgWorkspaceRepo) loadSubresources(ctx context.Context, w *workspace.Wor
 		return err
 	}
 
-	return r.loadExternalPaths(ctx, w)
+	if err := r.loadExternalPaths(ctx, w); err != nil { return err }
+	r.applyHostBinding(ctx, w)
+	return nil
 }
 
 func scanDeps(rows pgx.Rows) ([]workspace.WorkspaceDep, error) {
@@ -505,6 +507,9 @@ func (r *PgWorkspaceRepo) FindByDirectoryPrefix(ctx context.Context, absPath str
 	likeOp := "LIKE"
 	if runtime.GOOS != "linux" {
 		likeOp = "ILIKE"
+	}
+	if bound, berr := r.findByHostBindingPrefix(ctx, absPath, likeOp); berr == nil && bound != nil {
+		return bound, nil
 	}
 	q := `SELECT ` + wsSelectCols + `
 	      FROM workspaces

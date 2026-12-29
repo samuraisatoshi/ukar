@@ -49,6 +49,16 @@ type Config struct {
 	// RoleOverrides holds repeatable --role <role>=<provider>:<model>[,think=false][,num_ctx=N]
 	// specs allowing heterogeneous per-task provider/model routing at install time.
 	RoleOverrides []string
+	// DBProvider selects the PostgreSQL backend (local, neon, supabase, aiven, railway, custom).
+	DBProvider string
+	// RemotePGDSN holds an explicit remote DSN sourced from env; written only to ~/.ukar/env (0600).
+	RemotePGDSN string
+	// RemotePGDirectDSN holds an optional direct/session DSN for migrations over poolers.
+	RemotePGDirectDSN string
+	// IndexPGDSN holds an optional local index-plane DSN for Split DB mode.
+	IndexPGDSN string
+	// SkipLocalPostgres skips OS PostgreSQL/pgvector installation when using a remote BYO DB.
+	SkipLocalPostgres bool
 }
 
 type OS int

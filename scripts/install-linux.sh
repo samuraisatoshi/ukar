@@ -385,7 +385,11 @@ main() {
   log "CLI config target: ${CLI_TARGET}"
 
   detect_pkg_manager
-  install_postgres
+  if [[ "${UKAR_DB_PROVIDER:-local}" != "local" && -n "${UKAR_DB_PROVIDER:-}" ]] || [[ "${UKAR_SKIP_LOCAL_PG:-0}" == "1" ]]; then
+    ok "Skipping local PostgreSQL (BYO remote DB: ${UKAR_DB_PROVIDER:-custom})"
+  else
+    install_postgres
+  fi
   if ukar_select_ai_provider; then
     install_ollama
   fi

@@ -63,6 +63,9 @@ func main() {
 
 	deps := buildCoreDeps(ctx, logger)
 	defer deps.pool.Close()
+	if deps.indexPool != nil && deps.indexPool != deps.pool {
+		defer deps.indexPool.Close()
+	}
 	defer deps.swarmBaseEmitter.Close()
 
 	var kbPriorsLoader httpapi.KBVocabPriorsLoader
