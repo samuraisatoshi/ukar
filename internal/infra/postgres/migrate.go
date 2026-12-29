@@ -10,6 +10,8 @@ import (
 	"github.com/golang-migrate/migrate/v4"
 	_ "github.com/golang-migrate/migrate/v4/database/pgx/v5"
 	"github.com/golang-migrate/migrate/v4/source/iofs"
+
+	"github.com/samuraisatoshi/ukar/internal/domain/remotedb"
 )
 
 //go:embed migrations/*.sql
@@ -24,6 +26,20 @@ func migrateURL(dsn string) string {
 		}
 	}
 	return dsn
+}
+
+// RunMigrationsWithConfig selects the migration-safe DSN (preferring DirectDSN and
+// refusing transaction poolers without DirectDSN), enforces remote TLS, and applies
+// all embedded up migrations with credential masking on every error.
+func RunMigrationsWithConfig(cfg Config) error {
+	dsn, err := cfg.MigrationDSN()
+	if err != nil {
+		return fmt.Errorf("postgres: migration config: %s", remotedb.RedactCredentials(err.Error(), cfg.DSN, cfg.DirectDSN))
+	}
+	if err := RunMigrations(dsn); err != nil {
+		return fmt.Errorf("%s", remotedb.RedactCredentials(err.Error(), cfg.DSN, cfg.DirectDSN, dsn))
+	}
+	return nil
 }
 
 // RunMigrations applies all up migrations embedded in the binary. It is a
@@ -47,12 +63,12 @@ func RunMigrations(dsn string) error {
 	}
 	m, err := migrate.NewWithSourceInstance("iofs", src, migrateURL(dsn))
 	if err != nil {
-		return fmt.Errorf("postgres: migrate init: %w", err)
+		return fmt.Errorf("postgres: migrate init: %s", remotedb.RedactCredentials(err.Error(), dsn))
 	}
 	defer m.Close()
 
 	if err := recovResetBelowFirst(m, src); err != nil {
-		return err
+		return fmt.Errorf("%s", remotedb.RedactCredentials(err.Error(), dsn))
 	}
 
 	err = m.Up()
@@ -62,7 +78,7 @@ func RunMigrations(dsn string) error {
 
 	var dirtyErr migrate.ErrDirty
 	if !errors.As(err, &dirtyErr) {
-		return fmt.Errorf("postgres: migrate up: %w", recovExplainUpError(err))
+		return fmt.Errorf("postgres: migrate up: %s", remotedb.RedactCredentials(recovExplainUpError(err).Error(), dsn))
 	}
 
 	priorVersion, err := recovPriorVersion(src, dirtyErr.Version)
@@ -73,12 +89,12 @@ func RunMigrations(dsn string) error {
 		"dirty_version", dirtyErr.Version, "forcing_version", priorVersion)
 
 	if forceErr := m.Force(priorVersion); forceErr != nil {
-		return fmt.Errorf("postgres: migrate dirty-recovery force(%d): %w", priorVersion, forceErr)
+		return fmt.Errorf("postgres: migrate dirty-recovery force(%d): %s", priorVersion, remotedb.RedactCredentials(forceErr.Error(), dsn))
 	}
 
 	retryErr := m.Up()
 	if retryErr != nil && !errors.Is(retryErr, migrate.ErrNoChange) {
-		return fmt.Errorf("postgres: migrate up after dirty-recovery force(%d): %w", priorVersion, recovExplainUpError(retryErr))
+		return fmt.Errorf("postgres: migrate up after dirty-recovery force(%d): %s", priorVersion, remotedb.RedactCredentials(recovExplainUpError(retryErr).Error(), dsn))
 	}
 
 	slog.Warn("postgres: dirty-state self-heal succeeded", "schema_now_at_or_past_version", dirtyErr.Version)

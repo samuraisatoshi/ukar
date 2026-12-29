@@ -162,7 +162,7 @@ func buildCoreDeps(ctx context.Context, logger *slog.Logger) coreDeps {
 		logger.Error("postgres: failed to connect", "dsn", maskDSN(pgCfg.DSN))
 		os.Exit(1)
 	}
-	if err := postgres.RunMigrations(pgCfg.DSN); err != nil {
+	if err := postgres.RunMigrationsWithConfig(pgCfg); err != nil {
 		logger.Error("postgres: migrations failed — refusing to start", "err", err.Error())
 		os.Exit(1)
 	}
