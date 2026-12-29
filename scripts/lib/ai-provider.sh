@@ -65,7 +65,7 @@ ukar_write_ai_config() {
     ollama-cloud) key_env="OLLAMA_API_KEY";   model="gemma4:31b";       embed_prov="ollama-cloud"; embed_model="embeddinggemma" ;;
     opencode-api) key_env="OPENCODE_API_KEY"; model="kimi-k2.5" ;;
     grok-bot)     key_env="XAI_API_KEY";      model="grok-4" ;;
-    gemini-api)   key_env="GEMINI_API_KEY";   model="gemini-2.5-flash"; embed_prov="gemini-api";   embed_model="text-embedding-004" ;;
+    gemini-api)   key_env="GEMINI_API_KEY";   model="gemini-2.5-flash"; embed_prov="gemini-api";   embed_model="gemini-embedding-001" ;;
   esac
 
   cat > "${yaml_path}" <<EOF

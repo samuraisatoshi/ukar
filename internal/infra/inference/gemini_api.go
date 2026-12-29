@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"math"
 	"net/http"
 	"net/url"
 	"os"
@@ -15,7 +16,10 @@ import (
 	domaininference "github.com/samuraisatoshi/ukar/internal/domain/inference"
 )
 
-const defaultGeminiBaseURL = "https://generativelanguage.googleapis.com"
+const (
+	defaultGeminiBaseURL = "https://generativelanguage.googleapis.com"
+	geminiMaxBatchEmbed  = 100
+)
 
 // GeminiAPIInference calls Google Gemini's native generateContent endpoint with x-goog-api-key.
 type GeminiAPIInference struct {
@@ -70,12 +74,40 @@ func (c *GeminiAPIInference) Complete(ctx context.Context, req domaininference.C
 	return doGeminiGenerate(ctx, c.httpClient, c.providerName, endpoint, apiKey, req)
 }
 
+func geminiModelName(model string) string {
+	return strings.TrimPrefix(strings.TrimSpace(model), "models/")
+}
+
+func geminiModelResource(model string) string {
+	return "models/" + geminiModelName(model)
+}
+
 func geminiEndpoint(base, model, action string) string {
 	b := strings.TrimRight(strings.TrimSpace(base), "/")
+	m := url.PathEscape(geminiModelName(model))
 	if strings.HasSuffix(b, "/v1") || strings.HasSuffix(b, "/v1beta") {
-		return fmt.Sprintf("%s/models/%s:%s", b, url.PathEscape(model), action)
+		return fmt.Sprintf("%s/models/%s:%s", b, m, action)
 	}
-	return fmt.Sprintf("%s/v1beta/models/%s:%s", b, url.PathEscape(model), action)
+	return fmt.Sprintf("%s/v1beta/models/%s:%s", b, m, action)
+}
+
+// l2Normalize returns a unit-length copy of v for accurate cosine similarity on
+// Matryoshka-truncated vectors (for example gemini-embedding-001 at 768 dims).
+func l2Normalize(v []float32) []float32 {
+	var sum float64
+	for _, x := range v {
+		f := float64(x)
+		sum += f * f
+	}
+	if sum == 0 {
+		return v
+	}
+	inv := float32(1.0 / math.Sqrt(sum))
+	out := make([]float32, len(v))
+	for i, x := range v {
+		out[i] = x * inv
+	}
+	return out
 }
 
 func doGeminiGenerate(ctx context.Context, hc *http.Client, providerName, endpoint, apiKey string, req domaininference.CompletionRequest) (string, error) {
@@ -208,6 +240,7 @@ func (e *GeminiAPIEmbedder) Embed(ctx context.Context, text string) ([]float32, 
 		"content": map[string]any{
 			"parts": []map[string]string{{"text": text}},
 		},
+		"outputDimensionality": e.Dimensions(),
 	}
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -242,21 +275,86 @@ func (e *GeminiAPIEmbedder) Embed(ctx context.Context, text string) ([]float32, 
 	if len(out.Embedding.Values) == 0 {
 		return nil, fmt.Errorf("provider %q returned empty embedding values", e.providerName)
 	}
-	return out.Embedding.Values, nil
+	return l2Normalize(out.Embedding.Values), nil
 }
 
 func (e *GeminiAPIEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][]float32, error) {
 	if len(texts) == 0 {
 		return nil, nil
 	}
-	vecs := make([][]float32, 0, len(texts))
 	for _, t := range texts {
-		v, err := e.Embed(ctx, t)
+		if t == "" {
+			return nil, domaininference.ErrEmptyInput
+		}
+	}
+	if e.model == "" {
+		return nil, fmt.Errorf("%w: provider %q has no embed model", domaininference.ErrNotConfigured, e.providerName)
+	}
+	apiKey := strings.TrimSpace(os.Getenv(e.apiKeyEnv))
+	if apiKey == "" {
+		return nil, fmt.Errorf("%w: provider %q requires env %s", domaininference.ErrNotConfigured, e.providerName, e.apiKeyEnv)
+	}
+
+	endpoint := geminiEndpoint(e.baseURL, e.model, "batchEmbedContents")
+	modelRes := geminiModelResource(e.model)
+	dims := e.Dimensions()
+	vecs := make([][]float32, 0, len(texts))
+
+	for start := 0; start < len(texts); start += geminiMaxBatchEmbed {
+		end := start + geminiMaxBatchEmbed
+		if end > len(texts) {
+			end = len(texts)
+		}
+		chunk := texts[start:end]
+		reqs := make([]map[string]any, len(chunk))
+		for i, t := range chunk {
+			reqs[i] = map[string]any{
+				"model": modelRes,
+				"content": map[string]any{
+					"parts": []map[string]string{{"text": t}},
+				},
+				"outputDimensionality": dims,
+			}
+		}
+		raw, err := json.Marshal(map[string]any{"requests": reqs})
 		if err != nil {
 			return nil, err
 		}
-		vecs = append(vecs, v)
+		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+		if err != nil {
+			return nil, maskSecretErr(err, apiKey)
+		}
+		httpReq.Header.Set("Content-Type", "application/json")
+		httpReq.Header.Set("x-goog-api-key", apiKey)
+		resp, err := e.httpClient.Do(httpReq)
+		if err != nil {
+			return nil, fmt.Errorf("provider %q batch embed failed: %s", e.providerName, maskSecret(err.Error(), apiKey))
+		}
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 16*1024*1024))
+		resp.Body.Close()
+		if readErr != nil {
+			return nil, readErr
+		}
+		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+			return nil, fmt.Errorf("provider %q batch embed HTTP %d: %s", e.providerName, resp.StatusCode, maskSecret(strings.TrimSpace(string(body)), apiKey))
+		}
+		var out struct {
+			Embeddings []struct {
+				Values []float32 `json:"values"`
+			} `json:"embeddings"`
+		}
+		if err := json.Unmarshal(body, &out); err != nil {
+			return nil, fmt.Errorf("provider %q decode batch embed response: %w", e.providerName, err)
+		}
+		if len(out.Embeddings) != len(chunk) {
+			return nil, fmt.Errorf("provider %q batch embeddings count %d != inputs %d", e.providerName, len(out.Embeddings), len(chunk))
+		}
+		for _, emb := range out.Embeddings {
+			if len(emb.Values) == 0 {
+				return nil, fmt.Errorf("provider %q returned empty embedding values", e.providerName)
+			}
+			vecs = append(vecs, l2Normalize(emb.Values))
+		}
 	}
 	return vecs, nil
 }
-
