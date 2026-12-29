@@ -9,13 +9,20 @@ import (
 
 // SessionService orchestrates session and checkpoint use cases.
 type SessionService struct {
-	sessions     ctxdomain.SessionRepository
-	checkpoints  ctxdomain.CheckpointRepository
+	sessions    ctxdomain.SessionRepository
+	checkpoints ctxdomain.CheckpointRepository
+	onFinish    func(context.Context, ctxdomain.Session)
 }
 
 // NewSessionService constructs a SessionService with required repositories.
 func NewSessionService(sessions ctxdomain.SessionRepository, checkpoints ctxdomain.CheckpointRepository) *SessionService {
 	return &SessionService{sessions: sessions, checkpoints: checkpoints}
+}
+
+// WithOnFinish attaches an optional post-save hook invoked when FinishSession succeeds.
+func (s *SessionService) WithOnFinish(fn func(context.Context, ctxdomain.Session)) *SessionService {
+	s.onFinish = fn
+	return s
 }
 
 // StartSession starts a new session. If an active session already exists for
@@ -52,6 +59,9 @@ func (s *SessionService) FinishSession(ctx context.Context, sessionID, summary s
 	}
 	if err := s.sessions.Save(ctx, sess); err != nil {
 		return ctxdomain.Session{}, fmt.Errorf("session_service: save finished: %w", err)
+	}
+	if s.onFinish != nil {
+		s.onFinish(ctx, sess)
 	}
 	return sess, nil
 }

@@ -332,6 +332,20 @@ Rules for LLM agents:
 
 ---
 
+### Optional: MANS Episodic Memory Sidecar
+
+To enable automatic episodic recall in `context_pack` and non-blocking lifecycle memory hooks (`failed_attempt`, `card -> done`, `kb_add`, `session_finish`, `sprint_close`), add to `~/.ukar/env`:
+
+```bash
+UKAR_EPISODIC_MEMORY_PLUGIN=mans
+UKAR_MANS_HTTP_URL=http://127.0.0.1:8788
+# Optional: UKAR_MANS_MCP_CMD, UKAR_MANS_UNIX_SOCK, MANS_MCP_AUTH_TOKEN_FILE, UKAR_MANS_RECALL_TIMEOUT_MS=150
+```
+
+MANS is opt-in and fail-open (`150 ms` recall ceiling). See `docs/oracle-guides/mans-episodic-memory.md`.
+
+---
+
 ## Step 11 — Reconnect MCP sessions and report result
 
 `ukar-core` advertises `tools.listChanged: false`, so any MCP session already open before an upgrade caches the old tool list.

@@ -1,0 +1,293 @@
+// Optional MANS episodic memory sidecar boundary under UKAR extplugin rules.
+// Models plugin availability, fail-open 150ms budget, epistemic ceiling,
+// sovereign workspace confinement, and mutating-operation idempotency.
+
+type PluginState =
+    | PAbsent
+    | POutdated
+    | PInstalledDisabled
+    | PEnabledHealthy
+    | PEnabledSlowOrDown
+    | PEnabledWsMismatch
+
+type OpKind =
+    | OpNone
+    | OpRecall
+    | OpSegmentRecord
+    | OpConsolidate
+    | OpAntigenResolve
+
+type EpistemicGrade =
+    | GradeObservedFact
+    | GradeQuarantined
+    | GradeCertifiedRule
+
+type Outcome =
+    | OutOk
+    | OutFailOpen
+    | OutRejected
+    | OutBlocked
+
+const BUG_FAIL_CLOSED_WHEN_UNAVAILABLE: Bool;
+const BUG_BLOCK_ON_SLOW_OR_DOWN: Bool;
+const BUG_ALLOW_CERTIFIED_RULE: Bool;
+const BUG_ALLOW_MUTATION_CONSULT_OR_LEAK: Bool;
+const BUG_ALLOW_MISSING_IDEMPOTENCY_KEY: Bool;
+
+struct State {
+    plugin_state: PluginState,
+    last_op: OpKind,
+    last_grade: EpistemicGrade,
+    last_consult_count: 0..=4,
+    last_has_idem_key: Bool,
+    last_latency_ms: 0..=300,
+    last_outcome: Outcome,
+    ukar_core_ok: Bool,
+    sent_to_plugin: Bool,
+    cross_ws_leaked: Bool,
+}
+
+impl State {
+    action init() -> State {
+        let ps = one_of({
+            PAbsent,
+            POutdated,
+            PInstalledDisabled,
+            PEnabledHealthy,
+            PEnabledSlowOrDown,
+            PEnabledWsMismatch,
+        });
+        State {
+            plugin_state: ps,
+            last_op: OpNone,
+            last_grade: GradeObservedFact,
+            last_consult_count: 0,
+            last_has_idem_key: true,
+            last_latency_ms: 0,
+            last_outcome: OutOk,
+            ukar_core_ok: true,
+            sent_to_plugin: false,
+            cross_ws_leaked: false,
+        }
+    }
+
+    action switch_plugin_state(self) -> State {
+        let ps = one_of({
+            PAbsent,
+            POutdated,
+            PInstalledDisabled,
+            PEnabledHealthy,
+            PEnabledSlowOrDown,
+            PEnabledWsMismatch,
+        });
+        Self {
+            ..self,
+            plugin_state: ps,
+        }
+    }
+
+    action invoke_op(self) -> State {
+        let op = one_of({ OpRecall, OpSegmentRecord, OpConsolidate, OpAntigenResolve });
+        let grade = one_of({ GradeObservedFact, GradeQuarantined, GradeCertifiedRule });
+        let consult = one_of(0..=4);
+        let has_idem = one_of({ false, true });
+        let lat = one_of({ 15, 45, 120, 150, 250 });
+
+        let is_mutation = op != OpRecall;
+        let plugin_usable =
+            self.plugin_state == PEnabledHealthy ||
+            self.plugin_state == PEnabledSlowOrDown ||
+            self.plugin_state == PEnabledWsMismatch;
+
+        let grade_invalid =
+            (grade == GradeCertifiedRule) ||
+            (grade == GradeQuarantined && op != OpSegmentRecord);
+        let consult_invalid = is_mutation && consult > 0;
+        let idem_invalid = is_mutation && !has_idem;
+
+        if !plugin_usable {
+            let blocked = BUG_FAIL_CLOSED_WHEN_UNAVAILABLE;
+            Self {
+                ..self,
+                last_op: op,
+                last_grade: GradeObservedFact,
+                last_consult_count: 0,
+                last_has_idem_key: true,
+                last_latency_ms: 0,
+                last_outcome: if blocked { OutBlocked } else { OutFailOpen },
+                ukar_core_ok: !blocked,
+                sent_to_plugin: false,
+                cross_ws_leaked: false,
+            }
+        } else if grade_invalid && !BUG_ALLOW_CERTIFIED_RULE {
+            Self {
+                ..self,
+                last_op: op,
+                last_grade: grade,
+                last_consult_count: consult,
+                last_has_idem_key: has_idem,
+                last_latency_ms: 0,
+                last_outcome: OutRejected,
+                ukar_core_ok: true,
+                sent_to_plugin: false,
+                cross_ws_leaked: false,
+            }
+        } else if consult_invalid && !BUG_ALLOW_MUTATION_CONSULT_OR_LEAK {
+            Self {
+                ..self,
+                last_op: op,
+                last_grade: grade,
+                last_consult_count: consult,
+                last_has_idem_key: has_idem,
+                last_latency_ms: 0,
+                last_outcome: OutRejected,
+                ukar_core_ok: true,
+                sent_to_plugin: false,
+                cross_ws_leaked: false,
+            }
+        } else if idem_invalid && !BUG_ALLOW_MISSING_IDEMPOTENCY_KEY {
+            Self {
+                ..self,
+                last_op: op,
+                last_grade: grade,
+                last_consult_count: consult,
+                last_has_idem_key: has_idem,
+                last_latency_ms: 0,
+                last_outcome: OutRejected,
+                ukar_core_ok: true,
+                sent_to_plugin: false,
+                cross_ws_leaked: false,
+            }
+        } else if self.plugin_state == PEnabledSlowOrDown || lat > 150 {
+            let blocked = BUG_BLOCK_ON_SLOW_OR_DOWN;
+            Self {
+                ..self,
+                last_op: op,
+                last_grade: grade,
+                last_consult_count: consult,
+                last_has_idem_key: has_idem,
+                last_latency_ms: if blocked { 250 } else { 150 },
+                last_outcome: if blocked { OutBlocked } else { OutFailOpen },
+                ukar_core_ok: true,
+                sent_to_plugin: true,
+                cross_ws_leaked: false,
+            }
+        } else if self.plugin_state == PEnabledWsMismatch {
+            let leaked = BUG_ALLOW_MUTATION_CONSULT_OR_LEAK;
+            Self {
+                ..self,
+                last_op: op,
+                last_grade: grade,
+                last_consult_count: consult,
+                last_has_idem_key: has_idem,
+                last_latency_ms: lat,
+                last_outcome: if leaked { OutOk } else { OutFailOpen },
+                ukar_core_ok: true,
+                sent_to_plugin: true,
+                cross_ws_leaked: leaked,
+            }
+        } else {
+            Self {
+                ..self,
+                last_op: op,
+                last_grade: grade,
+                last_consult_count: consult,
+                last_has_idem_key: has_idem,
+                last_latency_ms: lat,
+                last_outcome: OutOk,
+                ukar_core_ok: true,
+                sent_to_plugin: true,
+                cross_ws_leaked: false,
+            }
+        }
+    }
+
+    action stutter(self) -> State {
+        self
+    }
+
+    action next(self) -> State {
+        any {
+            self.switch_plugin_state(),
+            self.invoke_op(),
+            self.stutter(),
+        }
+    }
+
+    fn inv_zero_dependency(self) -> Bool {
+        self.ukar_core_ok && (
+            (self.plugin_state == PAbsent || self.plugin_state == POutdated || self.plugin_state == PInstalledDisabled)
+                ==> self.last_outcome != OutBlocked
+        )
+    }
+
+    fn inv_fail_open_budget(self) -> Bool {
+        self.last_latency_ms <= 150 && (
+            self.sent_to_plugin ==> self.last_outcome != OutBlocked
+        )
+    }
+
+    fn inv_epistemic_ceiling(self) -> Bool {
+        self.sent_to_plugin ==> (
+            self.last_grade != GradeCertifiedRule &&
+            (self.last_grade != GradeQuarantined || self.last_op == OpSegmentRecord)
+        )
+    }
+
+    fn inv_sovereign_confinement(self) -> Bool {
+        !self.cross_ws_leaked &&
+        ((self.sent_to_plugin && self.last_op != OpRecall && self.last_op != OpNone) ==> self.last_consult_count == 0)
+    }
+
+    fn inv_idempotent_mutation(self) -> Bool {
+        (self.sent_to_plugin && self.last_op != OpRecall && self.last_op != OpNone) ==> self.last_has_idem_key
+    }
+}
+
+model safe_mans_episodic_memory_gate {
+    const BUG_FAIL_CLOSED_WHEN_UNAVAILABLE = false;
+    const BUG_BLOCK_ON_SLOW_OR_DOWN = false;
+    const BUG_ALLOW_CERTIFIED_RULE = false;
+    const BUG_ALLOW_MUTATION_CONSULT_OR_LEAK = false;
+    const BUG_ALLOW_MISSING_IDEMPOTENCY_KEY = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_zero_dependency,
+        State::inv_fail_open_budget,
+        State::inv_epistemic_ceiling,
+        State::inv_sovereign_confinement,
+        State::inv_idempotent_mutation,
+    ];
+    deadlock = false;
+}
+
+model bug_fail_closed_when_unavailable {
+    ..safe_mans_episodic_memory_gate;
+    const BUG_FAIL_CLOSED_WHEN_UNAVAILABLE = true;
+    expect = invariant(State::inv_zero_dependency);
+}
+
+model bug_block_on_slow_or_down {
+    ..safe_mans_episodic_memory_gate;
+    const BUG_BLOCK_ON_SLOW_OR_DOWN = true;
+    expect = invariant(State::inv_fail_open_budget);
+}
+
+model bug_allow_certified_rule {
+    ..safe_mans_episodic_memory_gate;
+    const BUG_ALLOW_CERTIFIED_RULE = true;
+    expect = invariant(State::inv_epistemic_ceiling);
+}
+
+model bug_allow_mutation_consult_or_leak {
+    ..safe_mans_episodic_memory_gate;
+    const BUG_ALLOW_MUTATION_CONSULT_OR_LEAK = true;
+    expect = invariant(State::inv_sovereign_confinement);
+}
+
+model bug_allow_missing_idempotency_key {
+    ..safe_mans_episodic_memory_gate;
+    const BUG_ALLOW_MISSING_IDEMPOTENCY_KEY = true;
+    expect = invariant(State::inv_idempotent_mutation);
+}

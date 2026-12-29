@@ -230,7 +230,7 @@ func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDe
 	rgPromptHandlers := raghttp.NewPromptHandlers()
 	fedKnowledgeSvc := buildFederatedKnowledgeService(pool, deps.ragSvc, deps.ontologySvc, relationRepo)
 	knowledgeHandlers := raghttp.NewKnowledgeSearchHandlers(fedKnowledgeSvc)
-	contextPackSvc := buildContextPackService(pool, deps.ontologySvc, relationRepo, fedKnowledgeSvc)
+	contextPackSvc := buildContextPackService(pool, deps.ontologySvc, relationRepo, fedKnowledgeSvc, deps.episodicPackReader())
 	contextPackHandlers := raghttp.NewContextPackHandlers(contextPackSvc)
 
 	dmHandlers.Register(mux)

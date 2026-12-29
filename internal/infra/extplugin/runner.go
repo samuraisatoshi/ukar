@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -63,49 +64,75 @@ func (r *ExecRunner) Locate(ctx context.Context, desc domain.PluginDescriptor) (
 // ProbeStatus reports optional plugin availability without failing core healthchecks.
 func (r *ExecRunner) ProbeStatus(ctx context.Context, desc domain.PluginDescriptor) domain.PluginStatus {
 	checkedAt := time.Now().UTC().Format(time.RFC3339)
+	if desc.EnvMCPCmd != "" {
+		if cmdSpec := strings.TrimSpace(os.Getenv(desc.EnvMCPCmd)); cmdSpec != "" {
+			caps, path, err := probeCapabilitiesMCPStdio(ctx, cmdSpec, desc.CapabilitiesURI)
+			return r.statusFromRemoteProbe(desc, "mcp-stdio", path, caps, err, checkedAt)
+		}
+	}
+	bearerToken := resolvePluginBearerToken(desc.EnvAuthToken, desc.EnvAuthTokenFile)
+	if desc.EnvUnixSocket != "" {
+		if sockPath := strings.TrimSpace(os.Getenv(desc.EnvUnixSocket)); sockPath != "" {
+			caps, path, err := probeCapabilitiesUnix(ctx, sockPath, desc.CapabilitiesPath, bearerToken)
+			return r.statusFromRemoteProbe(desc, "af-unix", path, caps, err, checkedAt)
+		}
+	}
+	if desc.EnvHTTPURL != "" {
+		if httpURL := strings.TrimSpace(os.Getenv(desc.EnvHTTPURL)); httpURL != "" {
+			caps, path, err := probeCapabilitiesHTTP(ctx, httpURL, desc.CapabilitiesPath, bearerToken)
+			return r.statusFromRemoteProbe(desc, "http", path, caps, err, checkedAt)
+		}
+	}
 	path, err := r.resolvePath(desc)
 	if err != nil {
-		return domain.PluginStatus{
+		return decoratePluginStatus(desc, domain.PluginStatus{
 			State:       "not_installed",
 			MinVersion:  desc.MinVersion,
 			Detail:      err.Error(),
 			InstallHint: desc.InstallHint,
 			CheckedAt:   checkedAt,
-		}
+		})
 	}
 	caps, err := probeCapabilities(ctx, path)
+	return r.statusFromRemoteProbe(desc, "binary", path, caps, err, checkedAt)
+}
+
+func (r *ExecRunner) statusFromRemoteProbe(desc domain.PluginDescriptor, transport, path string, caps domain.Capabilities, err error, checkedAt string) domain.PluginStatus {
 	if err != nil {
-		return domain.PluginStatus{
+		return decoratePluginStatus(desc, domain.PluginStatus{
 			State:       "error",
+			Transport:   transport,
 			Path:        path,
 			MinVersion:  desc.MinVersion,
 			Detail:      err.Error(),
 			InstallHint: desc.InstallHint,
 			CheckedAt:   checkedAt,
-		}
+		})
 	}
-	if err := validateCapabilities(desc, caps); err != nil {
-		return domain.PluginStatus{
+	if vErr := validateCapabilities(desc, caps); vErr != nil {
+		return decoratePluginStatus(desc, domain.PluginStatus{
 			State:       "outdated",
+			Transport:   transport,
 			Path:        path,
 			Version:     caps.Version,
 			MinVersion:  desc.MinVersion,
 			Transports:  caps.Transports,
 			Features:    caps.Features,
-			Detail:      err.Error(),
+			Detail:      vErr.Error(),
 			InstallHint: desc.InstallHint,
 			CheckedAt:   checkedAt,
-		}
+		})
 	}
-	return domain.PluginStatus{
+	return decoratePluginStatus(desc, domain.PluginStatus{
 		State:      "installed",
+		Transport:  transport,
 		Path:       path,
 		Version:    caps.Version,
 		MinVersion: desc.MinVersion,
 		Transports: caps.Transports,
 		Features:   caps.Features,
 		CheckedAt:  checkedAt,
-	}
+	})
 }
 
 // Doctor executes read-only `<binPath> [--repo <repoPath>] doctor` without a shell.

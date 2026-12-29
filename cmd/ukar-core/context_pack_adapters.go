@@ -19,6 +19,7 @@ func buildContextPackService(
 	ontoSvc *ontoapp.Service,
 	relRepo domainmap.RelationReader,
 	fedSvc *ragapp.FederatedKnowledgeService,
+	episodic ragapp.PackEpisodicReader,
 ) *ragapp.ContextPackService {
 	adapter := &contextPackAdapter{
 		pool:    pool,
@@ -32,6 +33,7 @@ func buildContextPackService(
 		Blast:     adapter,
 		KB:        adapter,
 		Knowledge: adapter,
+		Episodic:  episodic,
 	})
 }
 

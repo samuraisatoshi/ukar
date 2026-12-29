@@ -99,6 +99,11 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 			CardWriter: deps.cardRepo,
 			CardMeta:   deps.cardRepo,
 		})
+	if deps.mans != nil {
+		sprintSvc.WithOnClose(func(_ context.Context, sp kanban.Sprint) {
+			deps.mans.EnqueueSprintClose(workspaceID, sp)
+		})
+	}
 	epicSvc := kbapp.NewEpicService(deps.epicRepo, clock).WithOntology(workspaceID, ontoBridge)
 	govSvc := applyGovernanceParity(
 		kbapp.NewGovernanceService(
@@ -195,9 +200,15 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 		},
 		SprintFactory: func(ws string) kbhttp.SprintSvc {
 			wsCard := postgres.NewPgCardRepo(pool, ws)
-			return kbapp.NewSprintService(
+			svc := kbapp.NewSprintService(
 				postgres.NewPgSprintRepo(pool, ws), wsCard, clock,
 				kbapp.SprintSwapPorts{CardReader: wsCard, CardWriter: wsCard, CardMeta: wsCard})
+			if deps.mans != nil {
+				svc.WithOnClose(func(_ context.Context, sp kanban.Sprint) {
+					deps.mans.EnqueueSprintClose(ws, sp)
+				})
+			}
+			return svc
 		},
 		BoardFactory: func(ws string) kbhttp.BoardSvc {
 			wsCard := postgres.NewPgCardRepo(pool, ws)

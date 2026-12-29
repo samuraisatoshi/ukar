@@ -67,6 +67,9 @@ func main() {
 		defer deps.indexPool.Close()
 	}
 	defer deps.swarmBaseEmitter.Close()
+	if deps.mans != nil {
+		defer func() { _ = deps.mans.Close() }()
+	}
 
 	var kbPriorsLoader httpapi.KBVocabPriorsLoader
 	var oracleConsultDeps oracleConsultWorkspaceDeps

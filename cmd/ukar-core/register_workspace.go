@@ -55,6 +55,9 @@ func registerWorkspace(deps coreDeps, mux *http.ServeMux) (httpapi.KBVocabPriors
 	wsBashHandlers.SetKBAdvisory(newKBAdvisoryAdapter(deps.embedder, postgres.NewVectorStore(pool), postgres.NewPgKBRepo(pool, workspaceID)))
 
 	ctxSessionSvc := ctxapp.NewSessionService(deps.ctxSessionRepo, deps.ctxCheckpointRepo)
+	if deps.mans != nil {
+		ctxSessionSvc.WithOnFinish(deps.mans.onSessionFinish)
+	}
 	ctxNoteSvc := ctxapp.NewNoteService(deps.ctxNoteRepo, deps.ctxTodoRepo)
 	ctxGitSvc := ctxapp.NewGitContextService(deps.ctxSessionRepo, deps.wsRepo)
 	wsGitHandlers := wshttp.NewWorkspaceGitHandlers(ctxGitSvc)
@@ -74,9 +77,14 @@ func registerWorkspace(deps coreDeps, mux *http.ServeMux) (httpapi.KBVocabPriors
 	kbRepo := postgres.NewPgKBRepo(pool, workspaceID)
 	kbRAGAdapter := wsraginfra.NewWorkspaceKBRAGAdapter(deps.embedder, postgres.NewVectorStore(pool))
 	kbSvc := wskbapp.NewKBService(kbRepo, kbRAGAdapter, deps.logger)
-	if memProj != nil {
+	if memProj != nil || deps.mans != nil {
 		kbSvc.SetOnAdd(func(ctx context.Context, e kbdomain.KBEntry) {
-			_ = memProj.ProjectKBEntry(ctx, e.WorkspaceID, e.ID, e.Problem, e.Solution, "")
+			if memProj != nil {
+				_ = memProj.ProjectKBEntry(ctx, e.WorkspaceID, e.ID, e.Problem, e.Solution, "")
+			}
+			if deps.mans != nil {
+				deps.mans.EnqueueKBEntry(e)
+			}
 		})
 	}
 	kbGraphSearch := wskbapp.NewKBSearchService(
@@ -90,6 +98,9 @@ func registerWorkspace(deps coreDeps, mux *http.ServeMux) (httpapi.KBVocabPriors
 	failedAttemptRepo := postgres.NewPgFailedAttemptRepo(pool)
 	failedAttemptSvc := ctxapp.NewFailedAttemptService(failedAttemptRepo, deps.ctxSessionRepo, deps.ctxCheckpointRepo, deps.ctxNoteRepo).
 		WithDomainKnowledge(ontoapp.NewBriefService(deps.ontologySvc))
+	if deps.mans != nil {
+		failedAttemptSvc.WithOnRecord(deps.mans.onFailedAttempt)
+	}
 	contextHandlers := wshttp.NewContextHandlers(ctxSessionSvc, ctxNoteSvc,
 		wshttp.WithTipLoader(tipSvc),
 		wshttp.WithKBLoader(kbSvc),
