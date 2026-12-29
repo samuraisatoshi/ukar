@@ -132,6 +132,9 @@ type coreDeps struct {
 	// Domain Ontology (EP-ONTO-01)
 	ontologyRepo *postgres.PgOntologyRepo
 	ontologySvc  *ontoapp.Service
+
+	// Optional MANS episodic memory sidecar (UKAR_EPISODIC_MEMORY_PLUGIN=mans).
+	mans *mansRuntime
 }
 
 func (d coreDeps) effectiveIndexPool() *pgxpool.Pool {
@@ -399,5 +402,6 @@ func buildCoreDeps(ctx context.Context, logger *slog.Logger) coreDeps {
 		icgSvcRef:      &icgServiceHolder{},
 		ontologyRepo:   ontologyRepo,
 		ontologySvc:    ontologySvc,
+		mans:           buildMansRuntime(logger),
 	}
 }

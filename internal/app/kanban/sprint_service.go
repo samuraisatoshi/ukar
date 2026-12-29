@@ -25,6 +25,7 @@ type SprintService struct {
 	cards     kanban.CardQuerier
 	clock     kanban.Clock
 	swapPorts SprintSwapPorts
+	onClose   func(context.Context, kanban.Sprint)
 }
 
 // NewSprintService wires a SprintService. An optional SprintSwapPorts enables
@@ -35,6 +36,12 @@ func NewSprintService(repo kanban.SprintRepo, cards kanban.CardQuerier, clock ka
 		svc.swapPorts = opts[0]
 	}
 	return svc
+}
+
+// WithOnClose attaches an optional post-save hook invoked when a sprint reaches closed.
+func (s *SprintService) WithOnClose(fn func(context.Context, kanban.Sprint)) *SprintService {
+	s.onClose = fn
+	return s
 }
 
 // Create constructs and persists a planning sprint.
@@ -181,7 +188,13 @@ func (s *SprintService) Close(ctx context.Context, id string) error {
 	sp.Status = kanban.SprintClosed
 	sp.ClosedAt = s.clock.Now()
 	sp.VelocityActual = done
-	return s.repo.SaveSprint(ctx, sp)
+	if err := s.repo.SaveSprint(ctx, sp); err != nil {
+		return err
+	}
+	if s.onClose != nil {
+		s.onClose(ctx, sp)
+	}
+	return nil
 }
 
 // SyncOnCardDoing activates the card's sprint when it is still in planning, so the
@@ -234,11 +247,19 @@ func (s *SprintService) SyncOnCardDone(ctx context.Context, sprintID string) err
 		}
 	}
 	sp.VelocityActual = done
+	autoClosed := false
 	if len(cards) > 0 && done == len(cards) {
 		sp.Status = kanban.SprintClosed
 		sp.ClosedAt = s.clock.Now()
+		autoClosed = true
 	}
-	return s.repo.SaveSprint(ctx, sp)
+	if err := s.repo.SaveSprint(ctx, sp); err != nil {
+		return err
+	}
+	if autoClosed && s.onClose != nil {
+		s.onClose(ctx, sp)
+	}
+	return nil
 }
 
 // Update applies a patch to mutable sprint fields. Only non-nil arguments are

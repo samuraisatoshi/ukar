@@ -20,11 +20,18 @@ type FailedAttemptService struct {
 	checkpoints ctxdomain.CheckpointRepository
 	notes       ctxdomain.NoteRepository
 	knowledge   DomainKnowledgeProvider
+	onRecord    func(context.Context, ctxdomain.AttemptRecordResult)
 }
 
 // WithDomainKnowledge attaches an optional ontology knowledge provider for compact resume packets.
 func (s *FailedAttemptService) WithDomainKnowledge(p DomainKnowledgeProvider) *FailedAttemptService {
 	s.knowledge = p
+	return s
+}
+
+// WithOnRecord attaches an optional post-save hook invoked after RecordFailedAttempt persists.
+func (s *FailedAttemptService) WithOnRecord(fn func(context.Context, ctxdomain.AttemptRecordResult)) *FailedAttemptService {
+	s.onRecord = fn
 	return s
 }
 
@@ -81,6 +88,9 @@ func (s *FailedAttemptService) RecordFailedAttempt(ctx context.Context, in Recor
 			"Loop detected: identical failure recorded %d times (fingerprint %s). Stop this approach and select a different strategy.",
 			count, attempt.ErrorFingerprint,
 		)
+	}
+	if s.onRecord != nil {
+		s.onRecord(ctx, res)
 	}
 	return res, nil
 }

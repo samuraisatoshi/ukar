@@ -50,6 +50,7 @@ type CardPorts struct {
 	OntologyWorkflow OntologyWorkflowPort
 	VerdictChecker   VerdictChecker
 	FormalDrift      FormalDriftChecker
+	OnCardDone       func(context.Context, string, kanban.Card)
 }
 
 // SprintHooks is the auto sprint-lifecycle side-effect port (CD-728), satisfied by
@@ -176,6 +177,9 @@ func (s *CardService) Move(ctx context.Context, id string, to kanban.CardStatus)
 			return err
 		}
 		s.clearCardOntologyDrift(ctx, c)
+		if s.ports.OnCardDone != nil {
+			s.ports.OnCardDone(ctx, s.workspace, c)
+		}
 		s.syncSprint(ctx, c.SprintID, kanban.StatusDone)
 		return nil
 	}

@@ -49,7 +49,15 @@ func buildCardPortsForWS(
 		Metadata:          cardRepo,
 		Epics:             epicRepo,
 		Sprints:           sprintRepo,
-		Lifecycle:         kbapp.NewSprintService(sprintRepo, cardRepo, deps.clock),
+		Lifecycle: func() *kbapp.SprintService {
+			svc := kbapp.NewSprintService(sprintRepo, cardRepo, deps.clock)
+			if deps.mans != nil {
+				svc.WithOnClose(func(_ context.Context, sp kanban.Sprint) {
+					deps.mans.EnqueueSprintClose(wsID, sp)
+				})
+			}
+			return svc
+		}(),
 		ScopeDocFreshness: scopeFresh,
 		CardTaskChecker:   kbinfra.NewHasTasksAdapter(cardtaskinfra.NewPgCardTaskRepository(pool, wsID)),
 		ReviewFreshness:   reviewFresh,
@@ -58,6 +66,12 @@ func buildCardPortsForWS(
 		OntologyWorkflow:  newOntologyWorkflowAdapter(pool, deps.wsRepo, dd.entityRepo, dd.dmOntoAdapter, dd.conformanceSvc, deps.ontologySvc),
 		VerdictChecker:    pgVerdictChecker{pool: pool},
 		FormalDrift:       formalDrift,
+		OnCardDone: func() func(context.Context, string, kanban.Card) {
+			if deps.mans == nil {
+				return nil
+			}
+			return deps.mans.onCardDone
+		}(),
 	}
 }
 
