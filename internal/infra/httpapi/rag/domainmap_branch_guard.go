@@ -3,12 +3,12 @@ package raghttp
 import (
 	"context"
 	"fmt"
+	"net"
+	"net/url"
 	"os"
 	"os/exec"
 	"strings"
 	"time"
-
-	"github.com/samuraisatoshi/ukar/internal/domain/remotedb"
 )
 
 // BranchGuardResult reports whether indexing a target directory on a remote DB risks clobbering another branch.
@@ -30,13 +30,31 @@ func CheckRemoteDomainMapBranchGuard(ctx context.Context, root string, force boo
 	)
 }
 
+func isRemotePGDSN(raw string) bool {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil {
+		return false
+	}
+	scheme := strings.ToLower(u.Scheme)
+	if scheme != "postgres" && scheme != "postgresql" {
+		return false
+	}
+	host := strings.ToLower(strings.TrimPrefix(strings.TrimSuffix(strings.TrimSpace(u.Hostname()), "]"), "["))
+	if host == "" || host == "localhost" || host == "host.docker.internal" || strings.HasPrefix(host, "/") {
+		return false
+	}
+	if ip := net.ParseIP(host); ip != nil {
+		return !ip.IsLoopback()
+	}
+	return true
+}
+
 func checkRemoteDomainMapBranchGuardWithBranch(dsn, indexDSN, mode string, force bool, branchFn func() string) BranchGuardResult {
 	if strings.TrimSpace(indexDSN) != "" {
 		// Split DB uses a local index pool — safe on any branch.
 		return BranchGuardResult{}
 	}
-	p, err := remotedb.ParseDSN(dsn)
-	if err != nil || p.IsLoopback {
+	if !isRemotePGDSN(dsn) {
 		return BranchGuardResult{}
 	}
 	branch := strings.TrimSpace(branchFn())

@@ -82,7 +82,7 @@ func buildDomainHandlers(deps coreDeps) domainHandlerSet {
 	// — a free, indexed domain-map lookup (EntityRepo.ListByFile, keyed by the
 	// confined absolute path — dm_entities.file is stored as an absolute path,
 	// matching what safeFMWFor resolves), tried before the live LSP fallback.
-	fmEntityRepo := postgres.NewPgEntityRepo(deps.pool)
+	fmEntityRepo := postgres.NewPgEntityRepo(deps.effectiveIndexPool())
 	domainMapLookup := filemanager.DomainMapLookupFn(func(workspaceID, filePath string) ([]filemanager.DomainMapSymbolInfo, error) {
 		entities, err := fmEntityRepo.ListByFile(context.Background(), workspaceID, filePath)
 		if err != nil {
