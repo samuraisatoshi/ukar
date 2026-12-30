@@ -1,6 +1,6 @@
 ---
 title: "ai-provider-configuration: heterogeneous multi-protocol AI provider and per-role model routing"
-domain: system
+domain: workflows
 tags: [ai, providers, models, routing, roles, ollama-cloud, opencode, grok-bot, grok-build, antigravity, gemini-api, installer, low-resource, setup]
 related_tools: [ai-config.get, ai-config.set-role, ai-config.set-provider, ai-config.validate, config.get, healthcheck]
 search_phrases:

@@ -27,7 +27,7 @@ class Ukar < Formula
   end
 
   def install
-    bin.install "bin/ukar-core", "bin/ukar-migrate", "bin/ukar-install"
+    bin.install "bin/ukar-core", "bin/ukar-migrate", "bin/ukar-install", "bin/ukar-cli"
     prefix.install "LICENSE", "NOTICE" if File.exist?("LICENSE") && File.exist?("NOTICE")
     prefix.install "COMMERCIAL-LICENSE.md" if File.exist?("COMMERCIAL-LICENSE.md")
     pkgshare.install "harness" if Dir.exist?("harness")

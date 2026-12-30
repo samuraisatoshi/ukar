@@ -1,6 +1,6 @@
 ---
 title: Optional MANS Episodic Memory Sidecar
-domain: memory
+domain: workflows
 keywords:
   - mans
   - episodic memory
@@ -22,7 +22,7 @@ search_phrases:
 
 Ukar can connect to an optional out-of-process **MANS** sidecar via the `mans.ukar.memory v1.0` contract (`actor: "ukar"`, `epistemic_grade: "OBSERVED_FACT"`). When disabled (default), Ukar runs standalone with zero overhead.
 
-## Activation
+## activation
 
 Set the environment variables in `~/.ukar/env` (mode `0600`) before starting `ukar-core`:
 
@@ -36,7 +36,7 @@ UKAR_MANS_HTTP_URL=http://127.0.0.1:8788
 # UKAR_MANS_RECALL_TIMEOUT_MS=150
 ```
 
-## Automatic Workspace Lifecycle
+## automatic-workspace-lifecycle
 
 When enabled, `ukar-core` runs MANS automatically without extra agent tool calls:
 

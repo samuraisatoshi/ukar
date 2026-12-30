@@ -1,6 +1,6 @@
 title: "external-plugins - Generic external plugin contract consumer and governance bridge"
 namespace: oracle
-domain: plugins
+domain: patterns
 tags: [plugins, contracts, external, extplugin, healthcheck, sync, registration, parabok]
 related_tools: [healthcheck, contract.subscribe, contract.list, context.failed-attempt-record, token.record, context.note-add]
 search_phrases:
