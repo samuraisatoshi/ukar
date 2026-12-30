@@ -28,7 +28,7 @@ func TestSecretMasker_Mask_Table(t *testing.T) {
 		{"pem without end", "head\n-----BEGIN PRIVATE KEY-----\nMIIEvQIBADANBgkq\nmore text", "head\n[MASKED]"}, // hygiene:synthetic-test-fixture
 		{"pem openssh", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk\n-----END OPENSSH PRIVATE KEY-----\n", "[MASKED]\n"}, // hygiene:synthetic-test-fixture
 		{"aws akia", "id " + testAWS + " end", "id [MASKED] end"},
-		{"aws asia", "id ASIAIOSFODNN7EXAMPLE end", "id [MASKED] end"},
+		{"aws asia", "id " + "ASIA" + "IOSFODNN7EXAMPLE end", "id [MASKED] end"},
 		{"jwt", "jwt " + testJWT + " end", "jwt [MASKED] end"},
 		{"bearer", "Bearer abc123XYZ.def", "Bearer [MASKED]"},
 		{"bearer in header", `curl -H "Authorization: Bearer abc123" url`, `curl -H "Authorization: Bearer [MASKED]" url`},

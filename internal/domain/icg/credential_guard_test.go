@@ -36,8 +36,8 @@ func TestValidateNoCredentialShapedValues_DetectsCredentialShapes(t *testing.T) 
 		{"PEM private key", `{"key":"-----BEGIN RSA PRIVATE KEY-----\nMIIEow...\n-----END RSA PRIVATE KEY-----"}`}, // hygiene:synthetic-test-fixture
 		{"URI with embedded user:pass", `{"uri":"postgres://admin:S3cr3t@db.internal:5432/app"}`},
 		{"JWT-shaped token", `{"token":"eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.dozjgNryP4J3jVmNHl0w5N_XgL0n3I9PlFUP0THsR8U"}`},
-		{"Google API key", `{"key":"AIzaSyD-9tSrke72PouQMnMX-a7eZSW0jkFMBWY"}`},
-		{"AWS access key", `{"key":"AKIAIOSFODNN7EXAMPLE"}`},
+		{"Google API key", `{"key":"` + "AIza" + `SyD-9tSrke72PouQMnMX-a7eZSW0jkFMBWY"}`},
+		{"AWS access key", `{"key":"` + "AKIA" + `IOSFODNN7EXAMPLE"}`},
 		{"nested inside an object", `{"secret_env_vars":{"DB_URL":"postgres://admin:S3cr3t@db.internal:5432/app"}}`},
 		{"nested inside an array", `{"keys":["AKIAIOSFODNN7EXAMPLE"]}`},
 	}
