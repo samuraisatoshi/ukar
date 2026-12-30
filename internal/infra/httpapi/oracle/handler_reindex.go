@@ -38,6 +38,35 @@ func (h *OracleReindexHandlers) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /tools/oracle.reindex-status", h.handleStatus)
 }
 
+// RunStartup executes a boot-time auto-reindex under the same running guard as
+// POST /tools/oracle.reindex so manual reindex calls cannot overlap startup indexing.
+func (h *OracleReindexHandlers) RunStartup(fn func() error) bool {
+	if fn == nil {
+		return false
+	}
+	h.mu.Lock()
+	if h.running {
+		h.mu.Unlock()
+		return false
+	}
+	h.running = true
+	h.mu.Unlock()
+
+	go func() {
+		err := fn()
+		h.mu.Lock()
+		h.running = false
+		h.lastFinish = time.Now().UTC()
+		if err != nil {
+			h.lastError = err.Error()
+		} else {
+			h.lastError = ""
+		}
+		h.mu.Unlock()
+	}()
+	return true
+}
+
 // handleReindex starts a reindex detached from the request connection and returns
 // immediately (202). A single run at a time; concurrent requests get "already
 // running". Poll oracle.reindex-status for completion.

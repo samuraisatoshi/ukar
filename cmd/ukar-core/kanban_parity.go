@@ -75,9 +75,16 @@ func buildCardPortsForWS(
 	}
 }
 
-func applyGovernanceParity(gov *kbapp.GovernanceService, dd dataDeps, wsID string) *kbapp.GovernanceService {
+func applyGovernanceParity(gov *kbapp.GovernanceService, pool *pgxpool.Pool, deps coreDeps, dd dataDeps, wsID string) *kbapp.GovernanceService {
 	if dd.toolIntegrity != nil {
 		gov = gov.WithToolIntegrity(dd.toolIntegrity, wsID)
+	}
+	if deps.ontologySvc != nil {
+		gov = gov.WithOntologyGates(
+			wsID,
+			newOntologySprint6Adapter(pool, deps.ontologySvc, deps.wsRepo),
+			newOntologyWorkflowAdapter(pool, deps.wsRepo, dd.entityRepo, dd.dmOntoAdapter, dd.conformanceSvc, deps.ontologySvc),
+		)
 	}
 	return gov
 }

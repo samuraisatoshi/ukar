@@ -19,15 +19,18 @@ var failedApproachKeywords = []string{
 // answers "what is the next step for this card?" using the pure domain FSM and
 // records/evaluates quality gates per phase.
 type GovernanceService struct {
-	cards     kanban.CardReader
-	gates     kanban.GateRepo
-	clock     kanban.Clock
-	policies  kanban.PolicyReader
-	sprints   kanban.SprintRepo
-	cardTasks cardtaskdomain.CardTaskRepository
-	toolGate  *toolIntegrityGate
-	vaultCtx  VaultRAGPort
-	ontoCtx   OntologyContextPort
+	cards        kanban.CardReader
+	gates        kanban.GateRepo
+	clock        kanban.Clock
+	policies     kanban.PolicyReader
+	sprints      kanban.SprintRepo
+	cardTasks    cardtaskdomain.CardTaskRepository
+	toolGate     *toolIntegrityGate
+	vaultCtx     VaultRAGPort
+	ontoCtx      OntologyContextPort
+	ontoWS       string
+	ontoGate     OntologyGatePort
+	ontoWorkflow OntologyWorkflowPort
 	// policyV2 tells whether the workspace follows card policy v2 (EP-GROOMING-DETERMINISM). Nil means v1.
 	policyV2 func(context.Context) bool
 }
@@ -50,6 +53,15 @@ func (s *GovernanceService) WithVaultContext(port VaultRAGPort) *GovernanceServi
 // WithOntologyContext enables ontology context briefs during backlog and grooming.
 func (s *GovernanceService) WithOntologyContext(port OntologyContextPort) *GovernanceService {
 	s.ontoCtx = port
+	return s
+}
+
+// WithOntologyGates wires the same ontology completeness and diff conformance gates
+// enforced by CardService.Move into NextStep and Validate pre-flight checks (#30).
+func (s *GovernanceService) WithOntologyGates(workspaceID string, gate OntologyGatePort, workflow OntologyWorkflowPort) *GovernanceService {
+	s.ontoWS = workspaceID
+	s.ontoGate = gate
+	s.ontoWorkflow = workflow
 	return s
 }
 
@@ -151,6 +163,16 @@ func (s *GovernanceService) nextStep(ctx context.Context, cardID string) (kanban
 		if c.Status == kanban.StatusDoing {
 			if hint := failedApproachHint(c); hint != "" {
 				action.KBHint = hint
+			}
+			if !action.Blocked && action.ToStatus == kanban.StatusReview {
+				if blocked := s.checkOntologyReviewPreflight(ctx, c); blocked != nil {
+					return *blocked, nil
+				}
+			}
+		}
+		if !action.Blocked && action.ToStatus == kanban.StatusDone {
+			if blocked := s.checkOntologyDonePreflight(ctx, c); blocked != nil {
+				return *blocked, nil
 			}
 		}
 		return action, nil

@@ -112,7 +112,7 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 			WithVaultContext(raginfra.NewVaultRAGAdapter(deps.ragSvc, workspaceID)).
 			WithOntologyContext(ontoBridge).
 			WithCardPolicyV2(wsapp.CardPolicyV2Check(cardPolicy, workspaceID)),
-		dd, workspaceID,
+		pool, deps, dd, workspaceID,
 	)
 	reassignRepo := postgres.NewPgReassignRepo(pool)
 	reassignSvc := kbapp.NewReassignService(reassignRepo)
@@ -239,7 +239,7 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 					WithVaultContext(raginfra.NewVaultRAGAdapter(deps.ragSvc, ws)).
 					WithOntologyContext(ontoBridge).
 					WithCardPolicyV2(wsapp.CardPolicyV2Check(cardPolicy, ws)),
-				dd, ws,
+				pool, deps, dd, ws,
 			)
 		},
 		KBAggregator: postgres.NewPgKBSprintAggregator(pool),

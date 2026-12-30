@@ -7,9 +7,11 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"math/rand/v2"
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,7 +21,132 @@ import (
 const (
 	defaultGeminiBaseURL = "https://generativelanguage.googleapis.com"
 	geminiMaxBatchEmbed  = 100
+	geminiMaxRetries     = 4
+	geminiBaseRetryDelay = 2 * time.Second
+	geminiMaxRetryDelay  = 90 * time.Second
 )
+
+var (
+	geminiSleepFn  = sleepWithContext
+	geminiJitterFn = defaultRetryJitter
+)
+
+func sleepWithContext(ctx context.Context, d time.Duration) error {
+	if d <= 0 {
+		return nil
+	}
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
+}
+
+func defaultRetryJitter(base time.Duration) time.Duration {
+	if base <= 0 {
+		return 0
+	}
+	maxExtra := base / 4
+	if maxExtra <= 0 {
+		return 0
+	}
+	return time.Duration(rand.Int64N(int64(maxExtra) + 1))
+}
+
+func parseGeminiRetryDelay(body []byte) (time.Duration, bool) {
+	var env struct {
+		Error struct {
+			Details []struct {
+				Type       string `json:"@type"`
+				RetryDelay string `json:"retryDelay"`
+			} `json:"details"`
+		} `json:"error"`
+	}
+	if err := json.Unmarshal(body, &env); err != nil {
+		return 0, false
+	}
+	for _, d := range env.Error.Details {
+		if strings.HasSuffix(d.Type, "RetryInfo") && strings.TrimSpace(d.RetryDelay) != "" {
+			if dur, err := time.ParseDuration(strings.TrimSpace(d.RetryDelay)); err == nil && dur > 0 {
+				return dur, true
+			}
+		}
+	}
+	return 0, false
+}
+
+func parseRetryAfterHeader(val string) (time.Duration, bool) {
+	v := strings.TrimSpace(val)
+	if v == "" {
+		return 0, false
+	}
+	if secs, err := strconv.ParseFloat(v, 64); err == nil && secs > 0 {
+		return time.Duration(secs * float64(time.Second)), true
+	}
+	if ts, err := http.ParseTime(v); err == nil {
+		if d := time.Until(ts); d > 0 {
+			return d, true
+		}
+	}
+	return 0, false
+}
+
+func computeGeminiRetryDelay(attempt int, body []byte, retryAfter string) time.Duration {
+	base := geminiBaseRetryDelay << attempt
+	if d, ok := parseGeminiRetryDelay(body); ok {
+		base = d
+	} else if d, ok := parseRetryAfterHeader(retryAfter); ok {
+		base = d
+	}
+	delay := base + geminiJitterFn(base)
+	if delay > geminiMaxRetryDelay {
+		delay = geminiMaxRetryDelay
+	}
+	return delay
+}
+
+func doGeminiEmbedHTTP(
+	ctx context.Context,
+	hc *http.Client,
+	providerName, opName, endpoint, apiKey string,
+	payload []byte,
+	maxReadBytes int64,
+) ([]byte, error) {
+	for attempt := 0; attempt <= geminiMaxRetries; attempt++ {
+		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(payload))
+		if err != nil {
+			return nil, maskSecretErr(err, apiKey)
+		}
+		httpReq.Header.Set("Content-Type", "application/json")
+		httpReq.Header.Set("x-goog-api-key", apiKey)
+
+		resp, err := hc.Do(httpReq)
+		if err != nil {
+			return nil, fmt.Errorf("provider %q %s failed: %s", providerName, opName, maskSecret(err.Error(), apiKey))
+		}
+		body, readErr := io.ReadAll(io.LimitReader(resp.Body, maxReadBytes))
+		resp.Body.Close()
+		if readErr != nil {
+			return nil, readErr
+		}
+		if resp.StatusCode >= 200 && resp.StatusCode < 300 {
+			return body, nil
+		}
+		retryable := resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode == http.StatusServiceUnavailable
+		if retryable && attempt < geminiMaxRetries {
+			delay := computeGeminiRetryDelay(attempt, body, resp.Header.Get("Retry-After"))
+			if serr := geminiSleepFn(ctx, delay); serr != nil {
+				return nil, fmt.Errorf("provider %q %s cancelled during retry backoff: %w", providerName, opName, serr)
+			}
+			continue
+		}
+		return nil, fmt.Errorf("provider %q %s HTTP %d: %s", providerName, opName, resp.StatusCode, maskSecret(strings.TrimSpace(string(body)), apiKey))
+	}
+	return nil, fmt.Errorf("provider %q %s failed after retries", providerName, opName)
+}
 
 // GeminiAPIInference calls Google Gemini's native generateContent endpoint with x-goog-api-key.
 type GeminiAPIInference struct {
@@ -246,23 +373,9 @@ func (e *GeminiAPIEmbedder) Embed(ctx context.Context, text string) ([]float32, 
 	if err != nil {
 		return nil, err
 	}
-	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
-	if err != nil {
-		return nil, maskSecretErr(err, apiKey)
-	}
-	httpReq.Header.Set("Content-Type", "application/json")
-	httpReq.Header.Set("x-goog-api-key", apiKey)
-	resp, err := e.httpClient.Do(httpReq)
-	if err != nil {
-		return nil, fmt.Errorf("provider %q embed failed: %s", e.providerName, maskSecret(err.Error(), apiKey))
-	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(io.LimitReader(resp.Body, 4*1024*1024))
+	body, err := doGeminiEmbedHTTP(ctx, e.httpClient, e.providerName, "embed", endpoint, apiKey, raw, 4*1024*1024)
 	if err != nil {
 		return nil, err
-	}
-	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-		return nil, fmt.Errorf("provider %q embed HTTP %d: %s", e.providerName, resp.StatusCode, maskSecret(strings.TrimSpace(string(body)), apiKey))
 	}
 	var out struct {
 		Embedding struct {
@@ -320,23 +433,9 @@ func (e *GeminiAPIEmbedder) EmbedBatch(ctx context.Context, texts []string) ([][
 		if err != nil {
 			return nil, err
 		}
-		httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(raw))
+		body, err := doGeminiEmbedHTTP(ctx, e.httpClient, e.providerName, "batch embed", endpoint, apiKey, raw, 16*1024*1024)
 		if err != nil {
-			return nil, maskSecretErr(err, apiKey)
-		}
-		httpReq.Header.Set("Content-Type", "application/json")
-		httpReq.Header.Set("x-goog-api-key", apiKey)
-		resp, err := e.httpClient.Do(httpReq)
-		if err != nil {
-			return nil, fmt.Errorf("provider %q batch embed failed: %s", e.providerName, maskSecret(err.Error(), apiKey))
-		}
-		body, readErr := io.ReadAll(io.LimitReader(resp.Body, 16*1024*1024))
-		resp.Body.Close()
-		if readErr != nil {
-			return nil, readErr
-		}
-		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return nil, fmt.Errorf("provider %q batch embed HTTP %d: %s", e.providerName, resp.StatusCode, maskSecret(strings.TrimSpace(string(body)), apiKey))
+			return nil, err
 		}
 		var out struct {
 			Embeddings []struct {

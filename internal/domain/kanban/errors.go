@@ -84,4 +84,9 @@ var (
 	// ErrCardNotInSprint is returned by SprintService.Swap when the card being
 	// removed is not currently assigned to the sprint the caller named.
 	ErrCardNotInSprint = errors.New("kanban: card is not assigned to this sprint")
+
+	// ErrOntologyGateBlocked is returned when moving a card to review or done while
+	// declared critical business rules or invariants remain planned, drifted, or
+	// fail conformance verification.
+	ErrOntologyGateBlocked = errors.New("kanban: ontology completeness gate blocked")
 )
