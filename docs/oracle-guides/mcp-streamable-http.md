@@ -1,7 +1,7 @@
 ---
 title: "mcp-streamable-http — Native Go Streamable HTTP MCP and API keys"
 namespace: oracle
-domain: tools
+domain: workflows
 tags: [mcp, streamable-http, api-key, tailscale, tool-policy, profiles, acp]
 related_tools: [security.api-key-create, security.api-key-list, security.api-key-revoke, ref.read, healthcheck]
 search_phrases:

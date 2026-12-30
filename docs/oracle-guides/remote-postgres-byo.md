@@ -1,6 +1,6 @@
 ---
 title: BYO Remote PostgreSQL Setup (Neon, Supabase, Aiven, Railway, Custom)
-domain: infrastructure
+domain: workflows
 keywords:
   - remote postgres
   - neon
@@ -23,7 +23,7 @@ search_phrases:
 
 Ukar requires only standard PostgreSQL with `pgvector` and `pg_trgm`. You can run locally (default) or connect multiple machines to your own remote PostgreSQL instance (Neon, Supabase, Aiven, Railway, or any custom PostgreSQL 14+ host).
 
-## Supported Presets
+## supported-presets
 
 - `local` — loopback PostgreSQL (`sslmode=disable` allowed).
 - `neon` — serverless PostgreSQL (`1 GB` free tier, auto-wake). Use pooled URL for `UKAR_PG_DSN` and unpooled URL for `UKAR_PG_DIRECT_DSN`.
@@ -32,13 +32,13 @@ Ukar requires only standard PostgreSQL with `pgvector` and `pg_trgm`. You can ru
 - `railway` — usage-based PostgreSQL with `pgvector` template.
 - `custom` — AWS RDS, Cloud SQL, Azure Flexible Server, or VPS over TLS/Tailscale.
 
-## Security Rules
+## security-rules
 
 - Remote non-loopback hosts **require TLS** (`sslmode=require` or `verify-full`). `sslmode=disable` fails closed.
 - Never write DSNs or passwords into YAML or Git. Store secrets only in `~/.ukar/env` (mode `0600`) via `ukar-cli db configure --dsn-stdin` or `--dsn-env`.
 - Schema migrations over transaction poolers (`:6543` or Neon `-pooler`) require `UKAR_PG_DIRECT_DSN`.
 
-## Autonomous Agent / CLI Workflow
+## cli-workflow
 
 ```bash
 # 1. Inspect available presets
@@ -61,7 +61,7 @@ printf '%s\n' "$REMOTE_DSN" | ./bin/ukar-cli db configure \
 ./bin/ukar-cli db validate
 ```
 
-## Optional Split DB Mode
+## split-db-mode
 
 To keep free-tier remote databases small and fast (and avoid cross-branch DomainMap collisions), set `UKAR_INDEX_PG_DSN` to a local PostgreSQL instance:
 
