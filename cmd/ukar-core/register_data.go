@@ -204,12 +204,19 @@ func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDe
 	dmRAGSearchSvc := dmapp.NewRAGSearchService(dmRAGSearchAdapter)
 	dmRAGSearchHandlers := raghttp.NewDomainMapRAGSearchHandlers(dmRAGSearchSvc)
 
-	// Oracle auto-reindex on startup (CD-650)
-	go func() {
-		if err := indexOracleGuides(ctx, deps.ragSvc, deps.logger); err != nil {
+	// CD-1066: oracle.reindex — full rebuild of oracle RAG from disk.
+	// Constructed before boot auto-reindex so startup indexing shares the same
+	// running guard as POST /tools/oracle.reindex and never overlaps it (#28).
+	oracleIndexReader := deps.oracleStore
+	oracleReindexSvc := oracleapp.NewReindexService("", oracleIndexReader, deps.ragSvc)
+	oracleReindexHandlers := oraclehttp.NewOracleReindexHandlers(oracleReindexSvc)
+	oracleReindexHandlers.RunStartup(func() error {
+		err := indexOracleGuides(ctx, deps.ragSvc, deps.logger)
+		if err != nil {
 			deps.logger.Warn("oracle auto-reindex failed", "err", err)
 		}
-	}()
+		return err
+	})
 
 	rgHandlers := raghttp.NewRAGHandlers(deps.ragSvc)
 	rgSnippetHandlers := raghttp.NewRAGSnippetHandlers().WithGroupRoots(wsapp.NewGroupRootsResolver(deps.wsRepo)).WithRefs(deps.refs)
@@ -261,14 +268,10 @@ func registerData(ctx context.Context, deps coreDeps, mux *http.ServeMux) dataDe
 	oracleScaffoldHandlers.Register(mux)
 
 	// CD-1064: oracle.health — parity check between disk guides and RAG index.
-	oracleIndexReader := deps.oracleStore
 	oracleHealthSvc := oracleapp.NewHealthService("", oracleIndexReader)
 	oracleHealthHandlers := oraclehttp.NewOracleHealthHandlers(oracleHealthSvc)
 	oracleHealthHandlers.Register(mux)
 
-	// CD-1066: oracle.reindex — full rebuild of oracle RAG from disk.
-	oracleReindexSvc := oracleapp.NewReindexService("", oracleIndexReader, deps.ragSvc)
-	oracleReindexHandlers := oraclehttp.NewOracleReindexHandlers(oracleReindexSvc)
 	oracleReindexHandlers.Register(mux)
 
 	// CD-ORACLE-COVERAGE-AUDIT / CT-ORAAUDIT-1: oracle.coverage-audit — set-diff

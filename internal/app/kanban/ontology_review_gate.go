@@ -2,16 +2,14 @@ package kbapp
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/samuraisatoshi/ukar/internal/domain/kanban"
 )
 
-// ErrOntologyGateBlocked is returned when moving a card to review or done while
-// declared critical business rules or invariants remain planned, drifted, or unverified.
-var ErrOntologyGateBlocked = errors.New("kanban: ontology completeness gate blocked")
+// ErrOntologyGateBlocked aliases kanban.ErrOntologyGateBlocked for backward compatibility.
+var ErrOntologyGateBlocked = kanban.ErrOntologyGateBlocked
 
 func (s *CardService) checkOntologyCompletenessGate(ctx context.Context, c kanban.Card) error {
 	if s.ports.OntologyGate == nil {
@@ -38,4 +36,49 @@ func (s *CardService) clearCardOntologyDrift(ctx context.Context, c kanban.Card)
 		return
 	}
 	_, _ = s.ports.OntologyGate.ClearCardDrift(ctx, s.workspace, c)
+}
+
+func (s *GovernanceService) checkOntologyReviewPreflight(ctx context.Context, c kanban.Card) *kanban.Action {
+	var blockers []string
+	if s.ontoGate != nil {
+		if missing, err := s.ontoGate.CheckCardCompleteness(ctx, s.ontoWS, c); err == nil && len(missing) > 0 {
+			blockers = append(blockers, missing...)
+		}
+	}
+	if s.ontoWorkflow != nil {
+		impact, err := s.ontoWorkflow.AnalyzeDiffGate(ctx, s.ontoWS, c)
+		if err != nil {
+			blockers = append(blockers, fmt.Sprintf("diff ontology analysis failed: %v", err))
+		} else {
+			for _, id := range impact.DriftedIDs {
+				blockers = append(blockers, id+" is drifted or unimplemented")
+			}
+			blockers = append(blockers, impact.ConformanceErrors...)
+		}
+	}
+	if len(blockers) == 0 {
+		return nil
+	}
+	return &kanban.Action{
+		Intent:      "resolve-ontology-gate",
+		ToStatus:    kanban.StatusReview,
+		Blocked:     true,
+		Description: fmt.Sprintf("%s: %s", kanban.ErrOntologyGateBlocked.Error(), strings.Join(blockers, "; ")),
+	}
+}
+
+func (s *GovernanceService) checkOntologyDonePreflight(ctx context.Context, c kanban.Card) *kanban.Action {
+	if s.ontoGate == nil {
+		return nil
+	}
+	missing, err := s.ontoGate.CheckCardCompleteness(ctx, s.ontoWS, c)
+	if err != nil || len(missing) == 0 {
+		return nil
+	}
+	return &kanban.Action{
+		Intent:      "resolve-ontology-gate",
+		ToStatus:    kanban.StatusDone,
+		Blocked:     true,
+		Description: fmt.Sprintf("%s: %s", kanban.ErrOntologyGateBlocked.Error(), strings.Join(missing, "; ")),
+	}
 }

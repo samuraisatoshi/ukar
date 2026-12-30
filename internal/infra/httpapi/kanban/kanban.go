@@ -408,7 +408,8 @@ func kanbanErr(err error) int {
 		errors.Is(err, kanban.ErrScopeDocStale),
 		errors.Is(err, kanban.ErrCardShape),
 		errors.Is(err, kanban.ErrCardInsufficient),
-		errors.Is(err, kanban.ErrCardNotInSprint):
+		errors.Is(err, kanban.ErrCardNotInSprint),
+		errors.Is(err, kanban.ErrOntologyGateBlocked):
 		return http.StatusUnprocessableEntity
 	case errors.Is(err, kanban.ErrCollision),
 		errors.Is(err, kanban.ErrCardAlreadyExists),

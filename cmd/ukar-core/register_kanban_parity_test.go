@@ -84,7 +84,7 @@ func TestApplyGovernanceParity_WiresToolIntegrityPerWorkspace(t *testing.T) {
 	}
 	gov := applyGovernanceParity(
 		kbapp.NewGovernanceService(stubCardReader{card: card}, gates, systemClock{}, nil, nil, nil),
-		dataDeps{toolIntegrity: stub},
+		nil, coreDeps{}, dataDeps{toolIntegrity: stub},
 		"secondary-ws",
 	)
 	action, err := gov.NextStep(context.Background(), card.ID)
