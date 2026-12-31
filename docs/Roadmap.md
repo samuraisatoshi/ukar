@@ -1,6 +1,6 @@
 # Roadmap
 
-Current release: **Ukar v1.19.3 — Fresh-DB Workspace Portability Fixes & Plane 2 Alignment** (`v1.19.3`).
+Current release: **Ukar v1.22.1 — Multi-Protocol AI Providers, BYO Remote PostgreSQL, and Optional MANS Sidecar** (`v1.22.1`).
 
 ## Epics
 
@@ -32,9 +32,11 @@ Current release: **Ukar v1.19.3 — Fresh-DB Workspace Portability Fixes & Plane
 | **EP-ONTO-WORKFLOW-01** | `v1.16` | Ontology-enforced deterministic workflow and zero-opt-in gates (ADR-018) | ✅ done — Multi-workspace parity, diff-scoped ontology checks, anti-self-waive `Author != Judge`, doing-card file gates, persistent mine hashes (`v1.16.1`). |
 | **EP-CORE-OPS-HARDENING-01** | `v1.17` | Core operational hardening and test determinism | ✅ done — `workspace.relocate`, stale review gate auto-resolution, daemon healthcheck probe, deterministic grooming tests. |
 | **EP-ONTO-EDGE-VERIFICATION-01** | `v1.18` | Deterministic ontology edge verification and non-regressing bootstrap | ✅ done — `ontology.edges-verify`, SHA-256 drift coverage, quarantine reject edge cascade. |
-| **EP-AI-CONFIG-01** | `v1.19` | Config-driven AI providers and fail-closed role models | ✅ done — `config/ai-providers.yaml`, zero hardcoded model literals (`no_hardcoded_models_test.go`). |
+| **EP-AI-CONFIG-01** | `v1.19–v1.20` | Config-driven AI providers, multi-protocol routing, and fail-closed role models | ✅ done — `config/ai-providers.yaml`, heterogeneous per-role routing (`v1.20.0`), zero hardcoded model literals (`no_hardcoded_models_test.go`). |
 | **EP-WS-PORTABILITY-01** | `v1.19` | Portable workspace export and zero-extract NFSv3 import via Tipiti | ✅ done — `.tipiti` streaming export, pure-Go NFSv3 client, LLM-agent install guide, fresh-DB Issue #17 fixes (`v1.19.3`). |
-| **EP-MANS-SIDECAR-EVAL-01** | `v1.20` | Evaluate optional MANS episodic memory sidecar (`mans.ukar.memory.v1`) | 🔄 in progress — Aligned with `MANS v0.14.0` Plane 2 (`127.0.0.1:8788`, `AF_UNIX`, Bearer auth, fail-open `401/405/503`). |
+| **EP-REMOTE-DB-01** | `v1.21` | BYO remote PostgreSQL (Neon, Supabase, Aiven, Railway, Custom), host path bindings, and Split DB | ✅ done — Shipped in `v1.21.0`; Gemini `gemini-embedding-001` fix in `v1.21.1`. |
+| **EP-MANS-SIDECAR-EVAL-01** | `v1.22` | Optional MANS episodic memory sidecar (`mans.ukar.memory.v1`) | ✅ done — Boot recall + bounded FIFO async hooks shipped in `v1.22.0`; `RetryInfo` backoff and `422` parity in `v1.22.1`. |
+| **EP-ORG-CHART-LANDER-01** | `v1.23` | Org-Chart swarm roles (Researcher, EM, Perf Demon, Lander), claim-first gate, and single-writer `main` landing | 🗓️ planned — Formalizes Strategy vs. Delivery tracks, claim-first gating, and serialized single-writer Lander onto `main`. |
 
 ## Foundation Phases (`v1.0`) ✅
 
