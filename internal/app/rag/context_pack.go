@@ -41,6 +41,23 @@ type PackEpisodicReader interface {
 	LoadEpisodicPackItems(ctx context.Context, workspaceID, query string, maxTokens int) ([]domrag.PackItem, error)
 }
 
+// EpisodicPackQuery carries optional topic, peer consult, and precheck controls.
+type EpisodicPackQuery struct {
+	WorkspaceID     string
+	CardID          string
+	Topic           string
+	Query           string
+	Consult         []string
+	MaxTokens       int
+	IncludePrecheck bool
+}
+
+// PackEpisodicRichReader is an optional extension of PackEpisodicReader supporting
+// canonical topics, explicit read-only peer consultations, and risk prechecks.
+type PackEpisodicRichReader interface {
+	LoadEpisodicPackRich(ctx context.Context, q EpisodicPackQuery) ([]domrag.PackItem, *domrag.PackPrecheck, error)
+}
+
 // ContextPackPorts groups the minimal ports required by ContextPackService.
 type ContextPackPorts struct {
 	Cards     PackCardReader
@@ -61,8 +78,8 @@ func NewContextPackService(ports ContextPackPorts) *ContextPackService {
 	return &ContextPackService{ports: ports}
 }
 
-// Assemble gathers context across card, ontology, blast radius, KB, and federated search,
-// isolating any partial backend error inside Warnings.
+// Assemble gathers context across card, ontology, blast radius, KB, federated search,
+// and optional episodic memory, isolating any partial backend error inside Warnings.
 func (s *ContextPackService) Assemble(ctx context.Context, req domrag.ContextPackRequest) (domrag.ContextPack, error) {
 	ws := strings.TrimSpace(req.WorkspaceID)
 	if ws == "" {
@@ -77,6 +94,7 @@ func (s *ContextPackService) Assemble(ctx context.Context, req domrag.ContextPac
 	}
 
 	var candidates []domrag.PackItem
+	var cardItems []domrag.PackItem
 	warn := func(source string, err error) {
 		if err != nil {
 			pack.Warnings = append(pack.Warnings, source+": "+err.Error())
@@ -86,6 +104,7 @@ func (s *ContextPackService) Assemble(ctx context.Context, req domrag.ContextPac
 	if req.CardID != "" && s.ports.Cards != nil {
 		items, err := s.ports.Cards.LoadCardPackItems(ctx, ws, req.CardID)
 		warn("cards", err)
+		cardItems = items
 		candidates = append(candidates, items...)
 	}
 
@@ -114,6 +133,9 @@ func (s *ContextPackService) Assemble(ctx context.Context, req domrag.ContextPac
 	}
 
 	kbQuery := strings.TrimSpace(req.Query)
+	if kbQuery == "" && len(cardItems) > 0 {
+		kbQuery = deriveQueryFromCardItems(cardItems)
+	}
 	if kbQuery == "" {
 		kbQuery = target
 	}
@@ -127,13 +149,31 @@ func (s *ContextPackService) Assemble(ctx context.Context, req domrag.ContextPac
 		warn("knowledge", err)
 		candidates = append(candidates, items...)
 	}
-	if kbQuery != "" && s.ports.Episodic != nil {
+	if (kbQuery != "" || strings.TrimSpace(req.Topic) != "" || len(req.Consult) > 0) && s.ports.Episodic != nil {
 		epCtx, cancel := context.WithTimeout(ctx, defaultEpisodicPackTimeout)
-		items, err := s.ports.Episodic.LoadEpisodicPackItems(epCtx, ws, kbQuery, budget)
+		var (
+			items    []domrag.PackItem
+			precheck *domrag.PackPrecheck
+			err      error
+		)
+		if rich, ok := s.ports.Episodic.(PackEpisodicRichReader); ok {
+			items, precheck, err = rich.LoadEpisodicPackRich(epCtx, EpisodicPackQuery{
+				WorkspaceID:     ws,
+				CardID:          strings.TrimSpace(req.CardID),
+				Topic:           strings.TrimSpace(req.Topic),
+				Query:           kbQuery,
+				Consult:         req.Consult,
+				MaxTokens:       budget,
+				IncludePrecheck: req.IncludePrecheck,
+			})
+		} else {
+			items, err = s.ports.Episodic.LoadEpisodicPackItems(epCtx, ws, kbQuery, budget)
+		}
 		cancel()
 		warn("episodic", err)
 		if err == nil {
 			candidates = append(candidates, items...)
+			pack.Precheck = precheck
 		}
 	}
 
@@ -145,6 +185,23 @@ func (s *ContextPackService) Assemble(ctx context.Context, req domrag.ContextPac
 	return pack, nil
 }
 
+func deriveQueryFromCardItems(items []domrag.PackItem) string {
+	for _, it := range items {
+		t := strings.TrimSpace(it.Title)
+		if t != "" {
+			return t
+		}
+		c := strings.TrimSpace(it.Content)
+		if c != "" {
+			if len(c) > 200 {
+				return c[:200]
+			}
+			return c
+		}
+	}
+	return ""
+}
+
 func resolvePackTarget(req domrag.ContextPackRequest) string {
 	switch {
 	case strings.TrimSpace(req.CardID) != "":
@@ -153,6 +210,8 @@ func resolvePackTarget(req domrag.ContextPackRequest) string {
 		return strings.TrimSpace(req.Symbol)
 	case strings.TrimSpace(req.ProblemID) != "":
 		return strings.TrimSpace(req.ProblemID)
+	case strings.TrimSpace(req.Topic) != "":
+		return strings.TrimSpace(req.Topic)
 	default:
 		return strings.TrimSpace(req.Query)
 	}

@@ -27,14 +27,17 @@ export function registerContextPackTools(server: McpServer, client: CoreClient):
     "context.pack",
     {
       description:
-        "Assemble context for a card, symbol, problem, or query in one call. " +
-        "Returns objectives, problems, rules, decisions, code, blast radius, and KB lessons within max_tokens.",
+        "Assemble context for a card, symbol, problem, topic, or query in one call. " +
+        "Returns rules, decisions, code, blast radius, KB lessons, episodic memory, peer hits, and optional precheck within max_tokens.",
       inputSchema: {
         workspace_id: z.string().optional().describe("Target workspace identifier"),
         card_id: z.string().optional().describe("Target Kanban card ID"),
         symbol: z.string().optional().describe("Target code entity FQN"),
         problem_id: z.string().optional().describe("Target ontology problem ID"),
+        topic: z.string().optional().describe("Canonical low-entropy topic slug for episodic recall"),
         query: z.string().optional().describe("Optional search query text"),
+        consult: z.array(z.string()).max(4).optional().describe("Explicit read-only peer workspace slugs (max 4)"),
+        include_precheck: z.boolean().optional().describe("Include optional episodic risk precheck verdict"),
         max_tokens: z.number().int().positive().optional().describe("Maximum response token budget"),
         include_blast_radius: z.boolean().optional().describe("Include dependent code entities"),
       },

@@ -19,8 +19,15 @@ type FailedAttemptService struct {
 	sessions    ctxdomain.SessionRepository
 	checkpoints ctxdomain.CheckpointRepository
 	notes       ctxdomain.NoteRepository
-	knowledge   DomainKnowledgeProvider
-	onRecord    func(context.Context, ctxdomain.AttemptRecordResult)
+	knowledge         DomainKnowledgeProvider
+	episodicKnowledge DomainKnowledgeProvider
+	onRecord          func(context.Context, ctxdomain.AttemptRecordResult)
+}
+
+// WithEpisodicKnowledge attaches an optional episodic memory provider for compact resume packets.
+func (s *FailedAttemptService) WithEpisodicKnowledge(p DomainKnowledgeProvider) *FailedAttemptService {
+	s.episodicKnowledge = p
+	return s
 }
 
 // WithDomainKnowledge attaches an optional ontology knowledge provider for compact resume packets.
@@ -174,9 +181,17 @@ func (s *FailedAttemptService) BuildCompactResume(ctx context.Context, in Compac
 	if s.knowledge != nil {
 		lines := s.knowledge.BriefLines(ctx, ws, strings.TrimSpace(in.CardID), 4)
 		if len(lines) > 0 {
-			pkt.DomainKnowledge = lines
-			pkt = ctxdomain.ApplyCompactResumeBudget(pkt)
+			pkt.DomainKnowledge = append(pkt.DomainKnowledge, lines...)
 		}
+	}
+	if s.episodicKnowledge != nil {
+		lines := s.episodicKnowledge.BriefLines(ctx, ws, strings.TrimSpace(in.CardID), 2)
+		if len(lines) > 0 {
+			pkt.DomainKnowledge = append(pkt.DomainKnowledge, lines...)
+		}
+	}
+	if len(pkt.DomainKnowledge) > 0 {
+		pkt = ctxdomain.ApplyCompactResumeBudget(pkt)
 	}
 	return pkt, nil
 }

@@ -34,7 +34,7 @@ plugins:
     required_features:
       - episodic_memory
       - mans.ukar.memory.v1
-    install_hint: "Install MANS >= 0.14.0 Plane 2 (--partner-memory-only on 127.0.0.1:8788 or ~/.mans/run/partner-memory.sock) or set UKAR_MANS_UNIX_SOCK / UKAR_MANS_HTTP_URL / UKAR_MANS_MCP_CMD (optional; Ukar runs fully standalone without it)"
+    install_hint: "Install MANS >= 0.15.0 Agent VM (mans-node bridge-stdio/memoryd with mans_precheck and mans_quarantine_review) or Plane 2 (--partner-memory-only on 127.0.0.1:8788 or ~/.mans/run/partner-memory.sock); optional, Ukar runs fully standalone without it"
     default_http_url: "http://127.0.0.1:8788"
     contract_ids:
       - MANS/contracts/mans-ukar-memory-v1.md

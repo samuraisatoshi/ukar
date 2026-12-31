@@ -34,3 +34,4 @@ Rules:
 - Do not bypass Kanban or gate requirements.
 - **PR target policy**: swarm agents must create PRs to `staging` only, never directly to `main`. Set `azure-sync.prTargetPolicy: staging-only` in `config/ukar.yaml` to enforce this automatically. Only a release agent or a human merges `staging → main`.
 - **Max open PRs**: the default limit is 1 active PR per target branch (`azure-sync.maxOpenPrsPerTarget: 1`). Merge or abandon open PRs before you create new ones, to prevent merge conflict accumulation.
+- **Collective episodic memory (when MANS is enabled)**: call `context_pack` with `include_precheck: true` (or `episodic_precheck`) before starting workers, pass the canonical topic and idempotency prefix in each teammate prompt, record failed attempts with exact technical tokens first, and triage quarantined worker completions with `episodic_quarantine-review` before merging.

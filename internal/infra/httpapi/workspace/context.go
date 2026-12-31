@@ -32,7 +32,13 @@ type ContextHandlers struct {
 	failedAttempts *appctx.FailedAttemptService // optional; nil = 503 on anti-loop endpoints
 	tipLoader      sessionContextLoader         // optional; nil = no tip context injected
 	kbLoader       sessionContextLoader         // optional; nil = no kb context injected
-	kbPriors       kbPriorsLoader               // optional; nil = no KB priors on session start
+	kbPriors       kbPriorsLoader                                        // optional; nil = no KB priors on session start
+	episodicBrief  func(ctx context.Context, ws, cardID, query string) any // optional; nil = no episodic briefing
+}
+
+// WithEpisodicBrief attaches an optional fail-open episodic briefing loader for session start.
+func WithEpisodicBrief(fn func(ctx context.Context, ws, cardID, query string) any) func(*ContextHandlers) {
+	return func(h *ContextHandlers) { h.episodicBrief = fn }
 }
 
 // NewContextHandlers constructs ContextHandlers. Pass WithTipLoader and
@@ -112,15 +118,16 @@ func (h *ContextHandlers) handleSessionStart(w http.ResponseWriter, r *http.Requ
 		writeError(w, contextErr(err), err.Error())
 		return
 	}
-	if h.tipLoader == nil && h.kbLoader == nil && h.kbPriors == nil {
+	if h.tipLoader == nil && h.kbLoader == nil && h.kbPriors == nil && h.episodicBrief == nil {
 		writeJSON(w, http.StatusOK, sess)
 		return
 	}
 	type sessionResp struct {
 		*ctxdomain.Session
-		TipContext string          `json:"tip_context,omitempty"`
-		KBContext  string          `json:"kb_context,omitempty"`
-		KBPriors   []kbapp.KBPrior `json:"kb_priors,omitempty"`
+		TipContext     string          `json:"tip_context,omitempty"`
+		KBContext      string          `json:"kb_context,omitempty"`
+		KBPriors       []kbapp.KBPrior `json:"kb_priors,omitempty"`
+		EpisodicMemory any             `json:"episodic_memory,omitempty"`
 	}
 	resp := sessionResp{Session: &sess}
 	if h.tipLoader != nil {
@@ -154,6 +161,13 @@ func (h *ContextHandlers) handleSessionStart(w http.ResponseWriter, r *http.Requ
 		case <-time.After(200 * time.Millisecond):
 			// timeout — omit kb_priors silently
 		}
+	}
+	if h.episodicBrief != nil {
+		q := buildKBQuery(req.CardTitle, req.CardDescription)
+		if q == "" {
+			q = req.Purpose
+		}
+		resp.EpisodicMemory = h.episodicBrief(r.Context(), req.WorkspaceID, req.CardID, q)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }

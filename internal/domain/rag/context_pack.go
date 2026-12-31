@@ -14,19 +14,31 @@ const (
 
 // ContextPackRequest selects the target artifact and token budget for context assembly.
 type ContextPackRequest struct {
-	WorkspaceID        string `json:"workspace_id"`
-	CardID             string `json:"card_id,omitempty"`
-	Symbol             string `json:"symbol,omitempty"`
-	ProblemID          string `json:"problem_id,omitempty"`
-	Query              string `json:"query,omitempty"`
-	MaxTokens          int    `json:"max_tokens,omitempty"`
-	IncludeBlastRadius bool   `json:"include_blast_radius,omitempty"`
+	WorkspaceID        string   `json:"workspace_id"`
+	CardID             string   `json:"card_id,omitempty"`
+	Symbol             string   `json:"symbol,omitempty"`
+	ProblemID          string   `json:"problem_id,omitempty"`
+	Topic              string   `json:"topic,omitempty"`
+	Query              string   `json:"query,omitempty"`
+	Consult            []string `json:"consult,omitempty"`
+	IncludePrecheck    bool     `json:"include_precheck,omitempty"`
+	MaxTokens          int      `json:"max_tokens,omitempty"`
+	IncludeBlastRadius bool     `json:"include_blast_radius,omitempty"`
+}
+
+// PackPrecheck summarizes an optional episodic risk precheck for a ContextPack.
+type PackPrecheck struct {
+	Verdict    string   `json:"verdict"`
+	RiskBP     int      `json:"risk_bp"`
+	JEPALoaded int      `json:"jepa_loaded,omitempty"`
+	Antigens   []string `json:"antigens,omitempty"`
+	Source     string   `json:"source,omitempty"`
 }
 
 // PackItem is a single prioritized evidence entry eligible for inclusion in a ContextPack.
 type PackItem struct {
 	ID          string `json:"id"`
-	Category    string `json:"category"` // objective, problem, business_rule, invariant, decision, code_entity, blast_radius, kb_lesson
+	Category    string `json:"category"` // objective, problem, business_rule, invariant, decision, code_entity, blast_radius, kb_lesson, episodic_antipattern, episodic_resident, episodic_lesson, episodic_peer
 	Title       string `json:"title,omitempty"`
 	Content     string `json:"content"`
 	EvidenceRef string `json:"evidence_ref,omitempty"`
@@ -36,20 +48,25 @@ type PackItem struct {
 
 // ContextPack is the categorized, strictly budgeted response of context.pack.
 type ContextPack struct {
-	WorkspaceID   string     `json:"workspace_id"`
-	Target        string     `json:"target"`
-	Objectives    []PackItem `json:"objectives,omitempty"`
-	Problems      []PackItem `json:"problems,omitempty"`
-	BusinessRules []PackItem `json:"business_rules,omitempty"`
-	Decisions     []PackItem `json:"decisions,omitempty"`
-	CodeEntities  []PackItem `json:"code_entities,omitempty"`
-	BlastRadius   []PackItem `json:"blast_radius,omitempty"`
-	KBLessons     []PackItem `json:"kb_lessons,omitempty"`
-	TotalTokens   int        `json:"total_tokens"`
-	BudgetTokens  int        `json:"budget_tokens"`
-	TrimmedCount  int        `json:"trimmed_count"`
-	Refs          []string   `json:"refs,omitempty"`
-	Warnings      []string   `json:"warnings,omitempty"`
+	WorkspaceID       string        `json:"workspace_id"`
+	Target            string        `json:"target"`
+	Objectives        []PackItem    `json:"objectives,omitempty"`
+	Problems          []PackItem    `json:"problems,omitempty"`
+	BusinessRules     []PackItem    `json:"business_rules,omitempty"`
+	Decisions         []PackItem    `json:"decisions,omitempty"`
+	CodeEntities      []PackItem    `json:"code_entities,omitempty"`
+	BlastRadius       []PackItem    `json:"blast_radius,omitempty"`
+	KBLessons         []PackItem    `json:"kb_lessons,omitempty"`
+	EpisodicAntigens  []PackItem    `json:"episodic_antigens,omitempty"`
+	ResidentMemory    []PackItem    `json:"resident_memory,omitempty"`
+	EpisodicLessons   []PackItem    `json:"episodic_lessons,omitempty"`
+	PeerConsultations []PackItem    `json:"peer_consultations,omitempty"`
+	Precheck          *PackPrecheck `json:"precheck,omitempty"`
+	TotalTokens       int           `json:"total_tokens"`
+	BudgetTokens      int           `json:"budget_tokens"`
+	TrimmedCount      int           `json:"trimmed_count"`
+	Refs              []string      `json:"refs,omitempty"`
+	Warnings          []string      `json:"warnings,omitempty"`
 }
 
 // NormalizeContextPackBudget clamps budget into [1, MaxContextPackTokens].
@@ -84,7 +101,6 @@ func AssembleBudgetedPack(items []PackItem, budget int) (kept []PackItem, trimme
 		return nil, 0, 0, nil
 	}
 
-	// Deduplicate by ID, keeping highest priority entry (tie-break: shorter ID/first seen).
 	dedup := make(map[string]PackItem, len(items))
 	for _, it := range items {
 		id := strings.TrimSpace(it.ID)
@@ -145,6 +161,14 @@ func (p *ContextPack) AssignPackItems(items []PackItem) {
 			p.CodeEntities = append(p.CodeEntities, it)
 		case "blast_radius":
 			p.BlastRadius = append(p.BlastRadius, it)
+		case "episodic_antipattern":
+			p.EpisodicAntigens = append(p.EpisodicAntigens, it)
+		case "episodic_resident":
+			p.ResidentMemory = append(p.ResidentMemory, it)
+		case "episodic_lesson":
+			p.EpisodicLessons = append(p.EpisodicLessons, it)
+		case "episodic_peer":
+			p.PeerConsultations = append(p.PeerConsultations, it)
 		default:
 			p.KBLessons = append(p.KBLessons, it)
 		}

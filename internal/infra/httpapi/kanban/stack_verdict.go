@@ -21,7 +21,14 @@ type StackVerdictRunner interface {
 
 // StackVerdictHandlers exposes POST /tools/kanban.patch-verdict-record and /tools/kanban.stack-verify.
 type StackVerdictHandlers struct {
-	svc StackVerdictRunner
+	svc       StackVerdictRunner
+	onVerdict func(ctx context.Context, wsID string, v kanban.StackVerdict)
+}
+
+// WithOnVerdict attaches an optional callback invoked after a verdict is persisted.
+func (h *StackVerdictHandlers) WithOnVerdict(fn func(ctx context.Context, wsID string, v kanban.StackVerdict)) *StackVerdictHandlers {
+	h.onVerdict = fn
+	return h
 }
 
 // NewStackVerdictHandlers constructs StackVerdictHandlers backed by svc.
@@ -81,6 +88,9 @@ func (h *StackVerdictHandlers) handleRecord(w http.ResponseWriter, r *http.Reque
 		}
 		httputil.WriteError(w, status, err.Error())
 		return
+	}
+	if h.onVerdict != nil {
+		h.onVerdict(r.Context(), ws, saved)
 	}
 	httputil.WriteJSON(w, http.StatusOK, map[string]any{
 		"ack":      true,

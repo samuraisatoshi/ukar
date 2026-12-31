@@ -55,6 +55,12 @@ Run sidetask-list with category operational first. Check the failure analysis of
 Then run sidetask-create, do the work, and run sidetask-close with the actual outcome.
 Never load the full history at session start. Query by intent, when you need it.
 
+## Collective episodic memory (optional MANS sidecar)
+When MANS is enabled, follow the loop `context_pack` (with `include_precheck: true`) -> `episodic_precheck` -> act -> `context_failed-attempt-record` -> `episodic_quarantine-review`.
+Start failed-attempt notes with exact symbols, flags, or error strings because MANS recall matches lexical tokens.
+Stage unverified worker claims as quarantined; only measured, validated evidence promotes to observed facts.
+Never put dynamic memory text into static system prompts. Keep it in tool outputs and initial task messages to protect KV caches.
+
 ## Stale manifests
 Retire a stale service with deploy_manifest-retire. Give a reason, and run dry_run first.
 Never remove only the graph entity of a stale service. The derivation makes it again while the manifest exists.

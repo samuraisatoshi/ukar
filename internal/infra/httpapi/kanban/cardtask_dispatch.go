@@ -45,6 +45,13 @@ type CardTaskDispatchHandlers struct {
 	bootWorkspaceID string
 	recorder        envregistry.Recorder
 	authorizer      WorkspaceAuthorizer
+	episodicBrief   func(ctx context.Context, ws, cardID, summary string) string
+}
+
+// WithEpisodicBrief attaches an optional fail-open episodic briefing loader for teammate prompts.
+func (h *CardTaskDispatchHandlers) WithEpisodicBrief(fn func(ctx context.Context, ws, cardID, summary string) string) *CardTaskDispatchHandlers {
+	h.episodicBrief = fn
+	return h
 }
 
 // SetRecorder wires the durable environment registry (CD-1259, EP-121 W7) so a
@@ -160,6 +167,11 @@ func (h *CardTaskDispatchHandlers) handleDispatch(w http.ResponseWriter, r *http
 	}
 
 	svc := ctapp.NewDispatchService(h.repoFor(target), h.selectorFor(repoRoot))
+	if h.episodicBrief != nil {
+		svc = svc.WithEpisodicBrief(func(ctx context.Context, cardID, summary string) string {
+			return h.episodicBrief(ctx, target, cardID, summary)
+		})
+	}
 
 	result, dispatchErr := svc.Dispatch(r.Context(), req.ID)
 	if dispatchErr != nil {

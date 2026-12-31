@@ -95,25 +95,38 @@ type LymphaticMarker struct {
 	Kind            string `json:"kind,omitempty"`
 	Specialty       string `json:"specialty,omitempty"`
 	PositivePattern string `json:"positive_pattern_id,omitempty"`
-	Summary         string `json:"solution_summary,omitempty"`
+	Summary         string `json:"summary,omitempty"`
+	SolutionSummary string `json:"solution_summary,omitempty"`
+}
+
+// PeerConsultation captures an explicit read-only peer workspace hit on episode_recall.
+type PeerConsultation struct {
+	Workspace string `json:"workspace,omitempty"`
+	EpisodeID int64  `json:"episode_id,omitempty"`
+	Topic     string `json:"topic,omitempty"`
+	Kind      string `json:"kind,omitempty"`
+	Outcome   string `json:"outcome,omitempty"`
+	Summary   string `json:"summary,omitempty"`
+	Note      string `json:"note,omitempty"`
 }
 
 // EpisodeRecallResponse mirrors the structured result of op="episode_recall".
 type EpisodeRecallResponse struct {
-	OK               bool              `json:"ok"`
-	ContractID       string            `json:"contract_id"`
-	ContractVersion  string            `json:"contract_version"`
-	Op               string            `json:"op"`
-	CorrelationID    string            `json:"correlation_id"`
-	Workspace        string            `json:"workspace,omitempty"`
-	Episodes         []EpisodicHit     `json:"episodes,omitempty"`
-	AntiPatterns     []EpisodicHit     `json:"anti_patterns,omitempty"`
-	LymphaticMarkers []LymphaticMarker `json:"lymphatic_markers,omitempty"`
-	ResidentBlock    string            `json:"resident_block,omitempty"`
-	Total            int               `json:"total"`
-	Truncated        bool              `json:"truncated,omitempty"`
-	Error            string            `json:"error,omitempty"`
-	Code             int               `json:"code,omitempty"`
+	OK                bool               `json:"ok"`
+	ContractID        string             `json:"contract_id"`
+	ContractVersion   string             `json:"contract_version"`
+	Op                string             `json:"op"`
+	CorrelationID     string             `json:"correlation_id"`
+	Workspace         string             `json:"workspace,omitempty"`
+	Episodes          []EpisodicHit      `json:"episodes,omitempty"`
+	AntiPatterns      []EpisodicHit      `json:"anti_patterns,omitempty"`
+	LymphaticMarkers  []LymphaticMarker  `json:"lymphatic_markers,omitempty"`
+	PeerConsultations []PeerConsultation `json:"peer_consultations,omitempty"`
+	ResidentBlock     string             `json:"resident_block,omitempty"`
+	Total             int                `json:"total"`
+	Truncated         bool               `json:"truncated,omitempty"`
+	Error             string             `json:"error,omitempty"`
+	Code              int                `json:"code,omitempty"`
 }
 
 // SegmentRecordRequest mirrors op="segment_record" of mans.ukar.memory v1.0.
@@ -323,6 +336,13 @@ func ValidateSegmentRecordRequest(req SegmentRecordRequest) error {
 	}
 	if err := validateID("antigen_id", req.AntigenID, false); err != nil {
 		return err
+	}
+	if req.Kind != "" {
+		switch req.Kind {
+		case "decision", "lesson", "problem", "failed_attempt", "working_solution", "result":
+		default:
+			return fmt.Errorf("%w: invalid segment kind %q", ErrInvalidContractRequest, req.Kind)
+		}
 	}
 	if req.DurationSec < 0 || req.DurationSec > 86400 {
 		return fmt.Errorf("%w: duration_sec out of range", ErrInvalidContractRequest)

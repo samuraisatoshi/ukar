@@ -1,6 +1,7 @@
 package kbhttp
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ type SwarmJSONHandlers struct {
 	proj           *swarmapp.SwarmProjection
 	finisher       *swarmapp.RunFinisher
 	workerContract string
+	episodicBrief  func(ctx context.Context, ws, cardTaskID, branch string) string
 }
 
 // NewSwarmJSONHandlers wires the handlers to their service and projection.
@@ -32,6 +34,12 @@ func NewSwarmJSONHandlers(svc *swarmapp.SwarmService, proj *swarmapp.SwarmProjec
 // WithWorkerContract injects the immutable worker contract header prepended to native worker briefs.
 func (h *SwarmJSONHandlers) WithWorkerContract(header string) *SwarmJSONHandlers {
 	h.workerContract = header
+	return h
+}
+
+// WithEpisodicBrief attaches an optional fail-open episodic briefing loader for native worker briefs.
+func (h *SwarmJSONHandlers) WithEpisodicBrief(fn func(ctx context.Context, ws, cardTaskID, branch string) string) *SwarmJSONHandlers {
+	h.episodicBrief = fn
 	return h
 }
 
@@ -126,7 +134,15 @@ func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) 
 		out["sessionId"] = res.SessionID
 	}
 	if res.Runtime == swarm.RuntimeNative {
-		out["workerBrief"] = buildNativeWorkerBrief(h.workerContract, res, req.CardTaskID, req.AgentID)
+		extra := ""
+		if h.episodicBrief != nil {
+			extra = h.episodicBrief(r.Context(), wsID, req.CardTaskID, req.Branch)
+		}
+		brief := buildNativeWorkerBrief(h.workerContract, res, req.CardTaskID, req.AgentID)
+		if extra != "" {
+			brief = brief + "\n" + extra
+		}
+		out["workerBrief"] = brief
 	}
 	httputil.WriteJSON(w, http.StatusOK, out)
 }

@@ -76,8 +76,9 @@ func startFakeMansServer(t *testing.T, recallDelay time.Duration) (*httptest.Ser
 					WorkingSolution: "Use gemini-embedding-001 with outputDimensionality=768",
 				}},
 				LymphaticMarkers: []domainext.LymphaticMarker{
-					{ID: "lm-1", AntigenID: "ag-active", Status: "active", Summary: "Do not loop embedContent"},
-					{ID: "lm-2", AntigenID: "ag-done", Status: "resolved", Summary: "Already resolved"},
+					{ID: "lm-1", AntigenID: "ag-active", Kind: "UNRESOLVED_ANTIGEN", Status: "active", Summary: "Do not loop embedContent"},
+					{ID: "lm-pos", Kind: "POSITIVE_PATTERN", Specialty: "gemini-embed", Summary: "Batch embed at 100 items"},
+					{ID: "lm-2", AntigenID: "ag-done", Kind: "UNRESOLVED_ANTIGEN", Status: "resolved", Summary: "Already resolved"},
 				},
 				Episodes: []domainext.EpisodicHit{{
 					EpisodeID:       42,
@@ -149,12 +150,12 @@ func TestMansRuntime_ContextPackRecallAndFailOpen(t *testing.T) {
 	if len(pack.Warnings) != 0 {
 		t.Fatalf("expected no warnings on healthy MANS, got %v", pack.Warnings)
 	}
-	if len(pack.KBLessons) < 4 {
-		t.Fatalf("expected anti-pattern + active antigen + resident + episode in KBLessons, got %d", len(pack.KBLessons))
+	if len(pack.EpisodicAntigens) < 2 || len(pack.ResidentMemory) != 1 || len(pack.EpisodicLessons) < 2 {
+		t.Fatalf("expected separated episodic fields, got antigens=%d resident=%d lessons=%d", len(pack.EpisodicAntigens), len(pack.ResidentMemory), len(pack.EpisodicLessons))
 	}
-	for _, it := range pack.KBLessons {
-		if strings.Contains(it.ID, "ag-done") {
-			t.Fatalf("resolved lymphatic marker must not be injected: %+v", it)
+	for _, it := range pack.EpisodicAntigens {
+		if strings.Contains(it.ID, "ag-done") || strings.Contains(it.ID, "lm-pos") {
+			t.Fatalf("resolved or positive marker must not be in EpisodicAntigens: %+v", it)
 		}
 	}
 	mu.Lock()

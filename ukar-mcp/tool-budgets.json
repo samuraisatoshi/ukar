@@ -942,6 +942,14 @@
       "class": "get",
       "tokens": 300
     },
+    "episodic_precheck": {
+      "class": "get",
+      "tokens": 300
+    },
+    "episodic_quarantine-review": {
+      "class": "exec",
+      "tokens": 1500
+    },
     "event-workflow_diff": {
       "class": "get",
       "tokens": 300

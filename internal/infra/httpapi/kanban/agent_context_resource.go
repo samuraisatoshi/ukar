@@ -23,11 +23,18 @@ type AgentContextResourceHandlers struct {
 	authorizer      WorkspaceAuthorizer
 	canonicalWS     func(ctx context.Context, raw string) string
 	workerContract  string
+	episodicBrief   func(ctx context.Context, ws, kind, id string) any
 }
 
 // WithWorkerContract injects the immutable worker-contract header from the composition root.
 func (h *AgentContextResourceHandlers) WithWorkerContract(header string) *AgentContextResourceHandlers {
 	h.workerContract = header
+	return h
+}
+
+// WithEpisodicBrief attaches an optional fail-open episodic briefing loader for agent-context responses.
+func (h *AgentContextResourceHandlers) WithEpisodicBrief(fn func(ctx context.Context, ws, kind, id string) any) *AgentContextResourceHandlers {
+	h.episodicBrief = fn
 	return h
 }
 
@@ -87,6 +94,7 @@ type agentContextResolveResp struct {
 	WorkerContract string      `json:"worker_contract"`
 	Profile        interface{} `json:"profile"`
 	Artifacts      []string    `json:"artifacts"`
+	EpisodicMemory any         `json:"episodic_memory,omitempty"`
 }
 
 func (h *AgentContextResourceHandlers) handleResolve(w http.ResponseWriter, r *http.Request) {
@@ -133,7 +141,11 @@ func (h *AgentContextResourceHandlers) handleResolve(w http.ResponseWriter, r *h
 			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		httputil.WriteJSON(w, http.StatusOK, agentContextResolveResp{Kind: "epic", WorkerContract: h.workerContract, Profile: profile, Artifacts: []string{}})
+		var ep any
+		if h.episodicBrief != nil {
+			ep = h.episodicBrief(r.Context(), target, "epic", req.EpicID)
+		}
+		httputil.WriteJSON(w, http.StatusOK, agentContextResolveResp{Kind: "epic", WorkerContract: h.workerContract, Profile: profile, Artifacts: []string{}, EpisodicMemory: ep})
 	case "card":
 		if req.CardID == "" {
 			httputil.WriteError(w, http.StatusBadRequest, "card_id is required for kind=card")
@@ -149,7 +161,11 @@ func (h *AgentContextResourceHandlers) handleResolve(w http.ResponseWriter, r *h
 			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 			return
 		}
-		httputil.WriteJSON(w, http.StatusOK, agentContextResolveResp{Kind: "card", WorkerContract: h.workerContract, Profile: profile, Artifacts: artifacts})
+		var ep any
+		if h.episodicBrief != nil {
+			ep = h.episodicBrief(r.Context(), target, "card", req.CardID)
+		}
+		httputil.WriteJSON(w, http.StatusOK, agentContextResolveResp{Kind: "card", WorkerContract: h.workerContract, Profile: profile, Artifacts: artifacts, EpisodicMemory: ep})
 	default:
 		httputil.WriteError(w, http.StatusBadRequest, fmt.Sprintf("kind must be %q or %q, got %q", "epic", "card", req.Kind))
 	}

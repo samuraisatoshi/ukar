@@ -32,9 +32,16 @@ type DispatchResult struct {
 // DispatchService provisions an isolated environment and builds a minimal
 // context prompt for a teammate, then marks the CardTask as doing (RF-16).
 type DispatchService struct {
-	repo     domain.CardTaskRepository
-	selector EnvSelector
-	clock    func() time.Time
+	repo          domain.CardTaskRepository
+	selector      EnvSelector
+	clock         func() time.Time
+	episodicBrief func(ctx context.Context, cardID, summary string) string
+}
+
+// WithEpisodicBrief attaches an optional fail-open episodic memory briefing loader for teammate prompts.
+func (s *DispatchService) WithEpisodicBrief(fn func(ctx context.Context, cardID, summary string) string) *DispatchService {
+	s.episodicBrief = fn
+	return s
 }
 
 // NewDispatchService constructs the service.
@@ -63,6 +70,11 @@ func (s *DispatchService) Dispatch(ctx context.Context, taskID string) (Dispatch
 	}
 
 	prompt := buildTeammatePrompt(task.Contract, h)
+	if s.episodicBrief != nil {
+		if extra := s.episodicBrief(ctx, task.CardID, task.Contract.CardSummary); extra != "" {
+			prompt = prompt + "\n" + extra
+		}
+	}
 
 	if err := task.Transition(domain.StatusDoing); err != nil {
 		return DispatchResult{}, fmt.Errorf("dispatch: transition: %w", err)

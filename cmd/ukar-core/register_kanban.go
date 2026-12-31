@@ -323,7 +323,12 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 		return ctapp.NewSynthesizeService(cardTaskRepoFor(ws), llm)
 	}
 	cardTaskValidateHandlers := kbhttp.NewCardTaskValidateHandlers(cardsReaderFactory, cardTaskRepoFor).
-		WithSynthesis(synthesizeFor)
+		WithSynthesis(synthesizeFor).
+		WithOnValidate(func(_ context.Context, wsID, taskID, cardID, topicHint string, approved bool, report string) {
+			if deps.mans != nil {
+				deps.mans.EnqueueTaskValidate(wsID, taskID, cardID, topicHint, approved, report, 0)
+			}
+		})
 
 	// Swarm — shares WorktreeProvisioningService (and its baseDir default,
 	// worktree.DefaultBaseDir) with worktree.manage and cardtask.dispatch so
@@ -373,12 +378,23 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 		WithBackendSupervisor(swarmRouter).
 		WithRuntimeRouter(swarmRouter).
 		WithLocalSemaphore(swarmLocalSem).
-		WithWorkerSessions(deps.swarmCtx, swarmRouter, swarmRegistry, deps.swarmWorkerTimeout)
+		WithWorkerSessions(deps.swarmCtx, swarmRouter, swarmRegistry, deps.swarmWorkerTimeout).
+		WithOnWorkerEnd(func(_ context.Context, runID, workerID, cardRef string, failed bool, reason string) {
+			if deps.mans == nil {
+				return
+			}
+			if failed {
+				deps.mans.EnqueueSwarmFail(workspaceID, runID, workerID, cardRef, reason, 0)
+			} else {
+				deps.mans.EnqueueSwarmComplete(workspaceID, runID, workerID, cardRef, 0)
+			}
+		})
 	swarmJSONHandlers := kbhttp.NewSwarmJSONHandlers(swarmSvc, deps.swarmProj, deps.token).
 		WithRunFinisher(swarmFinisher).
 		WithWorkerContract(cardtaskdomain.WorkerContractHeader)
 	// ADR-016: route observability and forced teardown through swarmRouter so all
 	// runtimes (opencode, acp, cli, remote, native) are visible and cleanly torn down.
+	wireKanbanMansBriefs(deps, agentContextResourceHandlers, cardTaskDispatchHandlers, swarmJSONHandlers)
 	swarmObservabilityHandlers := kbhttp.NewSwarmObservabilityHandlers(opencodeSupervisor, deps.swarmProj, swarmRouter).WithRouter(swarmRouter)
 
 	// CD-1259 (EP-121 W7): environment registry control-plane tools. The runtime probe
@@ -497,7 +513,12 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 	kbhttp.NewAntagonistHandlersWithService(buildAntagonistService()).
 		WithOntologyGate(newOntologySprint6Adapter(pool, deps.ontologySvc, deps.wsRepo)).
 		Register(mux)
-	kbhttp.NewStackVerdictHandlers(kbapp.NewStackVerdictService(postgres.NewPgStackVerdictRepo(pool), nil)).Register(mux)
+	kbhttp.NewStackVerdictHandlers(kbapp.NewStackVerdictService(postgres.NewPgStackVerdictRepo(pool), nil)).
+		WithOnVerdict(func(_ context.Context, wsID string, v kanban.StackVerdict) {
+			if deps.mans != nil {
+				deps.mans.EnqueuePatchVerdict(wsID, v)
+			}
+		}).Register(mux)
 
 	// CT-CONSULT-3: expose govSvc (the SAME GovernanceService instance
 	// kanbanHandlers/GovFactory use) so main.go can wire it as
