@@ -92,7 +92,28 @@ Ukar gives **Grok Bots** hard server-side guardrails:
 
 ---
 
-## 6. What `pstack` Does Well That Ukar Does Not Copy
+## 6. Convergence: Architecture as the Harness
+
+Recent shifts in prompt-first workflows show strong convergence around one principle: **move deterministic and empirical enforcement out of Markdown playbooks and let the architecture act as the harness**.
+
+In practice, multi-agent setups — including Lauren Tan's recent `Grok @build` projects and independent community analyses of `pstack` — increasingly keep skills light and push invariants into mechanical enforcement and extreme Shift Left checks.
+
+This creates a clean three-zone split where lightweight prompt skills and Ukar complement each other:
+
+| Zone | Best Owned By | Concrete Examples |
+| --- | --- | --- |
+| **Human Entry** *(framing and domain vocabulary)* | Lightweight cognitive skills | Restating intent, reframing a problem with precise technical terms, and sharpening requirements before work starts |
+| **Deterministic & Empirical Middle** *(architecture as harness)* | **Ukar control plane** (`ukar-core`) | Persistent Kanban FSM, claim-first ownership, `DomainMap` codebase maps (*Feature Map*), native TLA+/Spock formal specs, `≤ 540` LOC hexagonal boundaries, and `Author != Judge` gates |
+| **Human Exit** *(taste, prose hygiene, and reflection)* | Lightweight review skills + Ukar gates | Polishing prose, removing unnecessary comments, reflecting on decisions, and confirming outcomes with `measured` evidence |
+
+Notice why this matters outside "infinite token" environments:
+
+- When the **middle** lives in server-side architecture instead of large prose playbooks, **lighter or local zero-key models** can navigate the codebase, obey invariants, and avoid drift with far fewer prompt tokens.
+- Teams that already use formal verification in their architecture (`spec/*.spock` / TLC) do not have to ask an LLM to re-invent formal verification skills in chat.
+
+---
+
+## 7. What `pstack` Does Well That Ukar Does Not Copy
 
 To be honest and fair, two strengths of `pstack` are intentionally outside Ukar's scope:
 
@@ -103,8 +124,8 @@ To be honest and fair, two strengths of `pstack` are intentionally outside Ukar'
 
 ## Choosing Between Them (or Using Both)
 
-- Pick **`pstack`** when you want lightweight, zero-infra skill prompts for solo interactive exploration.
-- Pick **Ukar** when you want **durable memory, governed Kanban workflows, formal invariants, DDD/Hexagonal token efficiency, measured Parabok experiments, and safe multi-runtime bot swarms**.
-- Both techniques can coexist: you can explore ideas interactively in your editor while Ukar enforces durable governance, verification, and safe delivery in the backend.
+- Pick **`pstack`** when you want lightweight, zero-infra skill prompts for solo interactive exploration and human entry/exit framing.
+- Pick **Ukar** when you want **the architecture itself to be the harness**: durable memory, governed Kanban workflows, formal invariants, DDD/Hexagonal token efficiency, measured Parabok experiments, and safe multi-runtime bot swarms.
+- Combine both cleanly: keep lightweight cognitive skills at the human entry and exit edges, and let Ukar enforce the deterministic architectural middle.
 
 Next chapter: [Software-Factory-Swarm.md](Software-Factory-Swarm.md) — see how all of these pieces assemble into a working agent factory.
