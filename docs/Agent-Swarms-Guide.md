@@ -140,7 +140,7 @@ Local swarm workers share `LocalPoolSemaphore` (`UKAR_SWARM_MAX_LOCAL`, default 
 1. **Check conflicts before launching:** *"mcp ukar check which tasks in sprint SP-12 can run in parallel without touching the same files"* (`kanban_sprint-conflict-detect`).
 2. **One `git worktree` per worker:** Never let two parallel workers edit the same checkout.
 3. **Cross-vendor review (`Author != Judge`):** Bind `roles.antagonist` to a different provider or model than `roles.reasoning` so reviews catch blind spots.
-4. **Monitor & tear down:** Track runs via *"mcp ukar show swarm run status"* or open `http://127.0.0.1:6583/providers`. Always validate (`cardtask_validate`) and tear down completed runs.
+4. **Monitor & tear down:** Track runs via *"mcp ukar show swarm run status"* or open [Mission Control](Mission-Control.md) at `http://127.0.0.1:6583/web/providers`. Always validate (`cardtask_validate`) and tear down completed runs.
 5. **Respect hardware limits:** On no-GPU / <= 24 GB RAM hosts, skip local Ollama/Magnitude and mix `cli_headless` + API-key providers (`ollama-cloud`, `opencode-api`, `grok-bot`, `gemini-api`).
 
 ### Common Pitfalls

@@ -4,7 +4,7 @@
 
 # Ukar
 
-[English](README.md) · [Português](README.pt-BR.md) · [Setup Guide](SETUP-GUIDE.md) · [Wiki](https://github.com/samuraisatoshi/ukar/wiki) · [Releases](https://github.com/samuraisatoshi/ukar/releases/latest) · [Instalação por Agente](INSTALL_LLM.md)
+[English](README.md) · [Português](README.pt-BR.md) · [Setup Guide](SETUP-GUIDE.md) · [Mission Control](docs/Mission-Control.md) · [Wiki](https://github.com/samuraisatoshi/ukar/wiki) · [Releases](https://github.com/samuraisatoshi/ukar/releases/latest) · [Instalação por Agente](INSTALL_LLM.md)
 
 > **Dê memória, método e trilhos de segurança aos seus agentes de código — sem trocar seu editor ou sua LLM.**
 >
@@ -83,7 +83,7 @@ Você **não** precisa decorar nomes de ferramentas. Abra a pasta do projeto e p
 - *"mcp ukar encerre esta sessão e gere um handoff para eu abrir um chat novo"*
 - *"mcp ukar configure opencode-api para raciocínio, grok-bot como revisor e ollama-cloud para embeddings"*
 
-Acompanhe quadro, ontologia, workers e gasto de tokens ao vivo em **`http://127.0.0.1:6583`**.
+Abra a interface web integrada **Mission Control** em **`http://127.0.0.1:6583/web/`** — veja o **[Guia do Mission Control](docs/Mission-Control.md)** com todas as 14 telas (Board, Ontology, Governance, Workers & Factories, Health) e acesso remoto HTTPS.
 
 ---
 
@@ -94,6 +94,7 @@ Comece pelo **Setup Guide** e vá direto ao guia que precisar *(guias de referê
 | Comece Aqui | O Que Você Vai Encontrar |
 | --- | --- |
 | **[SETUP-GUIDE.md](SETUP-GUIDE.md)** | Configuração pós-instalação para **macOS, Linux e Windows**, PostgreSQL / banco remoto BYO, provedores de IA e correções por ambiente |
+| **[docs/Mission-Control.md](docs/Mission-Control.md)** | Interface web integrada (`http://127.0.0.1:6583/web/`), todas as 14 telas, guias embutidos e acesso remoto HTTPS |
 | **[docs/Harness-Setup.md](docs/Harness-Setup.md)** | Como configurar cada harness (`claude`, `opencode`, `antigravity`, `codex`, `cursor`, `grok`), **MCP global vs. por projeto** e como evitar leak entre workspaces |
 | **[docs/User-Best-Practices.md](docs/User-Best-Practices.md)** | Boas práticas diárias e exemplos de prompts com **`"mcp ukar <pedido>"`** (sem decorar nomes de tools) |
 | **[docs/Context-Memory-Economy.md](docs/Context-Memory-Economy.md)** | Como economizar memória de contexto sem compactação usando **sessões por sprint/card**, **Kanban board** e **Vault docs** |

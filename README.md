@@ -4,7 +4,7 @@
 
 # Ukar
 
-[English](README.md) · [Português](README.pt-BR.md) · [Setup Guide](SETUP-GUIDE.md) · [Wiki](https://github.com/samuraisatoshi/ukar/wiki) · [Releases](https://github.com/samuraisatoshi/ukar/releases/latest) · [Agent Install](INSTALL_LLM.md)
+[English](README.md) · [Português](README.pt-BR.md) · [Setup Guide](SETUP-GUIDE.md) · [Mission Control](docs/Mission-Control.md) · [Wiki](https://github.com/samuraisatoshi/ukar/wiki) · [Releases](https://github.com/samuraisatoshi/ukar/releases/latest) · [Agent Install](INSTALL_LLM.md)
 
 > **Give your coding agents memory, method, and hard safety rails — without changing your editor or LLM.**
 >
@@ -83,7 +83,7 @@ You do **not** need to memorize tool names. Open your project folder and type na
 - *"mcp ukar finish this session and create a handoff so I can open a fresh chat"*
 - *"mcp ukar configure opencode-api for reasoning, grok-bot as reviewer, and ollama-cloud for embeddings"*
 
-Track your board, ontology, workers, and token usage live at **`http://127.0.0.1:6583`**.
+Open the built-in **Mission Control** web interface at **`http://127.0.0.1:6583/web/`** — see the **[Mission Control Guide](docs/Mission-Control.md)** for all 14 views (Board, Ontology, Governance, Workers & Factories, Health) and remote HTTPS login.
 
 ---
 
@@ -94,6 +94,7 @@ Start with the **Setup Guide**, then jump straight to the workflow you need:
 | Start Here | What You Will Learn |
 | --- | --- |
 | **[SETUP-GUIDE.md](SETUP-GUIDE.md)** | Post-install setup for **macOS, Linux, and Windows**, PostgreSQL / BYO remote DB, AI providers, and platform troubleshooting fixes |
+| **[docs/Mission-Control.md](docs/Mission-Control.md)** | Built-in web interface (`http://127.0.0.1:6583/web/`), all 14 views, embedded guides, and remote HTTPS access |
 | **[docs/Harness-Setup.md](docs/Harness-Setup.md)** | How-to for every harness (`claude`, `opencode`, `antigravity`, `codex`, `cursor`, `grok`), **global vs. project MCP**, and preventing workspace leaks |
 | **[docs/User-Best-Practices.md](docs/User-Best-Practices.md)** | Daily best practices and copy-paste **`"mcp ukar <request>"`** prompt examples (no tool names to memorize) |
 | **[docs/Context-Memory-Economy.md](docs/Context-Memory-Economy.md)** | How to save context memory without compaction loops using **per-sprint context sessions**, the **Kanban board**, and **Vault docs** |
