@@ -144,6 +144,8 @@ var (
 		"azure-comment-resolve":   ClassOther,
 		"deploy_reconcile-graph":  ClassOther,
 		"doc_summarize":           ClassOther,
+		"ddr_record":              ClassOther,
+		"ddr_review":              ClassOther,
 	}
 
 	// IfHashTools lists read tools whose core answers carry a hash and honor if_hash.

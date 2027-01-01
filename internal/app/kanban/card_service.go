@@ -50,6 +50,7 @@ type CardPorts struct {
 	OntologyWorkflow OntologyWorkflowPort
 	VerdictChecker   VerdictChecker
 	FormalDrift      FormalDriftChecker
+	DecisionGate     DecisionGateChecker
 	OnCardDone       func(context.Context, string, kanban.Card)
 }
 
@@ -159,8 +160,14 @@ func (s *CardService) Move(ctx context.Context, id string, to kanban.CardStatus)
 		if rerr := s.checkReviewFreshnessGate(ctx, c); rerr != nil {
 			return rerr
 		}
+		if derr := s.checkDecisionGate(ctx, c); derr != nil {
+			return derr
+		}
 	}
 	if to == kanban.StatusDone {
+		if derr := s.checkDecisionGate(ctx, c); derr != nil {
+			return derr
+		}
 		if derr := s.checkDoneGate(ctx, c); derr != nil {
 			return derr
 		}

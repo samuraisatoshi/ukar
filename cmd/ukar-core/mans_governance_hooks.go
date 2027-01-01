@@ -389,3 +389,44 @@ func renderReanchorMarkdown(liveCards []liveCardRef, latestCP string, antigens [
 	sb.WriteString("- Invariants: DDD/Hexagonal layers; <= 540 LOC/file; typed Ukar MCP tools + domainmap_rag-search before file_read-section.")
 	return mansTrunc(sb.String(), 700)
 }
+
+// EnqueueDDRFinalized records only terminal DDR outcomes in MANS
+// (live -> decision, rejected -> failed_attempt). Mutable review state stays in PostgreSQL.
+func (r *mansRuntime) EnqueueDDRFinalized(workspaceID string, d kanban.DDR) {
+	if r == nil {
+		return
+	}
+	ws := mansSlug(workspaceID)
+	if ws == "" || strings.TrimSpace(d.ID) == "" {
+		return
+	}
+	var kind, outcome string
+	switch d.Status {
+	case kanban.DDRStatusLive:
+		kind, outcome = "decision", "succeeded"
+	case kanban.DDRStatusRejected:
+		kind, outcome = "failed_attempt", "failed"
+	default:
+		return
+	}
+	topic := domainext.CanonicalTopic("ddr", d.ID, d.Title)
+	evHash := mansEvidenceHash(ws, d.ID, string(d.Status), d.ContentHash)
+	req := domainext.SegmentRecordRequest{
+		CorrelationID:   mansID("corr-ddr-" + mansShortHash(ws, d.ID, string(d.Status))),
+		IdempotencyKey:  mansID("ddr-" + mansShortHash(ws, d.ID, string(d.Status), evHash)),
+		Workspace:       ws,
+		EpistemicGrade:  domainext.GradeObservedFact,
+		Provenance:      &domainext.EpisodicProvenance{CardID: mansID(d.CardID), EvidenceHash: evHash},
+		Topic:           topic,
+		CardID:          mansID(d.CardID),
+		Kind:            kind,
+		Outcome:         outcome,
+		WorkingSolution: mansTrunc(d.Title+": "+d.Decision, 383),
+		Lesson:          mansTrunc(mansFirstNonEmpty(d.ReviewNote, d.Rationale, d.Title), 383),
+	}
+	r.enqueue("segment_record.ddr_finalized", func(ctx context.Context) {
+		if _, err := r.port.SegmentRecord(ctx, req); err != nil {
+			r.warn("segment_record ddr_finalized", ws, err)
+		}
+	})
+}
