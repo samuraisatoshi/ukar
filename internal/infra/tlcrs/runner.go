@@ -117,6 +117,15 @@ func buildArgs(req formalspec.CheckRequest, metadir string) []string {
 		"--tlcrs-max-output", maxOutputFlag,
 		"--tlcrs-max-memory", maxMemoryFlag,
 	}
+	if req.AuditStrict {
+		args = append(args, "--tlcrs-audit-strict")
+	}
+	if req.CheckVacuityStrict {
+		args = append(args, "--tlcrs-check-vacuity=strict")
+	}
+	if req.TraceJSONPath != "" {
+		args = append(args, "--tlcrs-trace-json", req.TraceJSONPath)
+	}
 	if req.ConfigPath != "" {
 		args = append(args, "-config", req.ConfigPath)
 	}

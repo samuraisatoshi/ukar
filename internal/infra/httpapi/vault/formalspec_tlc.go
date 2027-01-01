@@ -218,14 +218,22 @@ func (h *FormalSpecHandlers) handleTLCRun(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	specAbs, err := resolveExistingFile(req.SpecPath, ".tla")
+	root := repoRoot
+	if h.wsRoot != nil {
+		if ws := strings.TrimSpace(r.Header.Get("X-Ukar-Workspace")); ws != "" {
+			if resolved := strings.TrimSpace(h.wsRoot(r.Context(), ws)); resolved != "" {
+				root = resolved
+			}
+		}
+	}
+	specAbs, err := resolveExistingFileInRoot(root, req.SpecPath, ".tla")
 	if err != nil {
 		httputil.WriteError(w, http.StatusBadRequest, fmt.Sprintf("invalid spec_path: %v", err))
 		return
 	}
 	check := formalspec.CheckRequest{SpecPath: specAbs, Timeout: resolveTimeout(req.TimeoutSeconds)}
 	if req.ConfigPath != "" {
-		cfgAbs, cfgErr := resolveExistingFile(req.ConfigPath, ".cfg")
+		cfgAbs, cfgErr := resolveExistingFileInRoot(root, req.ConfigPath, ".cfg")
 		if cfgErr != nil {
 			httputil.WriteError(w, http.StatusBadRequest, fmt.Sprintf("invalid config_path: %v", cfgErr))
 			return
@@ -295,14 +303,21 @@ func (h *FormalSpecHandlers) handleTLCStatus(w http.ResponseWriter, r *http.Requ
 // yet — EvalSymlinks can't resolve a nonexistent file — but the prefix-check
 // still runs against that Clean'd path.
 func resolveRepoPath(path string) (string, error) {
+	return resolveRepoPathInRoot(repoRoot, path)
+}
+
+func resolveRepoPathInRoot(root, path string) (string, error) {
+	if strings.TrimSpace(root) == "" {
+		root = repoRoot
+	}
 	var abs string
 	if filepath.IsAbs(path) {
 		abs = filepath.Clean(path)
 	} else {
-		abs = filepath.Clean(filepath.Join(repoRoot, path))
+		abs = filepath.Clean(filepath.Join(root, path))
 	}
 
-	realRoot, err := filepath.EvalSymlinks(repoRoot)
+	realRoot, err := filepath.EvalSymlinks(root)
 	if err != nil {
 		return "", fmt.Errorf("resolve repo root: %w", err)
 	}
@@ -324,10 +339,14 @@ func resolveRepoPath(path string) (string, error) {
 // non-TLA file in the repo and have its contents echoed back via SANY error
 // output (review-tlc-async-tool finding, Minor).
 func resolveExistingFile(path, wantExt string) (string, error) {
+	return resolveExistingFileInRoot(repoRoot, path, wantExt)
+}
+
+func resolveExistingFileInRoot(root, path, wantExt string) (string, error) {
 	if !strings.HasSuffix(path, wantExt) {
 		return "", fmt.Errorf("must end in %s: %s", wantExt, path)
 	}
-	abs, err := resolveRepoPath(path)
+	abs, err := resolveRepoPathInRoot(root, path)
 	if err != nil {
 		return "", err
 	}

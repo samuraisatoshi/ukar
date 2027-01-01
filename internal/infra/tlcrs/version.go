@@ -10,6 +10,10 @@ import (
 // Each later release is accepted. A prerelease of MinVersion is refused.
 const MinVersion = "0.3.0"
 
+// MinConformanceVersion is the oldest tlc-rs release supporting strict audit,
+// vacuity checks, and structured JSON trace output.
+const MinConformanceVersion = "0.10.0"
+
 // semver is a parsed MAJOR.MINOR.PATCH version with an optional prerelease tag.
 type semver struct {
 	core [3]int

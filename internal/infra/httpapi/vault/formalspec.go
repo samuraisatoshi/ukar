@@ -19,14 +19,22 @@ type FormalSpecSvc interface {
 
 // FormalSpecHandlers dispatches POST /tools/formal-spec.* requests.
 type FormalSpecHandlers struct {
-	svc FormalSpecSvc
-	mc  formalspec.ModelChecker
+	svc    FormalSpecSvc
+	mc     formalspec.ModelChecker
+	wsRoot func(ctx context.Context, wsID string) string
 }
 
 // NewFormalSpecHandlers constructs FormalSpecHandlers. mc is the engine.
 // A nil mc makes every engine call answer 424.
 func NewFormalSpecHandlers(mc formalspec.ModelChecker) *FormalSpecHandlers {
 	return &FormalSpecHandlers{svc: newFormalSpecSvc(mc), mc: mc}
+}
+
+// WithWorkspaceRootResolver configures dynamic repo root lookup by workspace ID
+// so formal-spec.tlc-run resolves specs inside the active workspace checkout.
+func (h *FormalSpecHandlers) WithWorkspaceRootResolver(fn func(ctx context.Context, wsID string) string) *FormalSpecHandlers {
+	h.wsRoot = fn
+	return h
 }
 
 // Register attaches every formal-spec endpoint to mux.

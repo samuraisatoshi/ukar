@@ -131,6 +131,34 @@ func TestSddTlaGatePass_AllowedWhenTlaCheckPassed(t *testing.T) {
 	}
 }
 
+// TestSddTlaGatePass_GroomingPhaseEnforced: grooming phase enforces tla-check too.
+func TestSddTlaGatePass_GroomingPhaseEnforced(t *testing.T) {
+	t.Parallel()
+	blockedSrv := newSddTlaServer(
+		cardReaderWithScopeDoc{scopeDoc: "obsidian-vault/cards/CD-T.md"},
+		govSvcWithGates{fakeGovSvc: fakeGovSvc{}, gates: []kanban.Gate{}},
+	)
+	defer blockedSrv.Close()
+	resp := post(t, blockedSrv.URL+"/tools/kanban.gate-pass",
+		`{"card_id":"CD-T","phase":"grooming","name":"sdd-tla","evidence":"spec verified"}`)
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusUnprocessableEntity {
+		t.Errorf("grooming without tla-check: want 422, got %d", resp.StatusCode)
+	}
+
+	okSrv := newSddTlaServer(
+		cardReaderWithScopeDoc{scopeDoc: "obsidian-vault/cards/CD-T.md"},
+		govSvcWithGates{fakeGovSvc: fakeGovSvc{}, gates: []kanban.Gate{passedGate("tla-check")}},
+	)
+	defer okSrv.Close()
+	resp2 := post(t, okSrv.URL+"/tools/kanban.gate-pass",
+		`{"card_id":"CD-T","phase":"grooming","name":"sdd-tla","evidence":"tla-check output: model valid"}`)
+	defer resp2.Body.Close()
+	if resp2.StatusCode != http.StatusOK {
+		t.Errorf("grooming with tla-check: want 200, got %d", resp2.StatusCode)
+	}
+}
+
 // TestSddTlaGatePass_OtherGatesUnaffected: non-sdd-tla gates bypass validation → 200
 func TestSddTlaGatePass_OtherGatesUnaffected(t *testing.T) {
 	t.Parallel()

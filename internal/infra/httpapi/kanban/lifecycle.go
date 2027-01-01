@@ -365,7 +365,7 @@ func (h *KanbanHandlers) handleGatePass(w http.ResponseWriter, r *http.Request) 
 	if !auditGroomingOverride(w, r, "pass", req) {
 		return
 	}
-	if req.Phase == "ready" && req.Name == "sdd-tla" {
+	if (req.Phase == "ready" || req.Phase == "grooming") && req.Name == "sdd-tla" {
 		if err := h.validateSddTlaGatePass(r, req.CardID); err != nil {
 			httputil.WriteError(w, kanbanErr(err), err.Error())
 			return
