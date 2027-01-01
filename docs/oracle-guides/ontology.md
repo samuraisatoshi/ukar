@@ -15,7 +15,8 @@ The **ontology** tool cluster models domain intent in each workspace. Supported 
 
 ### tools
 - **ontology.node-upsert**: Create or update a node (`workspace_id`, `id`, `kind`, `title`). Optional fields are `description`, `status`, `criticality`, `owner`, and `metadata`.
-- **ontology.edge-link**: Create a TBox-validated edge between an ontology node and a code entity, card, task, vault doc, or formal spec.
+- **ontology.edge-link**: Create or update a TBox-validated edge between an ontology node and a code entity, card, task, vault doc, or formal spec. Reusing an existing `id` updates the link endpoints in place and returns `409` if the target tuple collides with another edge.
+- **ontology.edge-unlink**: Delete an ontology edge by `workspace_id` and `id`. Returns `404` if the edge does not exist.
 - **ontology.query**: Filter nodes by `kind`, `status`, or text in `workspace_id`.
 - **ontology.lineage**: Walk upstream and downstream links from a node or entity.
 - **ontology.summary**: Return counts for node kind, lifecycle status, and drifted edges.

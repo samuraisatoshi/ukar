@@ -29,6 +29,7 @@ func NewHandlers(svc *app.Service) *Handlers {
 func (h *Handlers) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /tools/ontology.node-upsert", h.handleNodeUpsert)
 	mux.HandleFunc("POST /tools/ontology.edge-link", h.handleEdgeLink)
+	mux.HandleFunc("POST /tools/ontology.edge-unlink", h.handleEdgeUnlink)
 	mux.HandleFunc("POST /tools/ontology.lineage", h.handleLineage)
 	mux.HandleFunc("POST /tools/ontology.query", h.handleQuery)
 	mux.HandleFunc("POST /tools/ontology.summary", h.handleSummary)
@@ -51,6 +52,8 @@ func writeOntoErr(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
 		httputil.WriteError(w, http.StatusNotFound, err.Error())
+	case errors.Is(err, domain.ErrEdgeConflict):
+		httputil.WriteError(w, http.StatusConflict, err.Error())
 	case errors.Is(err, domain.ErrEmptyWorkspace),
 		errors.Is(err, domain.ErrEmptyID),
 		errors.Is(err, domain.ErrEmptyTitle),
@@ -150,6 +153,26 @@ func (h *Handlers) handleEdgeLink(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	httputil.WriteJSON(w, http.StatusOK, edge)
+}
+
+func (h *Handlers) handleEdgeUnlink(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID          string `json:"id"`
+		WorkspaceID string `json:"workspace_id"`
+	}
+	if !httputil.DecodeJSON(w, r, &req) {
+		return
+	}
+	ws, ok := resolveWS(r, req.WorkspaceID)
+	if !ok {
+		httputil.WriteError(w, http.StatusBadRequest, "workspace_id is required")
+		return
+	}
+	if err := h.svc.UnlinkEdge(r.Context(), ws, req.ID); err != nil {
+		writeOntoErr(w, err)
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"ok": true, "id": req.ID, "deleted": true})
 }
 
 func (h *Handlers) handleLineage(w http.ResponseWriter, r *http.Request) {

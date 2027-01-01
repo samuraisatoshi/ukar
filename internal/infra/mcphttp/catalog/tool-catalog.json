@@ -462,6 +462,7 @@
             "brief": "ontology.brief",
             "drift-list": "ontology.drift-list",
             "edge-link": "ontology.edge-link",
+            "edge-unlink": "ontology.edge-unlink",
             "lineage": "ontology.lineage",
             "mine": "ontology.mine",
             "node-upsert": "ontology.node-upsert",
@@ -479,6 +480,7 @@
               "enum": [
                 "node-upsert",
                 "edge-link",
+                "edge-unlink",
                 "lineage",
                 "query",
                 "summary",
@@ -1102,6 +1104,7 @@
       "ontology.brief",
       "ontology.drift-list",
       "ontology.edge-link",
+      "ontology.edge-unlink",
       "ontology.edges-verify",
       "ontology.lineage",
       "ontology.mine",
@@ -1349,6 +1352,7 @@
       "ontology.brief",
       "ontology.drift-list",
       "ontology.edge-link",
+      "ontology.edge-unlink",
       "ontology.edges-verify",
       "ontology.lineage",
       "ontology.mine",
@@ -16336,6 +16340,32 @@
         "type": "object"
       },
       "name": "ontology.edge-link"
+    },
+    "ontology.edge-unlink": {
+      "description": "Delete an ontology edge by workspace_id and edge id. Returns 404 if the edge does not exist.",
+      "dispatch": {
+        "endpoint": "ontology.edge-unlink",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "Identifier of the ontology edge to delete",
+            "minLength": 1,
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "ontology.edge-unlink"
     },
     "ontology.edges-verify": {
       "description": "Verify ontology edges deterministically against DomainMap content hashes, roles, and workspace file SHA-256.",

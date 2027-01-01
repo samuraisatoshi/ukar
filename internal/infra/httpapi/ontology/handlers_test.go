@@ -135,4 +135,29 @@ func TestOntologyHandlers_ValidationAndFlow(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("query status=%d", rec.Code)
 	}
+
+	// Valid edge link followed by edge-unlink (200) and repeat unlink (404).
+	goodEdge, _ := json.Marshal(map[string]any{
+		"id":           "edge-1",
+		"workspace_id": "ws-1",
+		"from_kind":    "ontology", "from_id": "OBJ-1",
+		"to_kind": "code_entity", "to_id": "pkg.Foo",
+		"kind": "realized_by",
+	})
+	req = httptest.NewRequest(http.MethodPost, "/tools/ontology.edge-link", bytes.NewReader(goodEdge))
+	w := httptest.NewRecorder()
+	mux.ServeHTTP(w, req)
+	if w.Code != http.StatusOK {
+		t.Fatalf("valid edge-link status=%d body=%s", w.Code, w.Body.String())
+	}
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/tools/ontology.edge-unlink", bytes.NewBufferString(`{"workspace_id":"ws-1","id":"edge-1"}`)))
+	if w.Code != http.StatusOK {
+		t.Fatalf("edge-unlink status=%d body=%s", w.Code, w.Body.String())
+	}
+	w = httptest.NewRecorder()
+	mux.ServeHTTP(w, httptest.NewRequest(http.MethodPost, "/tools/ontology.edge-unlink", bytes.NewBufferString(`{"workspace_id":"ws-1","id":"edge-1"}`)))
+	if w.Code != http.StatusNotFound {
+		t.Fatalf("expected 404 on missing edge-unlink, got %d: %s", w.Code, w.Body.String())
+	}
 }

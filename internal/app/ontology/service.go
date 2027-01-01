@@ -174,6 +174,32 @@ func (s *Service) ListEdges(ctx context.Context, workspaceID string, filter doma
 	return s.edges.ListEdges(ctx, workspaceID, filter)
 }
 
+// UnlinkEdge deletes an ontology edge by (workspaceID, id) and notifies mutation listeners.
+func (s *Service) UnlinkEdge(ctx context.Context, workspaceID, id string) error {
+	if workspaceID == "" {
+		return domain.ErrEmptyWorkspace
+	}
+	if id == "" {
+		return domain.ErrEmptyID
+	}
+	existing, err := s.edges.GetEdge(ctx, workspaceID, id)
+	if err != nil {
+		return err
+	}
+	if err := s.edges.DeleteEdge(ctx, workspaceID, id); err != nil {
+		return err
+	}
+	if s.onMutation != nil {
+		if existing.FromKind != domain.EndpointCodeEntity && existing.FromKind != domain.EndpointICGEntity {
+			s.onMutation(existing.WorkspaceID, existing.FromID)
+		}
+		if existing.ToKind != domain.EndpointCodeEntity && existing.ToKind != domain.EndpointICGEntity {
+			s.onMutation(existing.WorkspaceID, existing.ToID)
+		}
+	}
+	return nil
+}
+
 // Lineage walks upstream/downstream ontology links from rootKind/rootID.
 func (s *Service) Lineage(
 	ctx context.Context,

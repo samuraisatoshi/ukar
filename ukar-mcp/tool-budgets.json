@@ -1838,6 +1838,10 @@
       "class": "other",
       "tokens": 1500
     },
+    "ontology_edge-unlink": {
+      "class": "other",
+      "tokens": 1500
+    },
     "ontology_edges-verify": {
       "class": "exec",
       "tokens": 1500

@@ -179,4 +179,12 @@ func TestService_LinkValidationAndLineage(t *testing.T) {
 	if err != nil || len(lin.Hops) != 1 {
 		t.Fatalf("unexpected lineage: len=%d err=%v", len(lin.Hops), err)
 	}
+
+	edgeID := lin.Hops[0].Edge.ID
+	if err := svc.UnlinkEdge(ctx, "ws-1", edgeID); err != nil {
+		t.Fatalf("UnlinkEdge failed: %v", err)
+	}
+	if err := svc.UnlinkEdge(ctx, "ws-1", edgeID); !errors.Is(err, domain.ErrNotFound) {
+		t.Fatalf("expected ErrNotFound on second unlink, got %v", err)
+	}
 }

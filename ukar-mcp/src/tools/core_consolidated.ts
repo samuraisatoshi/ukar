@@ -50,6 +50,7 @@ const KANBAN_ACTION_MAP: Readonly<Record<string, string>> = {
 const ONTOLOGY_ACTION_MAP: Readonly<Record<string, string>> = {
   "node-upsert": "ontology.node-upsert",
   "edge-link": "ontology.edge-link",
+  "edge-unlink": "ontology.edge-unlink",
   lineage: "ontology.lineage",
   query: "ontology.query",
   summary: "ontology.summary",
