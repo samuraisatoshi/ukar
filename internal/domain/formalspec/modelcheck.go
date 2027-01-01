@@ -26,8 +26,11 @@ const (
 	ClassUsageError  ResultClass = "usage_error"
 	ClassRefused     ResultClass = "refused"
 	ClassDefect      ResultClass = "defect"
-	ClassLimit       ResultClass = "limit"
-	ClassOther       ResultClass = "other"
+	ClassLimit         ResultClass = "limit"
+	ClassQualityWeak   ResultClass = "quality_weak"
+	ClassOntologyGap   ResultClass = "ontology_gap"
+	ClassInductiveFail ResultClass = "inductive_fail"
+	ClassOther         ResultClass = "other"
 )
 
 // ClassifyExit maps an exit code of the model checker to a result class.
@@ -43,6 +46,12 @@ func ClassifyExit(code int) ResultClass {
 		return ClassDefect
 	case 4:
 		return ClassLimit
+	case 5:
+		return ClassQualityWeak
+	case 6:
+		return ClassOntologyGap
+	case 7:
+		return ClassInductiveFail
 	case 10:
 		return ClassAssumeFalse
 	case 11:
@@ -73,9 +82,12 @@ type EngineInfo struct {
 
 // CheckRequest asks the engine to check one spec. The paths are absolute.
 type CheckRequest struct {
-	SpecPath   string
-	ConfigPath string
-	Timeout    time.Duration
+	SpecPath           string
+	ConfigPath         string
+	Timeout            time.Duration
+	AuditStrict        bool
+	CheckVacuityStrict bool
+	TraceJSONPath      string
 }
 
 // CheckResult is the verdict of one run.

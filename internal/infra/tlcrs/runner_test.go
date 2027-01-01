@@ -51,6 +51,7 @@ func TestCheck_ValidRun(t *testing.T) {
 func TestCheck_ExitCodeGivesTheClassAndNoError(t *testing.T) {
 	cases := map[string]formalspec.ResultClass{
 		"2": formalspec.ClassRefused, "3": formalspec.ClassDefect, "4": formalspec.ClassLimit,
+		"5": formalspec.ClassQualityWeak, "6": formalspec.ClassOntologyGap, "7": formalspec.ClassInductiveFail,
 		"11": formalspec.ClassDeadlock, "12": formalspec.ClassInvariant, "13": formalspec.ClassTemporal,
 		"150": formalspec.ClassSpecError, "151": formalspec.ClassCfgError, "200": formalspec.ClassOther,
 	}
@@ -200,5 +201,26 @@ func TestTail_KeepsOnlyTheLastBytes(t *testing.T) {
 	got := tl.String()
 	if len(got) > 100 || !strings.HasSuffix(got, "END\n") {
 		t.Fatalf("tail = %d bytes, %q", len(got), got)
+	}
+}
+
+func TestBuildArgs_StrictAuditVacuityAndTrace(t *testing.T) {
+	args := strings.Join(buildArgs(formalspec.CheckRequest{
+		SpecPath:           "/tmp/ws/spec/Gate.tla",
+		ConfigPath:         "/tmp/ws/spec/Gate.cfg",
+		Timeout:            30 * time.Second,
+		AuditStrict:        true,
+		CheckVacuityStrict: true,
+		TraceJSONPath:      "/tmp/ws/spec/trace.json",
+	}, "/tmp/meta"), " ")
+	for _, want := range []string{
+		"--tlcrs-audit-strict",
+		"--tlcrs-check-vacuity=strict",
+		"--tlcrs-trace-json /tmp/ws/spec/trace.json",
+		"-config /tmp/ws/spec/Gate.cfg",
+	} {
+		if !strings.Contains(args, want) {
+			t.Errorf("args %q missing %q", args, want)
+		}
 	}
 }

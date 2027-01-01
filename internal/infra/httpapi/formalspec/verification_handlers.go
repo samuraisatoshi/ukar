@@ -2,7 +2,9 @@
 package formalspec
 
 import (
+	"context"
 	"net/http"
+	"strings"
 
 	app "github.com/samuraisatoshi/ukar/internal/app/formalspec"
 	"github.com/samuraisatoshi/ukar/internal/infra/httputil"
@@ -10,11 +12,28 @@ import (
 
 // VerificationHandlers handles /tools/formal-spec.verify-scaffold and .verify-drift.
 type VerificationHandlers struct {
-	svc *app.VerificationService
+	svc      *app.VerificationService
+	svcForWS func(ctx context.Context, wsID string) *app.VerificationService
 }
 
 func NewVerificationHandlers(svc *app.VerificationService) *VerificationHandlers {
 	return &VerificationHandlers{svc: svc}
+}
+
+// WithWorkspaceServiceFactory configures dynamic workspace-scoped VerificationService
+// lookup so scaffold and drift checks operate against the active workspace repository.
+func (h *VerificationHandlers) WithWorkspaceServiceFactory(fn func(ctx context.Context, wsID string) *app.VerificationService) *VerificationHandlers {
+	h.svcForWS = fn
+	return h
+}
+
+func (h *VerificationHandlers) serviceFor(ctx context.Context, wsID string) *app.VerificationService {
+	if h.svcForWS != nil && strings.TrimSpace(wsID) != "" {
+		if svc := h.svcForWS(ctx, strings.TrimSpace(wsID)); svc != nil {
+			return svc
+		}
+	}
+	return h.svc
 }
 
 func (h *VerificationHandlers) Register(mux *http.ServeMux) {
@@ -24,6 +43,7 @@ func (h *VerificationHandlers) Register(mux *http.ServeMux) {
 
 func (h *VerificationHandlers) handleScaffold(w http.ResponseWriter, r *http.Request) {
 	var req struct {
+		WorkspaceID  string   `json:"workspace_id"`
 		ID           string   `json:"id"`
 		CardID       string   `json:"card_id"`
 		Title        string   `json:"title"`
@@ -35,7 +55,11 @@ func (h *VerificationHandlers) handleScaffold(w http.ResponseWriter, r *http.Req
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	spec, stub, err := h.svc.Scaffold(r.Context(), app.ScaffoldRequest{
+	ws := strings.TrimSpace(req.WorkspaceID)
+	if ws == "" {
+		ws = strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
+	}
+	spec, stub, err := h.serviceFor(r.Context(), ws).Scaffold(r.Context(), app.ScaffoldRequest{
 		ID:           req.ID,
 		CardID:       req.CardID,
 		Title:        req.Title,
@@ -63,12 +87,13 @@ func (h *VerificationHandlers) handleDrift(w http.ResponseWriter, r *http.Reques
 	if !httputil.DecodeJSON(w, r, &req) {
 		return
 	}
-	ws := req.WorkspaceID
+	ws := strings.TrimSpace(req.WorkspaceID)
 	if ws == "" {
-		ws = r.Header.Get("X-Ukar-Workspace")
+		ws = strings.TrimSpace(r.Header.Get("X-Ukar-Workspace"))
 	}
+	svc := h.serviceFor(r.Context(), ws)
 	if req.SpecID != "" {
-		rep, err := h.svc.CheckDrift(r.Context(), ws, req.SpecID)
+		rep, err := svc.CheckDrift(r.Context(), ws, req.SpecID)
 		if err != nil {
 			httputil.WriteError(w, http.StatusNotFound, err.Error())
 			return
@@ -77,7 +102,7 @@ func (h *VerificationHandlers) handleDrift(w http.ResponseWriter, r *http.Reques
 		return
 	}
 	if req.CardID != "" {
-		reps, err := h.svc.CheckCardDrift(r.Context(), ws, req.CardID)
+		reps, err := svc.CheckCardDrift(r.Context(), ws, req.CardID)
 		if err != nil {
 			httputil.WriteError(w, http.StatusInternalServerError, err.Error())
 			return

@@ -59,7 +59,10 @@ func registerCode(deps coreDeps, mux *http.ServeMux) {
 	}
 	ontoBrief := ontoapp.NewBriefService(deps.ontologySvc)
 	ontohttp.NewHandlers(deps.ontologySvc).SetSprint6(ontoBS, ontoQP).SetEdgeVerifier(ontoEdgeVerifier).SetMiner(ontoMiner).SetBrief(ontoBrief).Register(mux)
-	formalSpecHandlers := vaulthttp.NewFormalSpecHandlers(tlcrs.NewRunner(os.Getenv(tlcrs.EnvBin))) // CD-TLC-RS-NATIVE
+	formalSpecHandlers := vaulthttp.NewFormalSpecHandlers(tlcrs.NewRunner(os.Getenv(tlcrs.EnvBin))).
+		WithWorkspaceRootResolver(func(ctx context.Context, wsID string) string {
+			return resolveWorkspaceRepoRoot(ctx, deps.wsRepo, wsID, "")
+		}) // CD-TLC-RS-NATIVE
 	formalSpecHandlers.Register(mux)
 	formalSpecHandlers.RegisterTLC(mux) // formal-spec.tlc-run/tlc-status (tlc-rs, async)
 

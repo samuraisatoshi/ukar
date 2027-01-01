@@ -62,7 +62,7 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 	if repoRoot == "" {
 		repoRoot, _ = os.Getwd()
 	}
-	formalDriftChecker := buildFormalSpecVerification(mux, repoRoot, deps.ontologySvc)
+	formalDriftChecker := buildFormalSpecVerification(mux, repoRoot, deps.wsRepo, deps.ontologySvc)
 
 	ontoBridge := newOntologyBridge(deps.ontologySvc, deps.logger)
 	var onEpicOnto func(context.Context, string, kanban.Epic, kbapp.EpicOntologyHints)

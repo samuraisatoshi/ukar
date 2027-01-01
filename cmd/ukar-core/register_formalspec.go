@@ -11,6 +11,7 @@ import (
 	ontoapp "github.com/samuraisatoshi/ukar/internal/app/ontology"
 	fsdomain "github.com/samuraisatoshi/ukar/internal/domain/formalspec"
 	ontodomain "github.com/samuraisatoshi/ukar/internal/domain/ontology"
+	wsdomain "github.com/samuraisatoshi/ukar/internal/domain/workspace"
 	fsinfra "github.com/samuraisatoshi/ukar/internal/infra/formalspec"
 	fshttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/formalspec"
 )
@@ -43,12 +44,36 @@ func (r ontologyDriftRecorder) RecordVerificationDrift(ctx context.Context, work
 	return nil
 }
 
+func resolveWorkspaceRepoRoot(ctx context.Context, wsRepo wsdomain.WorkspaceRepository, wsID, fallback string) string {
+	if wsRepo != nil && strings.TrimSpace(wsID) != "" {
+		if ws, err := wsRepo.FindByID(ctx, strings.TrimSpace(wsID)); err == nil && ws != nil {
+			if r := strings.TrimSpace(ws.GitRoot); r != "" {
+				return r
+			}
+			if d := strings.TrimSpace(ws.Directory); d != "" {
+				return d
+			}
+		}
+	}
+	return fallback
+}
+
 type formalDriftCheckerAdapter struct {
-	svc *fsapp.VerificationService
+	defaultSvc *fsapp.VerificationService
+	svcForWS   func(ctx context.Context, wsID string) *fsapp.VerificationService
+}
+
+func (a formalDriftCheckerAdapter) service(ctx context.Context, workspaceID string) *fsapp.VerificationService {
+	if a.svcForWS != nil && strings.TrimSpace(workspaceID) != "" {
+		if svc := a.svcForWS(ctx, workspaceID); svc != nil {
+			return svc
+		}
+	}
+	return a.defaultSvc
 }
 
 func (a formalDriftCheckerAdapter) CheckCardFormalDrift(ctx context.Context, workspaceID, cardID string) ([]string, error) {
-	reps, err := a.svc.CheckCardDrift(ctx, workspaceID, cardID)
+	reps, err := a.service(ctx, workspaceID).CheckCardDrift(ctx, workspaceID, cardID)
 	if err != nil {
 		return nil, err
 	}
@@ -72,13 +97,29 @@ func (a formalDriftCheckerAdapter) CheckCardFormalDrift(ctx context.Context, wor
 	return issues, nil
 }
 
-func buildFormalSpecVerification(mux *http.ServeMux, repoRoot string, onto *ontoapp.Service) formalDriftCheckerAdapter {
-	storeDir := filepath.Join(repoRoot, "spec", "verification")
-	svc := fsapp.NewVerificationService(
-		fsinfra.NewFSRepoHasher(repoRoot),
+func (a formalDriftCheckerAdapter) HasCardVerificationSpec(ctx context.Context, workspaceID, cardID string) (bool, error) {
+	reps, err := a.service(ctx, workspaceID).CheckCardDrift(ctx, workspaceID, cardID)
+	if err != nil {
+		return false, err
+	}
+	return len(reps) > 0, nil
+}
+
+func newVerificationServiceForRoot(root string, onto *ontoapp.Service) *fsapp.VerificationService {
+	storeDir := filepath.Join(root, "spec", "verification")
+	return fsapp.NewVerificationService(
+		fsinfra.NewFSRepoHasher(root),
 		fsinfra.NewFSSpecStore(storeDir),
 		ontologyDriftRecorder{onto: onto},
 	)
-	fshttp.NewVerificationHandlers(svc).Register(mux)
-	return formalDriftCheckerAdapter{svc: svc}
+}
+
+func buildFormalSpecVerification(mux *http.ServeMux, repoRoot string, wsRepo wsdomain.WorkspaceRepository, onto *ontoapp.Service) formalDriftCheckerAdapter {
+	defaultSvc := newVerificationServiceForRoot(repoRoot, onto)
+	svcForWS := func(ctx context.Context, wsID string) *fsapp.VerificationService {
+		root := resolveWorkspaceRepoRoot(ctx, wsRepo, wsID, repoRoot)
+		return newVerificationServiceForRoot(root, onto)
+	}
+	fshttp.NewVerificationHandlers(defaultSvc).WithWorkspaceServiceFactory(svcForWS).Register(mux)
+	return formalDriftCheckerAdapter{defaultSvc: defaultSvc, svcForWS: svcForWS}
 }
