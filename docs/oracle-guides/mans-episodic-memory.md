@@ -5,6 +5,7 @@ keywords:
   - mans
   - episodic memory
   - sidecar
+  - multi-workspace
   - context pack
   - antigen
   - lymphatic
@@ -14,10 +15,15 @@ keywords:
   - quarantine
   - swarm memory
 search_phrases:
+  - is mans available for any workspace in ukar
+  - enable mans for any workspace workspace.json ukar_memory_enabled
+  - how agents discover if mans is available in a workspace
   - how to enable mans episodic memory sidecar in ukar
   - automatic context pack episodic recall and anti patterns
   - configure UKAR_EPISODIC_MEMORY_PLUGIN mans environment variables
   - how swarm workers use collective episodic memory precheck and quarantine
+  - mans disponivel para qualquer workspace no ukar
+  - como habilitar um novo workspace no mans para usar com o ukar
   - como ativar memoria episodica mans no ukar automaticamente
   - como o ukar grava tentativas falhas e consolida episodios no mans
 ---
@@ -25,6 +31,21 @@ search_phrases:
 # Optional MANS Episodic Memory Sidecar
 
 Ukar connects to an optional out-of-process **MANS** sidecar (`>= 0.15.0` Agent VM or Plane 2) via `mans.ukar.memory v1.0` (`actor: "ukar"`, epistemic ceiling `OBSERVED_FACT`). When disabled (default), Ukar runs standalone with zero overhead.
+
+## Multi-Workspace Availability and Opt-In
+
+MANS is available to **any** Ukar workspace. Each workspace stays strictly sovereign and isolated by its `workspace_id` slug, with no shared mutable state and no implicit cross-workspace reads.
+
+To enable a specific workspace on the MANS host:
+
+1. Create `<MANS_WORKSPACES_ROOT>/<slug>/workspace.json` (mode `0600`, no symlinks):
+   `{"id":"<slug>","ukar_memory_enabled":true}`
+2. Add `"consult_policy":"explicit_ro"` only if you want other workspaces to read lessons from this workspace via explicit `consult[]` requests (max 4 peers, `O_RDONLY`).
+
+To discover availability at runtime from any agent or swarm worker:
+
+- Call `episodic_precheck` (or `context_pack` with `include_precheck: true`) and check `"enabled": true`.
+- On the host CLI, run `ukar-cli plugin status --plugin mans`.
 
 ## Activation
 
