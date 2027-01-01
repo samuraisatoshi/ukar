@@ -102,13 +102,12 @@ func uowSaveEntity(ctx context.Context, tx pgx.Tx, e domainmap.CodeEntity) error
 		embeddingID = &e.EmbeddingID
 	}
 
-	// EP-118 W3: preserve the existing embedding_id when the content hash is
-	// unchanged (entity not re-embedded); reset it (to the incoming, empty) only
-	// when the content changed, so the background worker re-embeds just those.
+	// EP-118 W3: preserve existing embedding_id and embed_hash when the pure
+	// symbol content_hash is unchanged; reset them only when code changed.
 	const q = `
 INSERT INTO dm_entities
-    (workspace_id, fqn, kind, name, package, file, line, embedding_id, metadata, content_hash)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+    (workspace_id, fqn, kind, name, package, file, line, embedding_id, metadata, content_hash, embed_hash)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
 ON CONFLICT (workspace_id, fqn) DO UPDATE SET
     kind         = EXCLUDED.kind,
     name         = EXCLUDED.name,
@@ -117,13 +116,15 @@ ON CONFLICT (workspace_id, fqn) DO UPDATE SET
     line         = EXCLUDED.line,
     embedding_id = CASE WHEN EXCLUDED.content_hash = dm_entities.content_hash
                        THEN dm_entities.embedding_id ELSE EXCLUDED.embedding_id END,
+    embed_hash   = CASE WHEN EXCLUDED.content_hash = dm_entities.content_hash
+                       THEN dm_entities.embed_hash ELSE EXCLUDED.embed_hash END,
     metadata     = EXCLUDED.metadata,
     content_hash = EXCLUDED.content_hash`
 
 	if _, err := tx.Exec(ctx, q,
 		e.WorkspaceID, e.FQN, string(e.Kind),
 		e.Name, e.Package, e.File, e.Line,
-		embeddingID, meta, e.ContentHash,
+		embeddingID, meta, e.ContentHash, e.EmbedHash,
 	); err != nil {
 		return fmt.Errorf("pg_unit_of_work: save entity fqn=%q: %w", e.FQN, err)
 	}

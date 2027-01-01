@@ -2,13 +2,13 @@
 # Package and optionally publish Ukar Conda artifacts (CEP-14) with rattler-build.
 # Usage:
 #   bash packaging/conda/publish.sh --version v1.24.0 [--recipe PATH] \
-#     [--channel samuraisatoshi] [--registry prefix|anaconda] [--dry-run]
+#     [--channel samuraisatoshi/tap] [--registry prefix|anaconda] [--dry-run]
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 VERSION=""
 RECIPE="${HERE}/../out/conda/recipe.yaml"
-CHANNEL="${CONDA_CHANNEL:-samuraisatoshi}"
+CHANNEL="${CONDA_CHANNEL:-samuraisatoshi/tap}"
 REGISTRY="${CONDA_REGISTRY:-prefix}"
 OUT_DIR="${HERE}/../out/conda-pkgs"
 DRY_RUN=0
@@ -75,7 +75,7 @@ fi
 for pkg in "${PKGS[@]}"; do
   echo "[conda] uploading $(basename "${pkg}") to ${REGISTRY}/${CHANNEL}..."
   if [[ "${REGISTRY}" == "prefix" ]]; then
-    rattler-build upload prefix -c "${CHANNEL}" --api-key "${PREFIX_API_KEY}" "${pkg}"
+    rattler-build upload prefix --skip-existing -c "${CHANNEL}" --api-key "${PREFIX_API_KEY}" "${pkg}"
   else
     rattler-build upload anaconda -o "${CHANNEL}" --api-key "${ANACONDA_API_TOKEN}" "${pkg}"
   fi

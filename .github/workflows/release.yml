@@ -190,17 +190,19 @@ jobs:
           VERSION: ${{ needs.package.outputs.version }}
           PREFIX_API_KEY: ${{ secrets.PREFIX_API_KEY }}
           ANACONDA_API_TOKEN: ${{ secrets.ANACONDA_API_TOKEN }}
-          CONDA_CHANNEL: ${{ vars.CONDA_CHANNEL || 'samuraisatoshi' }}
+          CONDA_CHANNEL: ${{ vars.CONDA_CHANNEL || 'samuraisatoshi/tap' }}
         run: |
           set -euo pipefail
           if [[ -z "${PREFIX_API_KEY}" && -z "${ANACONDA_API_TOKEN}" ]]; then
             echo "Skipping Conda publish: neither PREFIX_API_KEY nor ANACONDA_API_TOKEN is configured."
             exit 0
           fi
+          mkdir -p "${RUNNER_TEMP}/rattler-bin"
           curl -fsSL https://github.com/prefix-dev/rattler-build/releases/latest/download/rattler-build-x86_64-unknown-linux-musl.tar.gz \
-            | tar -xz -C /usr/local/bin --strip-components=1 --wildcards '*/rattler-build' || \
+            | tar -xz -C "${RUNNER_TEMP}/rattler-bin" --strip-components=1 --wildcards '*/rattler-build' || \
             curl -fsSL https://github.com/prefix-dev/rattler-build/releases/latest/download/rattler-build-x86_64-unknown-linux-musl.tar.gz \
-            | tar -xz -C /usr/local/bin rattler-build
+            | tar -xz -C "${RUNNER_TEMP}/rattler-bin" rattler-build
+          export PATH="${RUNNER_TEMP}/rattler-bin:${PATH}"
           VERSION="${VERSION}" SHA256SUMS_FILE="dist/release/SHA256SUMS" OUT_DIR="packaging/out" bash packaging/render.sh
           if [[ -n "${PREFIX_API_KEY}" ]]; then
             bash packaging/conda/publish.sh --version "${VERSION}" --channel "${CONDA_CHANNEL}" --registry prefix

@@ -38,7 +38,7 @@ Proceed directly to **Step 1**.
 If `conda`, `mamba`, `micromamba`, or `pixi` is available:
 
 ```bash
-conda install -y -c https://prefix.dev/samuraisatoshi ukar
+conda install -y -c https://prefix.dev/samuraisatoshi/tap ukar
 ukar-core --version
 ```
 

@@ -54,7 +54,7 @@ Upgrade later with `brew upgrade samuraisatoshi/tap/ukar && ukar-install`.
 
 ### Conda / Mamba / Pixi (macOS, Linux, Windows)
 ```bash
-conda install -c https://prefix.dev/samuraisatoshi ukar
+conda install -c https://prefix.dev/samuraisatoshi/tap ukar
 ukar-install
 ```
 

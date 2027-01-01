@@ -13,9 +13,10 @@ type RichEntityContextProvider interface {
 }
 
 // embeddingHashStore is an optional extension of pendingEmbeddingStore that
-// persists the computed ContentHash alongside the EmbeddingID.
+// persists the rich RAG document EmbedHash alongside the EmbeddingID without
+// mutating dm_entities.content_hash.
 type embeddingHashStore interface {
-	SetEmbeddingWithHash(ctx context.Context, workspaceID, fqn, embeddingID, contentHash string) error
+	SetEmbeddingWithHash(ctx context.Context, workspaceID, fqn, embeddingID, embedHash string) error
 }
 
 // WithContextProvider wires an optional RichEntityContextProvider so

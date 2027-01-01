@@ -140,3 +140,55 @@ func TestEdgeVerificationService_AllTransitionsAndDryRun(t *testing.T) {
 	assertEdge("e-tla-miss", domonto.StatusDrifted, "hdoc")
 	assertEdge("e-fresh", domonto.StatusVerified, "samehash")
 }
+
+func TestEdgeVerificationService_ConsecutiveRunsIdempotent(t *testing.T) {
+	tb, err := tboxloader.LoadDomainTBox()
+	if err != nil {
+		t.Fatalf("LoadDomainTBox: %v", err)
+	}
+	ctx := context.Background()
+	repo := newMemOntoRepo()
+	svc := apponto.NewService(repo, repo, tb)
+
+	if _, err := svc.UpsertNode(ctx, apponto.UpsertNodeInput{
+		ID: "CAP-STABLE", WorkspaceID: "ws", Kind: domonto.NodeCapability, Title: "Stable", Status: domonto.StatusImplemented,
+	}); err != nil {
+		t.Fatalf("upsert node: %v", err)
+	}
+	if _, err := svc.LinkEdge(ctx, apponto.LinkEdgeInput{
+		ID: "e-stable", WorkspaceID: "ws",
+		FromKind: domonto.EndpointOntology, FromID: "CAP-STABLE",
+		ToKind: domonto.EndpointCodeEntity, ToID: "pkg.Stable",
+		Kind: domonto.RelRealizedBy, Status: domonto.StatusProposed, Provenance: domonto.ProvenanceExtractedAST,
+	}); err != nil {
+		t.Fatalf("link edge: %v", err)
+	}
+
+	ev := stubEdgeEvidence{
+		code: map[string]apponto.CodeEntityEvidence{
+			"pkg.Stable": {FQN: "pkg.Stable", ContentHash: "code-hash-stable"},
+		},
+	}
+	verifier := apponto.NewEdgeVerificationService(svc, ev)
+
+	first, err := verifier.Verify(ctx, apponto.VerifyEdgesInput{WorkspaceID: "ws", IncludeImplemented: true})
+	if err != nil {
+		t.Fatalf("first Verify: %v", err)
+	}
+	if first.PromotedToVerified != 1 || first.Drifted != 0 || first.AlreadyVerified != 0 {
+		t.Fatalf("unexpected first report: %+v", first)
+	}
+
+	second, err := verifier.Verify(ctx, apponto.VerifyEdgesInput{WorkspaceID: "ws", IncludeImplemented: true})
+	if err != nil {
+		t.Fatalf("second Verify: %v", err)
+	}
+	if second.PromotedToVerified != 0 || second.Drifted != 0 || second.AlreadyVerified != 1 {
+		t.Fatalf("unexpected second report: %+v", second)
+	}
+
+	edge, err := svc.GetEdge(ctx, "ws", "e-stable")
+	if err != nil || edge.Status != domonto.StatusVerified || edge.TargetHash != "code-hash-stable" {
+		t.Fatalf("edge after consecutive runs: status=%q hash=%q err=%v", edge.Status, edge.TargetHash, err)
+	}
+}

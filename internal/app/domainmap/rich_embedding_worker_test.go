@@ -19,16 +19,25 @@ func (f fakeRichCtxProvider) EnrichEntities(_ context.Context, _ string, _ []dom
 type fakeHashPendingStore struct {
 	fakePendingStore
 	hashes map[string]string
+	rows   map[string]domainmap.CodeEntity
 }
 
-func (f *fakeHashPendingStore) SetEmbeddingWithHash(_ context.Context, workspaceID, fqn, embID, hash string) error {
+func (f *fakeHashPendingStore) SetEmbeddingWithHash(_ context.Context, workspaceID, fqn, embID, embedHash string) error {
 	if err := f.SetEmbeddingID(context.Background(), workspaceID, fqn, embID); err != nil {
 		return err
 	}
 	if f.hashes == nil {
 		f.hashes = map[string]string{}
 	}
-	f.hashes[workspaceID+"|"+fqn] = hash
+	key := workspaceID + "|" + fqn
+	f.hashes[key] = embedHash
+	if f.rows != nil {
+		if row, ok := f.rows[key]; ok {
+			row.EmbeddingID = embID
+			row.EmbedHash = embedHash
+			f.rows[key] = row
+		}
+	}
 	return nil
 }
 
@@ -36,16 +45,22 @@ func TestEmbeddingWorker_RichCardAndHashSkip(t *testing.T) {
 	unchangedEnt := domainmap.CodeEntity{
 		WorkspaceID: "WS-A", FQN: "pkg.Same", Kind: domainmap.EntityKindFunc, Name: "Same", File: "a.go", Line: 1,
 		EmbeddingID: "existing-id",
+		ContentHash: "code-hash-same",
 	}
 	sameDoc := domainmap.BuildRichEntityDoc(unchangedEnt, domainmap.RichEntityContext{RuleIDs: []string{"BR-SAME"}})
-	unchangedEnt.ContentHash = sameDoc.ContentHash
+	unchangedEnt.EmbedHash = sameDoc.ContentHash
 
 	changedEnt := domainmap.CodeEntity{
 		WorkspaceID: "WS-A", FQN: "pkg.Changed", Kind: domainmap.EntityKindFunc, Name: "Changed", File: "b.go", Line: 5,
+		ContentHash: "code-hash-changed",
 	}
 
 	store := &fakeHashPendingStore{
 		fakePendingStore: fakePendingStore{pending: []domainmap.CodeEntity{unchangedEnt, changedEnt}},
+		rows: map[string]domainmap.CodeEntity{
+			"WS-A|pkg.Same":    unchangedEnt,
+			"WS-A|pkg.Changed": changedEnt,
+		},
 	}
 	vs := &wkVectorStore{}
 	w := NewEmbeddingWorker(store, wkEmbedder{}, vs).WithContextProvider(fakeRichCtxProvider{
@@ -70,7 +85,16 @@ func TestEmbeddingWorker_RichCardAndHashSkip(t *testing.T) {
 		t.Fatalf("expected rich _text and 64-char content_hash, got %+v", meta)
 	}
 	if got := store.hashes["WS-A|pkg.Changed"]; got != meta["content_hash"] {
-		t.Fatalf("persisted hash = %q, want %q", got, meta["content_hash"])
+		t.Fatalf("persisted embed hash = %q, want %q", got, meta["content_hash"])
+	}
+	// Verify SetEmbeddingWithHash updates EmbedHash without mutating ContentHash.
+	sameRow := store.rows["WS-A|pkg.Same"]
+	changedRow := store.rows["WS-A|pkg.Changed"]
+	if sameRow.ContentHash != "code-hash-same" || changedRow.ContentHash != "code-hash-changed" {
+		t.Fatalf("code ContentHash mutated: %q, %q", sameRow.ContentHash, changedRow.ContentHash)
+	}
+	if changedRow.EmbedHash != meta["content_hash"] {
+		t.Fatalf("changedRow.EmbedHash = %q, want %q", changedRow.EmbedHash, meta["content_hash"])
 	}
 }
 

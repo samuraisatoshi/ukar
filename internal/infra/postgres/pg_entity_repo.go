@@ -53,11 +53,12 @@ func (r *PgEntityRepo) Save(ctx context.Context, e domainmap.CodeEntity) error {
 		embeddingID = &e.EmbeddingID
 	}
 
-	// EP-118 W3: preserve embedding_id when content_hash is unchanged.
+	// EP-118 W3: preserve existing embedding_id and embed_hash when the pure
+	// symbol content_hash is unchanged; reset them only when code changed.
 	const q = `
 INSERT INTO dm_entities
-    (workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata, content_hash)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+    (workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata, content_hash, embed_hash)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
 ON CONFLICT (workspace_id, fqn) DO UPDATE SET
     kind         = EXCLUDED.kind,
     name         = EXCLUDED.name,
@@ -67,13 +68,15 @@ ON CONFLICT (workspace_id, fqn) DO UPDATE SET
     end_line     = EXCLUDED.end_line,
     embedding_id = CASE WHEN EXCLUDED.content_hash = dm_entities.content_hash
                        THEN dm_entities.embedding_id ELSE EXCLUDED.embedding_id END,
+    embed_hash   = CASE WHEN EXCLUDED.content_hash = dm_entities.content_hash
+                       THEN dm_entities.embed_hash ELSE EXCLUDED.embed_hash END,
     metadata     = EXCLUDED.metadata,
     content_hash = EXCLUDED.content_hash`
 
 	if _, err := r.pool.Exec(ctx, q,
 		e.WorkspaceID, e.FQN, string(e.Kind),
 		e.Name, e.Package, e.File, e.Line, e.EndLine,
-		embeddingID, meta, e.ContentHash,
+		embeddingID, meta, e.ContentHash, e.EmbedHash,
 	); err != nil {
 		return fmt.Errorf("pg_entity_repo: save fqn=%q: %w", e.FQN, err)
 	}
@@ -108,7 +111,7 @@ func (r *PgEntityRepo) DeleteAll(ctx context.Context, workspaceID string) error 
 // Returns domainmap.ErrNotFound when no matching row exists.
 func (r *PgEntityRepo) Get(ctx context.Context, fqn, workspaceID string) (domainmap.CodeEntity, error) {
 	const q = `
-SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata
+SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata, COALESCE(content_hash, ''), COALESCE(embed_hash, '')
 FROM   dm_entities
 WHERE  workspace_id = $1 AND fqn = $2`
 
@@ -126,7 +129,7 @@ WHERE  workspace_id = $1 AND fqn = $2`
 // Returns a non-nil empty slice when no entities exist.
 func (r *PgEntityRepo) List(ctx context.Context, workspaceID string) ([]domainmap.CodeEntity, error) {
 	const q = `
-SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata
+SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata, COALESCE(content_hash, ''), COALESCE(embed_hash, '')
 FROM   dm_entities
 WHERE  workspace_id = $1
 ORDER  BY fqn`
@@ -138,7 +141,7 @@ ORDER  BY fqn`
 // (CD-DOMAINMAP-ENDLINE) so this never falls back to a sequential scan.
 func (r *PgEntityRepo) ListByFile(ctx context.Context, workspaceID, file string) ([]domainmap.CodeEntity, error) {
 	const q = `
-SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata
+SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata, COALESCE(content_hash, ''), COALESCE(embed_hash, '')
 FROM   dm_entities
 WHERE  workspace_id = $1 AND file = $2
 ORDER  BY line`
@@ -153,7 +156,7 @@ func (r *PgEntityRepo) ListPendingEmbedding(ctx context.Context, limit int) ([]d
 		limit = 256
 	}
 	const q = `
-SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata
+SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata, COALESCE(content_hash, ''), COALESCE(embed_hash, '')
 FROM   dm_entities
 WHERE  embedding_id IS NULL OR embedding_id = ''
 ORDER  BY workspace_id, fqn
@@ -170,10 +173,10 @@ func (r *PgEntityRepo) SetEmbeddingID(ctx context.Context, workspaceID, fqn, emb
 	return nil
 }
 
-// SetEmbeddingWithHash sets embedding_id and content_hash for one entity.
-func (r *PgEntityRepo) SetEmbeddingWithHash(ctx context.Context, workspaceID, fqn, embeddingID, contentHash string) error {
-	const q = `UPDATE dm_entities SET embedding_id = $3, content_hash = $4 WHERE workspace_id = $1 AND fqn = $2`
-	if _, err := r.pool.Exec(ctx, q, workspaceID, fqn, embeddingID, contentHash); err != nil {
+// SetEmbeddingWithHash sets embedding_id and embed_hash without mutating content_hash.
+func (r *PgEntityRepo) SetEmbeddingWithHash(ctx context.Context, workspaceID, fqn, embeddingID, embedHash string) error {
+	const q = `UPDATE dm_entities SET embedding_id = $3, embed_hash = $4 WHERE workspace_id = $1 AND fqn = $2`
+	if _, err := r.pool.Exec(ctx, q, workspaceID, fqn, embeddingID, embedHash); err != nil {
 		return fmt.Errorf("pg_entity_repo: set embedding_id+hash fqn=%q ws=%q: %w", fqn, workspaceID, err)
 	}
 	return nil
@@ -203,14 +206,14 @@ func (r *PgEntityRepo) Query(ctx context.Context, workspaceID, query string) ([]
 	case strings.HasPrefix(query, kindPfx):
 		kind := strings.TrimPrefix(query, kindPfx)
 		const q = `
-SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata
+SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata, COALESCE(content_hash, ''), COALESCE(embed_hash, '')
 FROM   dm_entities
 WHERE  workspace_id = $1 AND kind = $2
 ORDER  BY fqn`
 		return r.runEntityQuery(ctx, q, workspaceID, kind)
 	default:
 		const q = `
-SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata
+SELECT workspace_id, fqn, kind, name, package, file, line, end_line, embedding_id, metadata, COALESCE(content_hash, ''), COALESCE(embed_hash, '')
 FROM   dm_entities
 WHERE  workspace_id = $1 AND fqn LIKE '%' || $2 || '%'
 ORDER  BY fqn`
@@ -254,8 +257,9 @@ func scanEntity(s rowScanner) (domainmap.CodeEntity, error) {
 		line, endLine                  int
 		embeddingID                    *string
 		metaJSON                       []byte
+		contentHash, embedHash         string
 	)
-	if err := s.Scan(&ws, &fqn, &kind, &name, &pkg, &file, &line, &endLine, &embeddingID, &metaJSON); err != nil {
+	if err := s.Scan(&ws, &fqn, &kind, &name, &pkg, &file, &line, &endLine, &embeddingID, &metaJSON, &contentHash, &embedHash); err != nil {
 		return domainmap.CodeEntity{}, err
 	}
 	meta, err := unmarshalMetadata(metaJSON)
@@ -271,6 +275,8 @@ func scanEntity(s rowScanner) (domainmap.CodeEntity, error) {
 		File:        file,
 		Line:        line,
 		EndLine:     endLine,
+		ContentHash: contentHash,
+		EmbedHash:   embedHash,
 		Metadata:    meta,
 	}
 	if embeddingID != nil {

@@ -85,7 +85,7 @@ func (w *EmbeddingWorker) drainOnce(ctx context.Context) (int, error) {
 			rctx = m[e.FQN]
 		}
 		doc := domainmap.BuildRichEntityDoc(e, rctx)
-		if e.ContentHash != "" && e.ContentHash == doc.ContentHash && e.EmbeddingID != "" {
+		if e.EmbedHash != "" && e.EmbedHash == doc.ContentHash && e.EmbeddingID != "" {
 			continue
 		}
 		toEmbed = append(toEmbed, e)

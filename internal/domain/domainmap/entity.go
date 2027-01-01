@@ -73,10 +73,16 @@ type CodeEntity struct {
 	// An empty string indicates no embedding has been computed yet.
 	EmbeddingID string `json:"embedding_id,omitempty"`
 
-	// ContentHash fingerprints the entity's embed-relevant content (EP-118 W3).
-	// Persistence preserves an existing EmbeddingID across a re-analyze when the
-	// hash is unchanged, so unchanged entities are not re-embedded.
+	// ContentHash fingerprints the pure code symbol content written by
+	// extraction/analyze and checked by ontology_edges-verify (EP-118 W3).
+	// Persistence preserves an existing EmbeddingID and EmbedHash across a
+	// re-analyze when ContentHash is unchanged.
 	ContentHash string `json:"content_hash,omitempty"`
+
+	// EmbedHash fingerprints the rich RAG document (RichEntityDoc.ContentHash)
+	// written only by EmbeddingWorker. Keeping it separate from ContentHash
+	// prevents ontology/context updates from triggering false edge drift.
+	EmbedHash string `json:"embed_hash,omitempty"`
 
 	// Metadata carries arbitrary key-value annotations (e.g. "visibility",
 	// "deprecated", "module"). The domain never interprets these values.
