@@ -19,12 +19,13 @@ type VerificationSpec struct {
 	ID           string            `json:"id"`
 	CardID       string            `json:"card_id,omitempty"`
 	Title        string            `json:"title"`
-	Engine       string            `json:"engine"` // "spock" | "real-surface"
-	SyncCommit   string            `json:"sync_commit"`
-	CoveredFiles []string          `json:"covered_files"`
-	FileHashes   map[string]string `json:"file_hashes"`
-	Invariants   []string          `json:"invariants"`
-	Mutations    []MutationCheck   `json:"mutations"`
+	Engine       string                   `json:"engine"` // "spock" | "real-surface" | "tlc-conformance"
+	SyncCommit   string                   `json:"sync_commit"`
+	CoveredFiles []string                 `json:"covered_files"`
+	FileHashes   map[string]string        `json:"file_hashes"`
+	Invariants   []string                 `json:"invariants"`
+	Mutations    []MutationCheck          `json:"mutations"`
+	Attestation  *VerificationAttestation `json:"attestation,omitempty"`
 }
 
 // DriftReport summarizes staleness and mutation-coverage issues on one VerificationSpec.
@@ -41,7 +42,32 @@ type DriftReport struct {
 
 // ValidateMutations verifies that every invariant has at least one negative mutation
 // and that every declared mutation was caught (failed on the broken variant).
+// For tlc-conformance specs (or specs carrying an attestation), it enforces the
+// SHA-256 attestation instead of trusting hand-edited caught flags.
 func ValidateMutations(spec VerificationSpec) []string {
+	if spec.Engine == "tlc-conformance" || spec.Attestation != nil {
+		if spec.Attestation == nil {
+			return []string{"missing signed verification attestation"}
+		}
+		a := *spec.Attestation
+		var gaps []string
+		if !a.VerifyAttestationIntegrity() {
+			gaps = append(gaps, "verification attestation hash mismatch (tampered)")
+		}
+		if !a.PositiveTraceValid {
+			gaps = append(gaps, "positive trace did not validate against spec")
+		}
+		if !a.NegativeMutationCaught {
+			gaps = append(gaps, "negative trace mutation was not caught")
+		}
+		if len(a.DeadActions) > 0 {
+			gaps = append(gaps, "dead actions detected: "+strings.Join(a.DeadActions, ", "))
+		}
+		if len(a.SpecWeakeningIssues) > 0 {
+			gaps = append(gaps, "spec weakening detected: "+strings.Join(a.SpecWeakeningIssues, "; "))
+		}
+		return gaps
+	}
 	var gaps []string
 	if len(spec.Mutations) == 0 {
 		return []string{"at least one negative mutation check is required"}

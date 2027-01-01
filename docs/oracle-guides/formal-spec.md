@@ -20,6 +20,8 @@ The `formal-spec.*` tools store a small formal-spec record, check TLA+ syntax, r
 - `formal-spec.tlc-run` and `formal-spec.tlc-status` run `tlc-rs` asynchronously against a `.tla` spec and optional `.cfg` file inside the active workspace.
 - `formal-spec.verify-scaffold` creates a `VerificationSpec` bound to `HEAD` and SHA-256 hashes of `covered_files`.
 - `formal-spec.verify-drift` checks stored verification specs against current files and records drift in the ontology.
+- `formal-spec.proptest-scaffold` generates `SpecTrace.tla`, `SpecTrace.cfg`, adapter contract, and a starter property test (`rapid`, `fast-check`, or `proptest`).
+- `formal-spec.conformance-verify` validates `trace.jsonl` via sandboxed `tlc-rs`, runs a 1-step negative trace mutation, enforces coverage > 0% on `covered_files`, checks spec weakening, and signs a SHA-256 `VerificationAttestation`.
 
 When `id` contains an inline TLA+ module (starting with `----`), `analyze` and `validate` run a `tlc-rs` parse check only.
 For full model checking with a `.cfg` file, run `formal-spec.tlc-run`.
@@ -46,6 +48,8 @@ The module header must match `---- MODULE name ----` (maximum 1 MiB).
 
 `formal-spec.verify-scaffold` accepts `workspace_id`, `id`, `card_id`, `title`, `engine`, `covered_files`, `invariants`, and `persist`.
 `formal-spec.verify-drift` accepts `workspace_id` and either `spec_id` or `card_id`.
+`formal-spec.proptest-scaffold` accepts `workspace_id`, `id`, `card_id`, `spec_module`, `language` (`go`|`ts`|`rust`), `actions`, `invariants`, `covered_files`, and `persist`.
+`formal-spec.conformance-verify` accepts `workspace_id`, `spec_id`, `spec_path`, `trace_spec_path`, `trace_config_path`, `trace_path`, `coverage_path` or `coverage_pct_by_file`, `covered_files`, `invariants`, `prev_spec_tla`, and `timeout_seconds`.
 
 ## formal-spec-example
 

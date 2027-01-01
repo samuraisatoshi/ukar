@@ -989,6 +989,8 @@
       "file.search",
       "file.write-section",
       "formal-spec.analyze",
+      "formal-spec.conformance-verify",
+      "formal-spec.proptest-scaffold",
       "formal-spec.report",
       "formal-spec.tlc-run",
       "formal-spec.tlc-status",
@@ -1343,6 +1345,8 @@
       "file.search",
       "file.write-section",
       "formal-spec.analyze",
+      "formal-spec.conformance-verify",
+      "formal-spec.proptest-scaffold",
       "formal-spec.report",
       "formal-spec.tlc-run",
       "formal-spec.tlc-status",
@@ -10550,6 +10554,174 @@
         "type": "object"
       },
       "name": "formal-spec.analyze"
+    },
+    "formal-spec.conformance-verify": {
+      "description": "Validate trace.jsonl against SpecTrace.tla with sandboxed tlc-rs. Checks a negative mutation, coverage, and spec weakening.",
+      "dispatch": {
+        "endpoint": "formal-spec.conformance-verify",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "description": "Parent kanban card ID",
+            "type": "string"
+          },
+          "coverage_path": {
+            "description": "Path to Go coverprofile or JSON coverage map inside workspace root",
+            "type": "string"
+          },
+          "coverage_pct_by_file": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "description": "Optional coverage percentage map by relative file path",
+            "propertyNames": {
+              "type": "string"
+            },
+            "type": "object"
+          },
+          "covered_files": {
+            "description": "Relative source paths that must have > 0% coverage",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "invariants": {
+            "description": "Declared invariant names",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "prev_spec_tla": {
+            "description": "Optional previous TLA+ text for spec-weakening diff guard",
+            "type": "string"
+          },
+          "spec_id": {
+            "description": "Verification spec identifier",
+            "minLength": 1,
+            "type": "string"
+          },
+          "spec_path": {
+            "description": "Path to base .tla spec inside workspace root",
+            "minLength": 1,
+            "type": "string"
+          },
+          "timeout_seconds": {
+            "description": "Max seconds per tlc-rs run (default 60)",
+            "exclusiveMinimum": 0,
+            "maximum": 9007199254740991,
+            "type": "integer"
+          },
+          "title": {
+            "description": "Short title",
+            "type": "string"
+          },
+          "trace_config_path": {
+            "description": "Optional path to SpecTrace.cfg inside workspace root",
+            "type": "string"
+          },
+          "trace_path": {
+            "description": "Path to trace.jsonl inside workspace root",
+            "minLength": 1,
+            "type": "string"
+          },
+          "trace_spec_path": {
+            "description": "Path to SpecTrace.tla inside workspace root",
+            "minLength": 1,
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "spec_id",
+          "spec_path",
+          "trace_spec_path",
+          "trace_path"
+        ],
+        "type": "object"
+      },
+      "name": "formal-spec.conformance-verify"
+    },
+    "formal-spec.proptest-scaffold": {
+      "description": "Generate SpecTrace.tla, SpecTrace.cfg, an adapter contract, and a starter property test.",
+      "dispatch": {
+        "endpoint": "formal-spec.proptest-scaffold",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actions": {
+            "description": "Spec action names",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "card_id": {
+            "description": "Parent kanban card ID",
+            "type": "string"
+          },
+          "covered_files": {
+            "description": "Relative source paths covered by conformance",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "id": {
+            "description": "Verification spec identifier",
+            "minLength": 1,
+            "type": "string"
+          },
+          "invariants": {
+            "description": "Spec invariant names",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "language": {
+            "description": "Workspace test language (default go)",
+            "enum": [
+              "go",
+              "ts",
+              "rust"
+            ],
+            "type": "string"
+          },
+          "persist": {
+            "description": "Save initial tlc-conformance spec record",
+            "type": "boolean"
+          },
+          "spec_module": {
+            "description": "Base TLA+ module name",
+            "minLength": 1,
+            "type": "string"
+          },
+          "title": {
+            "description": "Short title",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "spec_module"
+        ],
+        "type": "object"
+      },
+      "name": "formal-spec.proptest-scaffold"
     },
     "formal-spec.report": {
       "description": "Generate a structured summary report of the FormalSpec. Returns the spec id, title, status, a human-readable summary, and the full lists of constraints and properties.",

@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -14,6 +15,7 @@ import (
 	wsdomain "github.com/samuraisatoshi/ukar/internal/domain/workspace"
 	fsinfra "github.com/samuraisatoshi/ukar/internal/infra/formalspec"
 	fshttp "github.com/samuraisatoshi/ukar/internal/infra/httpapi/formalspec"
+	"github.com/samuraisatoshi/ukar/internal/infra/tlcrs"
 )
 
 type ontologyDriftRecorder struct {
@@ -116,10 +118,25 @@ func newVerificationServiceForRoot(root string, onto *ontoapp.Service) *fsapp.Ve
 
 func buildFormalSpecVerification(mux *http.ServeMux, repoRoot string, wsRepo wsdomain.WorkspaceRepository, onto *ontoapp.Service) formalDriftCheckerAdapter {
 	defaultSvc := newVerificationServiceForRoot(repoRoot, onto)
+	mc := tlcrs.NewRunner(os.Getenv(tlcrs.EnvBin))
 	svcForWS := func(ctx context.Context, wsID string) *fsapp.VerificationService {
 		root := resolveWorkspaceRepoRoot(ctx, wsRepo, wsID, repoRoot)
 		return newVerificationServiceForRoot(root, onto)
 	}
-	fshttp.NewVerificationHandlers(defaultSvc).WithWorkspaceServiceFactory(svcForWS).Register(mux)
+	confForWS := func(ctx context.Context, wsID string) *fsapp.ConformanceService {
+		root := resolveWorkspaceRepoRoot(ctx, wsRepo, wsID, repoRoot)
+		storeDir := filepath.Join(root, "spec", "verification")
+		return fsapp.NewConformanceService(
+			root,
+			fsinfra.NewFSRepoHasher(root),
+			fsinfra.NewFSSpecStore(storeDir),
+			mc,
+			ontologyDriftRecorder{onto: onto},
+		)
+	}
+	fshttp.NewVerificationHandlers(defaultSvc).
+		WithWorkspaceServiceFactory(svcForWS).
+		WithConformanceFactory(confForWS).
+		Register(mux)
 	return formalDriftCheckerAdapter{defaultSvc: defaultSvc, svcForWS: svcForWS}
 }
