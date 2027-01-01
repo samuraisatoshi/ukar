@@ -4,47 +4,49 @@
 
 # Ukar
 
-[English](README.md) · [Português](README.pt-BR.md) · [Wiki](https://github.com/samuraisatoshi/ukar/wiki) · [Releases](https://github.com/samuraisatoshi/ukar/releases/latest) · [Instalação por Agente](INSTALL_LLM.md)
+[English](README.md) · [Português](README.pt-BR.md) · [Setup Guide](SETUP-GUIDE.md) · [Wiki](https://github.com/samuraisatoshi/ukar/wiki) · [Releases](https://github.com/samuraisatoshi/ukar/releases/latest) · [Instalação por Agente](INSTALL_LLM.md)
 
 > **Dê memória, método e trilhos de segurança aos seus agentes de código — sem trocar seu editor ou sua LLM.**
 >
 > *Ukar* é um verbo causativo em **Tupi Antigo** (*"ordenar, compelir, fazer fazer"*), língua indígena clássica da família Tupi-Guarani do Brasil, cujo descendente vivo, o *Nheengatu*, ainda é falado na bacia amazônica.
 
-O **Ukar** é um plano de controle multiplataforma que transforma ferramentas de código com IA — **Antigravity**, **Claude Code**, **Codex**, **Cursor**, **OpenCode**, **Grok Build** e **Grok Bots** — em colegas de time disciplinados e verificáveis.
-Serve tanto para quem está começando (dev júnior ou *vibe coder*) quanto para times operando uma fábrica com swarm de bots autônomos.
+O **Ukar** é um companheiro multiplataforma para ferramentas de código com IA — **Antigravity**, **Claude Code**, **Codex**, **Cursor**, **OpenCode**, **Grok Build** e **Grok Bots**.
+Em vez de deixar agentes esquecerem decisões, reescreverem arquivos fora do escopo ou queimarem tokens em chats compactados sem fim, o Ukar mantém seu trabalho organizado, isolado por projeto e validado com testes reais.
 
 ---
 
 ## Veja em Ação
 
-| Portões Determinísticos vs. Caos do Chat Livre | Fábrica de Software Multi-Runtime (Swarm + Grok Bots) |
+| Fluxo Guiado vs. Caos do Chat Livre | Swarms de Agentes em Paralelo (Local, CLI & Nuvem) |
 | :---: | :---: |
-| <img src="docs/assets/ukar-deterministic-gates.gif" alt="Comparação animada entre chat sem controle e portões determinísticos FSM do Ukar" width="370" /> | <img src="docs/assets/ukar-swarm-factory.gif" alt="Fluxo animado da fábrica de software do Roadmap e Parabok até worktrees isolados e Grok Bots" width="370" /> |
-| <sub>Portões FSM no servidor, busca antes de leitura, arquivos `≤ 540` linhas e revisão cruzada evitam loops cegos. *(Fluxo ilustrativo, não é benchmark.)*</sub> | <sub>Do `Roadmap` e experimentos no **Parabok** até worktrees paralelos com modelos locais zero-key, **Grok Build** e **Grok Bots**.</sub> |
+| <img src="docs/assets/ukar-deterministic-gates.gif" alt="Comparação animada entre chat sem controle e checkpoints guiados do Ukar" width="370" /> | <img src="docs/assets/ukar-swarm-factory.gif" alt="Fluxo animado do Roadmap e experimentos até worktrees isolados e bots" width="370" /> |
+| <sub>Cards, checkpoints, busca antes de leitura e validação real evitam loops cegos. *(Fluxo ilustrativo, não é benchmark.)*</sub> | <sub>Saia de um único chat para workers paralelos usando suas CLIs, modelos locais ou bots remotos com segurança.</sub> |
 
 ---
 
-## Que Problema o Ukar Resolve?
+## O Que o Ukar Faz por Você
 
-| Quem | A Dor do Dia a Dia | Como o Ukar Ajuda |
+| Necessidade | Dor do Dia a Dia | Como o Ukar Ajuda |
 | --- | --- | --- |
-| **Devs Juniores** | *"Minha IA reescreveu 15 arquivos de uma vez e quebrou o build."* | O trabalho segue **cards e checkpoints**: o agente mapeia o código primeiro, mexe só na tarefa ativa e prova os testes antes de fechar. |
-| **Vibe Coders** | *"A cada chat novo a IA esquece o que decidimos ontem."* | **Ontologia viva + memória por workspace:** briefs de `≤ 500` tokens e hashes SHA-256 evitam que bots esqueçam o que já existe ou quebrem regras antigas. |
-| **Tech Leads & Times** | *"Agentes queimam tokens lendo arquivos gigantes e ficam chutando."* | **Busca antes de leitura + arquitetura limpa:** DomainMap, Oracle e arquivos DDD `≤ 540` linhas mantêm o contexto enxuto e o feedback rápido. |
-| **Bots Autônomos (Grok Bots)** | *"Não dá para ficar olhando cada bot rodando em paralelo."* | **Trilhos rígidos no servidor:** tokens efêmeros `ukar_bot_*` travados a uma tarefa, isolamento por `git worktree`, trava contra loops e revisão `Author != Judge`. |
-| **Troca de Máquina** | *"Preciso levar meu projeto e memória para uma máquina com pouco disco."* | **Portabilidade zero-extract:** gera arquivo [Tipiti](https://github.com/samuraisatoshi/tipiti) (`.tipiti`) comprimido e importa direto no PostgreSQL via NFSv3 sem explodir dump em disco. |
-| **Limite Honesto** | *Script descartável de 10 minutos sem infra* | Pacotes de skills puramente em Markdown são mais rápidos para protótipos rápidos. O Ukar brilha quando você precisa de governança durável, memória e operação segura multi-agente. |
+| **Memória Entre Chats** | *"A cada chat novo a IA esquece o que decidimos ontem."* | Decisões, regras, specs e lições ficam fora do chat para qualquer sessão nova retomar sem perda. |
+| **Mudanças Seguras** | *"Minha IA reescreveu 15 arquivos de uma vez e quebrou o build."* | O trabalho segue **cards e checkpoints**: encontra o código certo primeiro, edita só o necessário e testa antes de fechar. |
+| **Menos Gasto de Contexto** | *"Meu chat compactou 4 vezes e a IA começou a se perder."* | **Sessões de contexto por sprint/card**, quadro Kanban vivo e docs em seções permitem abrir chats limpos em vez de lutar contra compactação. |
+| **Sem Amarra de Provedor** | *"Não tenho GPU ou quero modelos diferentes por tarefa."* | Combine **Antigravity**, **OpenCode**, **Grok Build**, **Grok Bot**, **Claude Code**, **Ollama**, **Ollama Cloud** ou **Gemini API** — um modelo por função. |
+| **Times Paralelos de IA** | *"Quero vários bots trabalhando juntos sem conflito."* | Cada worker roda em seu próprio branch isolado, com fronteira rígida por workspace e revisão cruzada. |
+| **Portabilidade** | *"Preciso levar meu projeto e memória para outra máquina."* | Empacote o workspace em arquivo [Tipiti](https://github.com/samuraisatoshi/tipiti) comprimido e importe em outra máquina sem complicação. |
 
 > [!NOTE]
-> **Ferramentas complementares (mesmo autor, opcionais):** o Ukar funciona sozinho e se integra opcionalmente a duas ferramentas irmãs do mesmo autor:
-> - **[Tipiti](https://github.com/samuraisatoshi/tipiti)** (`brew install samuraisatoshi/tap/tipiti`) — contêiner de arquivo recém-lançado com reconhecimento de domínio e mount NFSv3 loopback zero-extract, usado para exportar e importar workspaces entre máquinas.
-> - **[Parabok](https://github.com/samuraisatoshi/parabok)** (`brew install samuraisatoshi/tap/parabok`) — grafo de hipóteses e fronteira de Pareto fora do Git, usado em experimentos de P&D com métricas reais.
+> **Ferramentas irmãs (mesmo autor, opcionais):** o Ukar funciona sozinho e integra opcionalmente com:
+> - **[Tipiti](https://github.com/samuraisatoshi/tipiti)** (`brew install samuraisatoshi/tap/tipiti`) — contêiner de arquivo para exportar e importar workspaces entre máquinas.
+> - **[Parabok](https://github.com/samuraisatoshi/parabok)** (`brew install samuraisatoshi/tap/parabok`) — grafo de hipóteses e fronteira de Pareto para experimentos de P&D.
 
 ---
 
 ## Como Instalar por Plataforma
 
-### macOS & Linux (Homebrew — Recomendado)
+Sem precisar de `git clone`. Escolha seu canal:
+
+### macOS & Linux — Homebrew (Recomendado)
 ```bash
 brew tap samuraisatoshi/tap
 brew install samuraisatoshi/tap/ukar
@@ -52,63 +54,60 @@ ukar-install
 ```
 Para atualizar depois: `brew upgrade samuraisatoshi/tap/ukar && ukar-install`.
 
-### Conda / Mamba / Pixi (macOS, Linux, Windows)
+### macOS, Linux & Windows — Conda / Mamba / Pixi
 ```bash
 conda install -c https://prefix.dev/samuraisatoshi/tap ukar
 ukar-install
 ```
 
-### Binários Prontos ([Releases → Latest](https://github.com/samuraisatoshi/ukar/releases/latest))
-Sem `git clone`. Baixe o pacote da sua plataforma junto com o `SHA256SUMS`:
+### Binários Prontos — Todas as Plataformas ([Releases → Latest](https://github.com/samuraisatoshi/ukar/releases/latest))
+Baixe o pacote da sua plataforma junto com o `SHA256SUMS`:
 - **macOS:** `mac-apple-silicon.tar.gz` (`arm64`) · `mac-intel.tar.gz` (`amd64`)
 - **Linux:** `linux-x86_64.tar.gz` (`amd64`) · `linux-arm64.tar.gz` (`arm64`)
 - **Windows:** `windows.zip` (`amd64`)
 
-Valide os checksums, extraia e execute `./bin/ukar-install` (ou `.\bin\ukar-install.exe` no Windows). Ele instala tudo de forma permanente em `~/.ukar/install`.
+Valide os checksums, extraia e execute `./bin/ukar-install` (ou `.\bin\ukar-install.exe` no Windows).
 
 > [!TIP]
-> **Prefere que seu agente de IA instale por você?**
-> Peça ao seu agente (Grok Build / Grok Bots, Claude Code, OpenCode, Codex, Antigravity ou Cursor) para seguir o **[INSTALL_LLM.md](INSTALL_LLM.md)** — sem `git clone`. Ele instala via Homebrew ou binários prontos das GitHub Releases, configura o `ai-providers.yaml`, reindexa o Oracle e suporta import opcional de `.tipiti`.
+> **Prefere que seu agente de IA instale por você?** Aponte-o para o **[INSTALL_LLM.md](INSTALL_LLM.md)**. Depois de instalar, use o **[SETUP-GUIDE.md](SETUP-GUIDE.md)** para configuração e correções por plataforma.
 
 ---
 
-## Primeiros 3 Minutos
+## Use em Linguagem Natural (`mcp ukar <pedido>`)
 
-1. **Conecte seu agente** (sem fixar `UKAR_WORKSPACE_ID` global, funciona de qualquer pasta):
-   ```bash
-   node ~/.ukar/install/scripts/register-all.js --harness all --transport http
-   ```
-   *(Troque `all` por `grok`, `claude`, `opencode`, `codex`, `antigravity` ou `cursor`.)*
+Você **não** precisa decorar nomes de ferramentas. Abra a pasta do projeto e peça naturalmente:
 
-2. **Abra a pasta do seu projeto e peça em linguagem natural:**
-   - *"Registre este projeto no Ukar e mapeie o código."*
-   - *"Crie um card para validar assinatura de webhook, quebre em tarefas e implemente com testes."*
-   - *"Pergunte ao Oracle como exportar este workspace para outro computador."*
+- *"mcp ukar registre este projeto e mapeie o código"*
+- *"mcp ukar inicie uma sessão de contexto para a sprint SP-12 e mostre o que está pronto"*
+- *"mcp ukar corrija a issue #42 com card, edição focada e testes de regressão"*
+- *"mcp ukar encerre esta sessão e gere um handoff para eu abrir um chat novo"*
+- *"mcp ukar configure opencode-api para raciocínio, grok-bot como revisor e ollama-cloud para embeddings"*
 
-3. **Acompanhe a fábrica ao vivo:**
-   Acesse `http://127.0.0.1:6583` para ver o quadro Kanban, ontologia, gasto de tokens e workers/provedores conectados.
+Acompanhe quadro, ontologia, workers e gasto de tokens ao vivo em **`http://127.0.0.1:6583`**.
 
 ---
 
-## Capítulos de Destaque: Ontologia, Fábrica de Software & `pstack`
+## Índice de Documentação
 
-- **[Ontologia em Circuito Fechado (Memória & Drift) →](docs/Ontology-Memory-and-Drift.md)** — como o grafo TBox liga regras, invariantes, ADRs, specs e código com hashes SHA-256, injeta briefs de `≤ 500` tokens e evita que bots esqueçam o que já existe ou quebrem regras antigas.
-- **[Fábrica de Software com Swarm & Grok Bots →](docs/Software-Factory-Swarm.md)** — como sair de um único chat para uma linha de montagem completa com `Roadmap → Epic → Sprint → CardTask`, experimentos no **Parabok**, worktrees isolados, modelos locais zero-key, **Grok Bots**, portões de qualidade e portabilidade Tipiti.
-- **[Ukar vs. `pstack` (Avaliação de Técnicas) →](docs/Comparison-pstack.md)** — comparação técnica respeitosa em 8 pilares entre kits de skills em prompt e o control plane determinístico do Ukar: FSM Kanban governada, Ontologia viva, specs formais, **DDD + Hexagonal + `≤ 540` linhas**, **Parabok** (vs. `/arena`) e o que optamos por não trazer.
+Comece pelo **Setup Guide** e vá direto ao guia que precisar *(guias de referência em inglês)*:
 
----
+| Comece Aqui | O Que Você Vai Encontrar |
+| --- | --- |
+| **[SETUP-GUIDE.md](SETUP-GUIDE.md)** | Configuração pós-instalação para **macOS, Linux e Windows**, PostgreSQL / banco remoto BYO, provedores de IA e correções por ambiente |
+| **[docs/Harness-Setup.md](docs/Harness-Setup.md)** | Como configurar cada harness (`claude`, `opencode`, `antigravity`, `codex`, `cursor`, `grok`), **MCP global vs. por projeto** e como evitar leak entre workspaces |
+| **[docs/User-Best-Practices.md](docs/User-Best-Practices.md)** | Boas práticas diárias e exemplos de prompts com **`"mcp ukar <pedido>"`** (sem decorar nomes de tools) |
+| **[docs/Context-Memory-Economy.md](docs/Context-Memory-Economy.md)** | Como economizar memória de contexto sem compactação usando **sessões por sprint/card**, **Kanban board** e **Vault docs** |
+| **[docs/Agent-Swarms-Guide.md](docs/Agent-Swarms-Guide.md)** | Como usar **agent swarms** com CLIs headless (`agy`, `opencode`, `grok`, `claude`), **Grok Bots**, **Ollama**, **Magnitude** e APIs em nuvem |
 
-## Wiki e Índice de Documentação
-
-Os detalhes técnicos — benchmarks, arquitetura, variáveis de ambiente, serviço nativo e build — ficam organizados na [**GitHub Wiki do Ukar**](https://github.com/samuraisatoshi/ukar/wiki) e em `docs/` *(documentos de referência em inglês)*.
+### Mais Guias e Referências
 
 | Assunto | Documentos |
 | --- | --- |
-| **Começando** | [INSTALL.md](INSTALL.md) · [INSTALL_LLM.md](INSTALL_LLM.md) · [SETUP-GUIDE.md](SETUP-GUIDE.md) · [docs/Workspaces.md](docs/Workspaces.md) · [docs/Doctor.md](docs/Doctor.md) |
-| **Dia a Dia & Portabilidade** | [docs/Dev-Best-Practices.md](docs/Dev-Best-Practices.md) · [docs/Oracle.md](docs/Oracle.md) · [docs/Workspace-Portability.md](docs/Workspace-Portability.md) · [docs/Legacy-Codebase-Bootstrap.md](docs/Legacy-Codebase-Bootstrap.md) |
-| **Ontologia, Swarm & Comparações** | [docs/Ontology-Memory-and-Drift.md](docs/Ontology-Memory-and-Drift.md) · [docs/Software-Factory-Swarm.md](docs/Software-Factory-Swarm.md) · [docs/Comparison-pstack.md](docs/Comparison-pstack.md) · [docs/A2A.md](docs/A2A.md) · [docs/Multi-MCP.md](docs/Multi-MCP.md) · [docs/Remote-Tailscale-MCP.md](docs/Remote-Tailscale-MCP.md) |
-| **Arquitetura, Specs & Decisões** | [docs/Home.md](docs/Home.md) · [docs/Architecture.md](docs/Architecture.md) · [docs/Topology.md](docs/Topology.md) · [docs/Decisions.md](docs/Decisions.md) · [docs/Roadmap.md](docs/Roadmap.md) |
-| **Configuração, Operação & Build** | [docs/Configuration.md](docs/Configuration.md) · [docs/Distribution.md](docs/Distribution.md) · [docs/IaC-Deploy.md](docs/IaC-Deploy.md) · [docs/Development.md](docs/Development.md) · [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md) · [CHANGELOG.md](CHANGELOG.md) |
+| **Instalação & Diagnóstico** | [INSTALL.md](INSTALL.md) · [INSTALL_LLM.md](INSTALL_LLM.md) · [docs/Workspaces.md](docs/Workspaces.md) · [docs/Doctor.md](docs/Doctor.md) |
+| **Dia a Dia & Portabilidade** | [docs/Oracle.md](docs/Oracle.md) · [docs/Workspace-Portability.md](docs/Workspace-Portability.md) · [docs/Legacy-Codebase-Bootstrap.md](docs/Legacy-Codebase-Bootstrap.md) · [docs/Dev-Best-Practices.md](docs/Dev-Best-Practices.md) |
+| **Memória, Fábrica & Comparações** | [docs/Ontology-Memory-and-Drift.md](docs/Ontology-Memory-and-Drift.md) · [docs/Software-Factory-Swarm.md](docs/Software-Factory-Swarm.md) · [docs/Comparison-pstack.md](docs/Comparison-pstack.md) · [docs/A2A.md](docs/A2A.md) · [docs/Multi-MCP.md](docs/Multi-MCP.md) · [docs/Remote-Tailscale-MCP.md](docs/Remote-Tailscale-MCP.md) |
+| **Mergulho Técnico (Wiki)** | [docs/Home.md](docs/Home.md) · [docs/Architecture.md](docs/Architecture.md) · [docs/Topology.md](docs/Topology.md) · [docs/Decisions.md](docs/Decisions.md) · [docs/Roadmap.md](docs/Roadmap.md) |
+| **Operação & Contribuição** | [docs/Configuration.md](docs/Configuration.md) · [docs/Distribution.md](docs/Distribution.md) · [docs/IaC-Deploy.md](docs/IaC-Deploy.md) · [docs/Development.md](docs/Development.md) · [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md) · [CHANGELOG.md](CHANGELOG.md) |
 
 ---
 
