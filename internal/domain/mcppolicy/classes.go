@@ -145,7 +145,9 @@ var (
 		"deploy_reconcile-graph":  ClassOther,
 		"doc_summarize":           ClassOther,
 		"ddr_record":              ClassOther,
-		"ddr_review":              ClassOther,
+		"ddr_review":                     ClassOther,
+		"formal-spec_proptest-scaffold":  ClassOther,
+		"formal-spec_conformance-verify": ClassOther,
 	}
 
 	// IfHashTools lists read tools whose core answers carry a hash and honor if_hash.

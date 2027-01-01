@@ -120,6 +120,8 @@ export const OVERRIDES: Readonly<Record<string, ToolClass>> = {
   doc_summarize: "other",
   ddr_record: "other",
   ddr_review: "other",
+  "formal-spec_proptest-scaffold": "other",
+  "formal-spec_conformance-verify": "other",
 };
 
 /** Read tools whose core answer carries a hash and honours if_hash. */

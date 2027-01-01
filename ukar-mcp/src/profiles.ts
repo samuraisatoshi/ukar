@@ -224,7 +224,8 @@ export const PROFILE_TOOL_COUNTS: Record<Profile, number> = {
   // Bumped 457->461 (CD-AI-PROVIDER-MULTIPROTO-01): +4 for ai-config.get/-set-role/-set-provider/-validate.
   // Bumped 461->462 (CD-ONTO-EDGE-UNLINK-01): +1 for ontology.edge-unlink.
   // kanban-only tools (sidetask-*, ddr.*) live in PROFILE_TOOL_COUNTS.kanban, not 'all' (code+infra+data).
-  all: 462,
+  // Bumped 462->464 (CD-FORMAL-PROPTEST-01): +2 for formal-spec.proptest-scaffold/-conformance-verify.
+  all: 464,
 
   kanban: KANBAN_TOOL_COUNT + KANBAN_CARD_TOOL_COUNT + CARDTASK_TOOL_COUNT + KANBAN_INTEL_TOOL_COUNT + SIDETASK_TOOL_COUNT + DDR_TOOL_COUNT + KANBAN_AGENT_CONTEXT_TOOL_COUNT + KANBAN_STACK_TOOL_COUNT,
   // workspace = lifecycle/memory/session/metrics groups migrated out of kanban (EP-070 W1)

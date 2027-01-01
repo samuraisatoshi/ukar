@@ -1046,6 +1046,14 @@
       "class": "exec",
       "tokens": 1500
     },
+    "formal-spec_conformance-verify": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "formal-spec_proptest-scaffold": {
+      "class": "other",
+      "tokens": 1500
+    },
     "formal-spec_report": {
       "class": "get",
       "tokens": 300

@@ -30,7 +30,7 @@ function toResult(r: CoreResult): CallToolResult {
 }
 
 /** Number of tools registered by registerFormalSpecTools. */
-export const FORMALSPEC_TOOL_COUNT = 7;
+export const FORMALSPEC_TOOL_COUNT = 9;
 
 /** Common FormalSpec input fields shared across all three tools. */
 const formalSpecSchema = {
@@ -132,6 +132,44 @@ export function registerFormalSpecTools(server: McpServer, client: CoreClient): 
       workspace_id: z.string().optional().describe("Target workspace identifier"),
       spec_id: z.string().optional().describe("Single verification spec identifier to check"),
       card_id: z.string().optional().describe("Kanban card ID to check all linked specs"),
+    },
+  );
+
+  tool(
+    "formal-spec.proptest-scaffold",
+    "Generate SpecTrace.tla, SpecTrace.cfg, an adapter contract, and a starter property test.",
+    {
+      workspace_id: z.string().optional().describe("Target workspace identifier"),
+      id: z.string().min(1).describe("Verification spec identifier"),
+      card_id: z.string().optional().describe("Parent kanban card ID"),
+      title: z.string().optional().describe("Short title"),
+      spec_module: z.string().min(1).describe("Base TLA+ module name"),
+      language: z.enum(["go", "ts", "rust"]).optional().describe("Workspace test language (default go)"),
+      actions: z.array(z.string()).optional().describe("Spec action names"),
+      invariants: z.array(z.string()).optional().describe("Spec invariant names"),
+      covered_files: z.array(z.string()).optional().describe("Relative source paths covered by conformance"),
+      persist: z.boolean().optional().describe("Save initial tlc-conformance spec record"),
+    },
+  );
+
+  tool(
+    "formal-spec.conformance-verify",
+    "Validate trace.jsonl against SpecTrace.tla with sandboxed tlc-rs. Checks a negative mutation, coverage, and spec weakening.",
+    {
+      workspace_id: z.string().optional().describe("Target workspace identifier"),
+      spec_id: z.string().min(1).describe("Verification spec identifier"),
+      card_id: z.string().optional().describe("Parent kanban card ID"),
+      title: z.string().optional().describe("Short title"),
+      spec_path: z.string().min(1).describe("Path to base .tla spec inside workspace root"),
+      trace_spec_path: z.string().min(1).describe("Path to SpecTrace.tla inside workspace root"),
+      trace_config_path: z.string().optional().describe("Optional path to SpecTrace.cfg inside workspace root"),
+      trace_path: z.string().min(1).describe("Path to trace.jsonl inside workspace root"),
+      coverage_path: z.string().optional().describe("Path to Go coverprofile or JSON coverage map inside workspace root"),
+      coverage_pct_by_file: z.record(z.string(), z.number()).optional().describe("Optional coverage percentage map by relative file path"),
+      covered_files: z.array(z.string()).optional().describe("Relative source paths that must have > 0% coverage"),
+      invariants: z.array(z.string()).optional().describe("Declared invariant names"),
+      prev_spec_tla: z.string().optional().describe("Optional previous TLA+ text for spec-weakening diff guard"),
+      timeout_seconds: z.number().int().positive().optional().describe("Max seconds per tlc-rs run (default 60)"),
     },
   );
 }
