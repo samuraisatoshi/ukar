@@ -32,7 +32,7 @@ search_phrases:
 
 Ukar connects to an optional out-of-process **MANS** sidecar (`>= 0.15.0` Agent VM or Plane 2) via `mans.ukar.memory v1.0` (`actor: "ukar"`, epistemic ceiling `OBSERVED_FACT`). When disabled (default), Ukar runs standalone with zero overhead.
 
-## Multi-Workspace Availability and Opt-In
+## multi-workspace-availability
 
 MANS is available to **any** Ukar workspace. Each workspace stays strictly sovereign and isolated by its `workspace_id` slug, with no shared mutable state and no implicit cross-workspace reads.
 
@@ -47,7 +47,7 @@ To discover availability at runtime from any agent or swarm worker:
 - Call `episodic_precheck` (or `context_pack` with `include_precheck: true`) and check `"enabled": true`.
 - On the host CLI, run `ukar-cli plugin status --plugin mans`.
 
-## Activation
+## activation
 
 Set the environment variables in `~/.ukar/env` (mode `0600`) before starting `ukar-core`:
 
@@ -61,13 +61,13 @@ UKAR_MANS_HTTP_URL=http://127.0.0.1:8788
 # UKAR_MANS_RECALL_TIMEOUT_MS=150
 ```
 
-## Canonical Topics and Durable State
+## canonical-topics-and-durable-state
 
 Ukar never uses raw ephemeral IDs (`CD-*`, `CT-*`, `KB-*`, UUIDs, or timestamps) as MANS `topic` values. Every event maps to a reusable canonical slug (`<= 63` bytes) derived from work type, epic, tags, or subsystem keywords so episodes stay below the MANS 256-node ontology cap and share risk priors across cards.
 
 When migration `0172_mans_sync_state` is applied, `ukar-core` persists `(workspace_id, scope_key, topic, episode_id)` and unresolved antigens in Postgres (falling back seamlessly to in-memory maps if unavailable).
 
-## Automatic Workspace and Swarm Lifecycle
+## automatic-workspace-lifecycle
 
 1. **Read (`context_pack`)**: queries `episode_recall` with a strict fail-open `150 ms` ceiling (`include_antigens: true`, `include_resident: true`) and returns separated fields: `episodic_antigens`, `resident_memory`, `episodic_lessons`, `peer_consultations`, and optional `precheck`. Explicit read-only peer reads require `consult: ["peer-ws"]` (max 4, never implicit).
 2. **Entry Briefings (KV-cache friendly)**: `context.session-start`, `context.compact-resume`, `cardtask.dispatch`, `swarm.start`, and `kanban.agent-context-resolve` append active antigens, resident lessons, and precheck status in tool responses or initial task messages — never inside static system prompts.
@@ -75,7 +75,7 @@ When migration `0172_mans_sync_state` is applied, `ukar-core` persists `(workspa
 4. **Write — Solutions and decisions**: `swarm_complete` stages unverified claims as `QUARANTINED`. Approved `cardtask_validate`, `PASS` verdicts, `kanban_card-move -> done`, and `workspace_kb-add` (`kind: "lesson"`) record `OBSERVED_FACT` and resolve tracked antigens. `qa_decide` records `kind: "decision"`.
 5. **Consolidation**: `context_session-finish` and `kanban_sprint-close` trigger `episode_consolidate` (`run_sleep: true`, `max_resident_bytes: 2048`) with honest `succeeded`, `failed`, or `revised` outcomes.
 
-## Agent Tools (Workspace Profile)
+## agent-tools
 
 - `episodic_precheck`: runs MANS `mans_precheck` (or a conservative `episode_recall` fallback on Plane 2) before risky edits and returns `ALLOW`, `CAUTION`, or `BLOCK`.
 - `episodic_quarantine-review`: runs `list`, `promote` (to `OBSERVED_FACT` only), or `reject` on quarantined claims during review.
