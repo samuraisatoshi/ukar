@@ -67,6 +67,18 @@ for input_ver in "v${VER}" "${VER}"; do
   grep -Fq "${WIN_UP}" "${TMP}/out/winget/Ukar.UkarCore.installer.yaml" || fail "windows sha (upper) missing in winget"
   grep -Fq "${EXPECTED_BASE}/ukar-v${VER}-windows.zip" "${TMP}/out/winget/Ukar.UkarCore.installer.yaml" || fail "windows release URL missing in winget"
   grep -Fq "ukar-v${VER}-windows/bin/ukar-core.exe" "${TMP}/out/winget/Ukar.UkarCore.installer.yaml" || fail "windows relative path missing in winget"
+
+  # Conda CEP-14 recipe carries all 5 SHAs (lowercase for Windows), exact URLs, and binary_relocation: false.
+  CREC="${TMP}/out/conda/recipe.yaml"
+  test -s "${CREC}" || fail "missing rendered conda recipe: ${CREC}"
+  grep -Fq "version: \"${VER}\"" "${CREC}" || fail "version missing in conda recipe"
+  grep -Fq "${ARM}" "${CREC}" || fail "mac-apple-silicon sha missing in conda recipe"
+  grep -Fq "${AMD}" "${CREC}" || fail "mac-intel sha missing in conda recipe"
+  grep -Fq "${LARM}" "${CREC}" || fail "linux-arm64 sha missing in conda recipe"
+  grep -Fq "${LAMD}" "${CREC}" || fail "linux-x86_64 sha missing in conda recipe"
+  grep -Fq "${WIN}" "${CREC}" || fail "windows lowercase sha missing in conda recipe"
+  grep -Fq "binary_relocation: false" "${CREC}" || fail "binary_relocation: false missing in conda recipe"
+  grep -Fq "${EXPECTED_BASE}/ukar-v${VER}-windows.zip" "${CREC}" || fail "windows release URL missing in conda recipe"
 done
 
 # Double leading 'vv' must fail closed.

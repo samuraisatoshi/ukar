@@ -33,6 +33,17 @@ ukar-core --version
 The Homebrew formula installs the complete self-contained bundle under `libexec` and links all four binaries into `PATH`.
 Proceed directly to **Step 1**.
 
+### Option A2 — Conda / Mamba / Micromamba / Pixi (macOS, Linux, Windows)
+
+If `conda`, `mamba`, `micromamba`, or `pixi` is available:
+
+```bash
+conda install -y -c https://prefix.dev/samuraisatoshi ukar
+ukar-core --version
+```
+
+Proceed directly to **Step 1** (`ukar-install --yes --cli all --ai-provider auto`).
+
 ### Option B — Direct GitHub Release Binary (No Homebrew, No `git clone`)
 
 Use this option on Windows, on Linux without Homebrew, or on macOS without Homebrew.

@@ -209,11 +209,47 @@ func TestIsPackageManagerManaged(t *testing.T) {
 		{"C:\\Users\\dev\\scoop\\apps\\ukar\\1.24.0", true},
 		{"/Users/dev/Downloads/ukar-v1.24.0", false},
 		{"/tmp/ukar-dist", false},
+		{"/opt/miniforge3/envs/dev/libexec/ukar", true},
+		{"/home" + "/ci/micromamba/envs/ukar/libexec/ukar", true},
+		{"/tmp/project/.pixi/envs/default/libexec/ukar", true},
 	}
 	for _, tc := range cases {
 		if got := IsPackageManagerManaged(tc.path); got != tc.want {
 			t.Errorf("IsPackageManagerManaged(%q) = %v, want %v", tc.path, got, tc.want)
 		}
+	}
+}
+
+func TestResolveBundleRoot_CondaLayoutsAndPrefixEnv(t *testing.T) {
+	tmp := t.TempDir()
+	// Windows-style Conda layout (no symlink): <prefix>/Library/bin/ukar-install.exe -> <prefix>/Library/libexec/ukar
+	winBundle := filepath.Join(tmp, "Library", "libexec", "ukar")
+	if err := os.MkdirAll(filepath.Join(winBundle, "bin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(winBundle, "config"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(tmp, "Library", "bin"), 0755); err != nil {
+		t.Fatal(err)
+	}
+	writeFileHelper(t, filepath.Join(winBundle, "config", "mcp.json.template"), "{}")
+	winBin := filepath.Join(tmp, "Library", "bin", "ukar-install.exe")
+	writeFileHelper(t, winBin, "bin")
+
+	want := winBundle
+	if eval, err := filepath.EvalSymlinks(winBundle); err == nil {
+		want = eval
+	}
+	if got := ResolveBundleRoot(winBin); got != want {
+		t.Fatalf("ResolveBundleRoot(conda win) = %q, want %q", got, want)
+	}
+
+	// CONDA_PREFIX env var marks arbitrary custom env paths as managed.
+	customEnv := filepath.Join(tmp, "custom-env")
+	t.Setenv("CONDA_PREFIX", customEnv)
+	if !IsPackageManagerManaged(filepath.Join(customEnv, "libexec", "ukar")) {
+		t.Fatal("expected CONDA_PREFIX path to be marked package-manager managed")
 	}
 }
 

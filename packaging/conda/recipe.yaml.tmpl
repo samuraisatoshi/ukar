@@ -1,0 +1,74 @@
+# CEP-14 rattler-build recipe template for Ukar (rendered by packaging/render.sh).
+# Packages verified prebuilt GitHub Release binaries without recompiling.
+context:
+  version: "@VERSION@"
+
+package:
+  name: ukar
+  version: "${{ version }}"
+
+source:
+  - if: osx and arm64
+    url: "@BASE_URL@/ukar-v@VERSION@-mac-apple-silicon.tar.gz"
+    sha256: "@SHA_DARWIN_ARM64@"
+  - if: osx and x86_64
+    url: "@BASE_URL@/ukar-v@VERSION@-mac-intel.tar.gz"
+    sha256: "@SHA_DARWIN_AMD64@"
+  - if: linux and aarch64
+    url: "@BASE_URL@/ukar-v@VERSION@-linux-arm64.tar.gz"
+    sha256: "@SHA_LINUX_ARM64@"
+  - if: linux and x86_64
+    url: "@BASE_URL@/ukar-v@VERSION@-linux-x86_64.tar.gz"
+    sha256: "@SHA_LINUX_AMD64@"
+  - if: win and x86_64
+    url: "@BASE_URL@/ukar-v@VERSION@-windows.zip"
+    sha256: "@SHA_WINDOWS_AMD64_LOWER@"
+
+build:
+  number: 0
+  dynamic_linking:
+    binary_relocation: false
+  script:
+    - if: unix
+      then: |
+        set -euo pipefail
+        DEST="${PREFIX}/libexec/ukar"
+        mkdir -p "${DEST}" "${PREFIX}/bin"
+        for entry in bin mcp config scripts docs harness .opencode .ukar INSTALL.md INSTALL_LLM.md SETUP-GUIDE.md README.md LICENSE NOTICE COMMERCIAL-LICENSE.md; do
+          if [ -e "${entry}" ]; then
+            cp -R "${entry}" "${DEST}/"
+          fi
+        done
+        for bin in ukar-core ukar-migrate ukar-install ukar-cli; do
+          chmod +x "${DEST}/bin/${bin}"
+          ln -sf "../libexec/ukar/bin/${bin}" "${PREFIX}/bin/${bin}"
+        done
+    - if: win
+      then: |
+        set DEST=%PREFIX%\Library\libexec\ukar
+        if not exist "%DEST%" mkdir "%DEST%"
+        if not exist "%PREFIX%\Library\bin" mkdir "%PREFIX%\Library\bin"
+        xcopy /E /I /Y * "%DEST%\" >nul
+        for %%B in (ukar-core.exe ukar-migrate.exe ukar-install.exe ukar-cli.exe) do (
+          copy /Y "%DEST%\bin\%%B" "%PREFIX%\Library\bin\%%B" >nul
+        )
+
+tests:
+  - script:
+      - if: unix
+        then:
+          - ukar-core --version
+          - test -f "${PREFIX}/libexec/ukar/config/mcp.json.template"
+      - if: win
+        then:
+          - ukar-core.exe --version
+          - if not exist "%PREFIX%\Library\libexec\ukar\config\mcp.json.template" exit 1
+
+about:
+  homepage: https://github.com/samuraisatoshi/ukar
+  repository: https://github.com/samuraisatoshi/ukar
+  license: AGPL-3.0-only
+  license_file:
+    - LICENSE
+    - NOTICE
+  summary: "Governed AI engineering control plane (ukar-core, ukar-migrate, ukar-install, ukar-cli)"

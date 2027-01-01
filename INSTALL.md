@@ -38,6 +38,20 @@ Your `~/.ukar/env` and `~/.ukar/ai-providers.yaml` files are preserved during up
 
 ---
 
+## Path 1B — Conda / Mamba / Micromamba / Pixi (macOS, Linux, Windows)
+
+```bash
+conda install -c https://prefix.dev/samuraisatoshi ukar
+# Or: mamba / micromamba install -c https://prefix.dev/samuraisatoshi ukar
+# Or: pixi global install -c https://prefix.dev/samuraisatoshi ukar
+ukar-install
+```
+
+*(If published to Anaconda.org, use `-c samuraisatoshi` instead.)*
+The Conda package installs the full self-contained bundle under `$PREFIX/libexec/ukar` (`%PREFIX%\Library\libexec\ukar` on Windows) and never asks to delete the Conda environment.
+
+---
+
 ## Path 2 — Prebuilt GitHub Release Archives (macOS, Linux, Windows)
 
 No Homebrew and no `git clone` required.
