@@ -160,6 +160,7 @@ assemble() {
     # adapter over scripts/lib/ukar-policy.js, registered into Claude settings
     # by register_claude_hooks().
     "scripts/hooks/guardrails.js"
+    "scripts/hooks/ukar-precompact.js"
     "scripts/hooks/pre-push"
     "scripts/hooks/pre-push-card-gate.mjs"
   )
@@ -175,6 +176,7 @@ assemble() {
     # Imported by ukar-kanban-gate.js: the review gate Go test step (CD-KANBAN-REVIEW-GATE-GO-CACHE).
     "scripts/lib/ukar-go-test-gate.js"
     "scripts/lib/ukar-tool-ref.js"
+    "scripts/lib/ukar-mans-violation.js"
     # A2A delivery in the OpenCode plugin's model context (CD-A2A-OPENCODE-INBOX-CONTEXT).
     "scripts/lib/ukar-a2a-inbox.js"
     "scripts/lib/harness-templates.js"

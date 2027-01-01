@@ -9,6 +9,7 @@ import (
 
 	domain "github.com/samuraisatoshi/ukar/internal/domain/ontology"
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -145,6 +146,34 @@ func (r *PgOntologyRepo) UpsertEdge(ctx context.Context, e domain.OntologyEdge) 
 	if err != nil {
 		return fmt.Errorf("ontology: marshal edge metadata: %w", err)
 	}
+	// Update in place when the caller reuses an existing (workspace_id, id) with a new target/source.
+	tag, err := r.pool.Exec(ctx, `
+		UPDATE onto_edges
+		SET from_kind    = $3,
+		    from_id      = $4,
+		    to_kind      = $5,
+		    to_id        = $6,
+		    kind         = $7,
+		    status       = $8,
+		    provenance   = $9,
+		    confidence   = $10,
+		    evidence_ref = $11,
+		    target_hash  = $12,
+		    metadata     = $13,
+		    updated_at   = $14
+		WHERE workspace_id = $1 AND id = $2
+	`, e.WorkspaceID, e.ID, string(e.FromKind), e.FromID, string(e.ToKind), e.ToID, string(e.Kind),
+		string(e.Status), string(e.Provenance), e.Confidence, e.EvidenceRef, e.TargetHash, meta, e.UpdatedAt)
+	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return fmt.Errorf("%w: %v", domain.ErrEdgeConflict, err)
+		}
+		return fmt.Errorf("ontology: update edge %q: %w", e.ID, err)
+	}
+	if tag.RowsAffected() == 1 {
+		return nil
+	}
 	_, err = r.pool.Exec(ctx, `
 		INSERT INTO onto_edges (
 			workspace_id, id, from_kind, from_id, to_kind, to_id, kind,
@@ -161,6 +190,10 @@ func (r *PgOntologyRepo) UpsertEdge(ctx context.Context, e domain.OntologyEdge) 
 	`, e.WorkspaceID, e.ID, string(e.FromKind), e.FromID, string(e.ToKind), e.ToID, string(e.Kind),
 		string(e.Status), string(e.Provenance), e.Confidence, e.EvidenceRef, e.TargetHash, meta, e.CreatedAt, e.UpdatedAt)
 	if err != nil {
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+			return fmt.Errorf("%w: %v", domain.ErrEdgeConflict, err)
+		}
 		return fmt.Errorf("ontology: upsert edge %q: %w", e.ID, err)
 	}
 	return nil

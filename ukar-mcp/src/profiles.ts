@@ -221,7 +221,8 @@ export const PROFILE_TOOL_COUNTS: Record<Profile, number> = {
   // Bumped 454->456 (CD-ONTO-KNOW-03): +2 for ontology.mine and ontology.brief.
   // Bumped 456->457 (CD-ONTO-EV-04): +1 for ontology.edges-verify.
   // Bumped 457->461 (CD-AI-PROVIDER-MULTIPROTO-01): +4 for ai-config.get/-set-role/-set-provider/-validate.
-  all: 461,
+  // Bumped 461->462 (CD-ONTO-EDGE-UNLINK-01): +1 for ontology.edge-unlink.
+  all: 462,
 
   kanban: KANBAN_TOOL_COUNT + KANBAN_CARD_TOOL_COUNT + CARDTASK_TOOL_COUNT + KANBAN_INTEL_TOOL_COUNT + SIDETASK_TOOL_COUNT + KANBAN_AGENT_CONTEXT_TOOL_COUNT + KANBAN_STACK_TOOL_COUNT,
   // workspace = lifecycle/memory/session/metrics groups migrated out of kanban (EP-070 W1)

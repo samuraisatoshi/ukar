@@ -8,7 +8,7 @@ import { type CoreClient, type CoreResult } from "../coreClient.js";
 import { isMcpToolError } from "../errors.js";
 
 /** Number of tools registered by registerOntologyTools. */
-export const ONTOLOGY_TOOL_COUNT = 11;
+export const ONTOLOGY_TOOL_COUNT = 12;
 
 function toResult(r: CoreResult): CallToolResult {
   if (isMcpToolError(r)) return { isError: true, content: r.content } as CallToolResult;
@@ -251,5 +251,19 @@ export function registerOntologyTools(server: McpServer, client: CoreClient): vo
     },
     async (input): Promise<CallToolResult> =>
       toResult(await client.callTool("ontology.edges-verify", input)),
+  );
+
+  server.registerTool(
+    "ontology.edge-unlink",
+    {
+      description:
+        "Delete an ontology edge by workspace_id and edge id. Returns 404 if the edge does not exist.",
+      inputSchema: {
+        id: z.string().min(1).describe("Identifier of the ontology edge to delete"),
+        workspace_id: z.string().optional().describe("Target workspace identifier"),
+      },
+    },
+    async (input): Promise<CallToolResult> =>
+      toResult(await client.callTool("ontology.edge-unlink", input)),
   );
 }

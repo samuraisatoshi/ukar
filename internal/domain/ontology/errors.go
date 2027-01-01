@@ -27,4 +27,6 @@ var (
 	ErrTBoxViolation = errors.New("ontology: edge violates TBox class rules")
 	// ErrNotFound indicates that the requested node or edge does not exist.
 	ErrNotFound = errors.New("ontology: not found")
+	// ErrEdgeConflict indicates that updating an edge collides with an existing semantic link.
+	ErrEdgeConflict = errors.New("ontology: edge conflict with existing link")
 )
