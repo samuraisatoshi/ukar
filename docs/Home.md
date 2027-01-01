@@ -29,6 +29,7 @@ The Ukar emblem mirrors both the architecture and the cultural roots of the proj
 - [Harness Setup](Harness-Setup.md) — Per-harness configuration (`claude`, `opencode`, `antigravity`, `codex`, `cursor`, `grok`), global vs. project MCP, and leak prevention.
 - [Workspaces](Workspaces.md) — Workspace types, registration for orchestrator and component workspaces, and session workspace resolution.
 - [Configuration](Configuration.md) — Native OS service (`install-service.js`), harness registration, environment variables, repository layout, and build commands.
+- [Mission Control](Mission-Control.md) — Built-in web interface (`/web/`), all 14 views, embedded guides, and remote HTTPS login.
 - [Doctor](Doctor.md) — Use `ukar-install --doctor` to diagnose a prior install, inspect breakage, and get headless help.
 
 ### Daily Workflows & Portability

@@ -152,7 +152,7 @@ ukar-cli ai validate
 curl -sf http://127.0.0.1:6583/healthz && echo "OK"
 ```
 
-Open `http://127.0.0.1:6583` to view the live web console.
+Open **Mission Control** at `http://127.0.0.1:6583/web/` (see [docs/Mission-Control.md](docs/Mission-Control.md)).
 
 ---
 
@@ -210,9 +210,10 @@ For portable workspace export/import (including Vault docs) without unpacking du
 
 ## Next Steps
 
-1. Connect your editor/CLI harnesses safely: [docs/Harness-Setup.md](docs/Harness-Setup.md)
-2. Learn daily `"mcp ukar <request>"` prompts: [docs/User-Best-Practices.md](docs/User-Best-Practices.md)
-3. Stop wasting context tokens on auto-compaction: [docs/Context-Memory-Economy.md](docs/Context-Memory-Economy.md)
-4. Run parallel agents and swarms: [docs/Agent-Swarms-Guide.md](docs/Agent-Swarms-Guide.md)
+1. Open the **Mission Control** web console (`http://127.0.0.1:6583/web/`): [docs/Mission-Control.md](docs/Mission-Control.md)
+2. Connect your editor/CLI harnesses safely: [docs/Harness-Setup.md](docs/Harness-Setup.md)
+3. Learn daily `"mcp ukar <request>"` prompts: [docs/User-Best-Practices.md](docs/User-Best-Practices.md)
+4. Stop wasting context tokens on auto-compaction: [docs/Context-Memory-Economy.md](docs/Context-Memory-Economy.md)
+5. Run parallel agents and swarms: [docs/Agent-Swarms-Guide.md](docs/Agent-Swarms-Guide.md)
 
 *(Contributors migrating from legacy SQLite checkouts: `go run ./cmd/ukar-migrate-ukar/... --dry-run` is available from source only.)*
