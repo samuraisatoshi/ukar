@@ -2,6 +2,7 @@
 package kbhttp
 
 import (
+	"context"
 	"net/http"
 
 	ctapp "github.com/samuraisatoshi/ukar/internal/app/cardtask"
@@ -19,6 +20,7 @@ type CardTaskValidateHandlers struct {
 	cardsFactory    func(workspaceID string) kanban.CardReader
 	synthesizeFor   func(workspaceID string) *ctapp.SynthesizeService // optional — nil disables cardtask.synthesize and pre-integrate synthesis
 	bootWorkspaceID string
+	onValidate      func(ctx context.Context, wsID, taskID, cardID, topicHint string, approved bool, report string)
 }
 
 // WithSynthesis enables the optional cardtask.synthesize endpoint and wires
@@ -27,6 +29,12 @@ type CardTaskValidateHandlers struct {
 // behaving exactly as the RF-17 baseline, with no LLM call.
 func (h *CardTaskValidateHandlers) WithSynthesis(f func(string) *ctapp.SynthesizeService) *CardTaskValidateHandlers {
 	h.synthesizeFor = f
+	return h
+}
+
+// WithOnValidate attaches an optional post-validation callback.
+func (h *CardTaskValidateHandlers) WithOnValidate(fn func(ctx context.Context, wsID, taskID, cardID, topicHint string, approved bool, report string)) *CardTaskValidateHandlers {
+	h.onValidate = fn
 	return h
 }
 
@@ -93,6 +101,14 @@ func (h *CardTaskValidateHandlers) handleValidate(w http.ResponseWriter, r *http
 	if err != nil {
 		httputil.WriteError(w, cardTaskErr(err), err.Error())
 		return
+	}
+	if h.onValidate != nil {
+		cardID := cardIDFromTask(req.ID)
+		topicHint := req.PremiseID
+		if topicHint == "" {
+			topicHint = req.PremiseVerifiedID
+		}
+		h.onValidate(r.Context(), wsID, req.ID, cardID, topicHint, result.Approved, result.ValidationReport)
 	}
 	httputil.WriteJSON(w, http.StatusOK, result)
 }

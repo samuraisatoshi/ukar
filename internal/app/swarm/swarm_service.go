@@ -65,7 +65,14 @@ type SwarmService struct {
 	registry  *WorkerRegistry
 	sessions  WorkerSessions
 	finalizer *WorkerFinalizer
-	watcher   *WorkerWatcher
+	watcher     *WorkerWatcher
+	onWorkerEnd func(ctx context.Context, runID, workerID, cardRef string, failed bool, reason string)
+}
+
+// WithOnWorkerEnd attaches an optional terminal-event callback invoked after worker release.
+func (s *SwarmService) WithOnWorkerEnd(fn func(ctx context.Context, runID, workerID, cardRef string, failed bool, reason string)) *SwarmService {
+	s.onWorkerEnd = fn
+	return s
 }
 
 // NewSwarmService wires a SwarmService to its provisioner and emitter. Both are
@@ -202,9 +209,13 @@ func (s *SwarmService) completeNow(ctx context.Context, workerID, runID string, 
 	}
 	s.forgetProvisioner(workerID)
 	s.releaseWorkerResources(workerID)
-	return s.emit(ctx, wid, runID, swarm.EventWorkerCompleted, func(ev *swarm.SwarmEvent) {
+	err = s.emit(ctx, wid, runID, swarm.EventWorkerCompleted, func(ev *swarm.SwarmEvent) {
 		ev.CardRef = card
 	})
+	if err == nil && s.onWorkerEnd != nil {
+		s.onWorkerEnd(ctx, runID, workerID, card.String(), false, "")
+	}
+	return err
 }
 
 func (s *SwarmService) failNow(ctx context.Context, workerID, runID, reason string) error {
@@ -217,9 +228,13 @@ func (s *SwarmService) failNow(ctx context.Context, workerID, runID, reason stri
 	}
 	s.forgetProvisioner(workerID)
 	s.releaseWorkerResources(workerID)
-	return s.emit(ctx, wid, runID, swarm.EventWorkerFailed, func(ev *swarm.SwarmEvent) {
+	err = s.emit(ctx, wid, runID, swarm.EventWorkerFailed, func(ev *swarm.SwarmEvent) {
 		ev.Err = reason
 	})
+	if err == nil && s.onWorkerEnd != nil {
+		s.onWorkerEnd(ctx, runID, workerID, "", true, reason)
+	}
+	return err
 }
 
 func (s *SwarmService) releaseWorkerResources(workerID string) {

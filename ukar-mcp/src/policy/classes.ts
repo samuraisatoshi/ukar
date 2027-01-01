@@ -87,6 +87,8 @@ const RAW_PREFIXES = ["handoff_", "pty_"] as const;
 
 /** Explicit classes of the hot tools and of names the verb rule reads wrong. */
 export const OVERRIDES: Readonly<Record<string, ToolClass>> = {
+  episodic_precheck: "get",
+  "episodic_quarantine-review": "exec",
   cardtask_get: "read",
   cardtask_list: "list",
   file_read: "read",

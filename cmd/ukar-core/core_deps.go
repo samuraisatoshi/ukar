@@ -402,6 +402,6 @@ func buildCoreDeps(ctx context.Context, logger *slog.Logger) coreDeps {
 		icgSvcRef:      &icgServiceHolder{},
 		ontologyRepo:   ontologyRepo,
 		ontologySvc:    ontologySvc,
-		mans:           buildMansRuntime(logger),
+		mans:           buildMansRuntime(logger).WithStateStore(postgres.NewPgMansSyncStateRepo(pool)),
 	}
 }

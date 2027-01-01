@@ -73,4 +73,14 @@ func TestValidateMutations(t *testing.T) {
 	}); !errors.Is(err, ErrInvalidContractRequest) {
 		t.Fatalf("empty solution_summary must fail, got %v", err)
 	}
+	if err := ValidateSegmentRecordRequest(SegmentRecordRequest{
+		CorrelationID: "s4", IdempotencyKey: "ik-4", Kind: "kb_lesson", Note: "invalid",
+	}); !errors.Is(err, ErrInvalidContractRequest) {
+		t.Fatalf("invalid segment kind kb_lesson must fail, got %v", err)
+	}
+	if err := ValidateSegmentRecordRequest(SegmentRecordRequest{
+		CorrelationID: "s5", IdempotencyKey: "ik-5", Kind: "lesson", Note: "valid",
+	}); err != nil {
+		t.Fatalf("valid segment kind lesson rejected: %v", err)
+	}
 }

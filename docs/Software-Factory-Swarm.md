@@ -140,6 +140,19 @@ By restricting `main` writes exclusively to a serialized **Lander** gate, parall
 
 ---
 
+## Collective Episodic Memory for Swarms (Optional MANS Sidecar)
+
+When `UKAR_EPISODIC_MEMORY_PLUGIN=mans` is enabled, parallel workers share durable lessons without inflating static system prompts:
+
+1. **Recall & Precheck:** Orchestrators and workers call `context_pack` (`include_precheck: true`, optional explicit `consult[]` up to 4 peer workspaces) or `episodic_precheck` before editing a subsystem.
+2. **Quarantine Discipline:** Unverified worker completions (`swarm_complete`) stage as `QUARANTINED`. Only measured validations (`cardtask_validate`, `Author != Judge` `PASS`, `card -> done`) promote to `OBSERVED_FACT` and resolve active antigens.
+3. **Canonical Topics:** Events use reusable low-entropy subsystem slugs instead of raw `CD-*` / `KB-*` IDs, preserving risk priors and staying within MANS ontology caps.
+4. **KV-Cache Hygiene:** Dynamic memory travels strictly inside tool responses and initial task briefs — never inside the immutable `WorkerContractHeader`.
+
+See [oracle-guides/mans-episodic-memory.md](oracle-guides/mans-episodic-memory.md) for setup and runtime details.
+
+---
+
 ## Related Guides
 
 - [Ontology-Memory-and-Drift.md](Ontology-Memory-and-Drift.md) — closed-loop Domain Ontology, auto-injected `≤ 500`-token briefs, and SHA-256 drift checks
@@ -147,4 +160,5 @@ By restricting `main` writes exclusively to a serialized **Lander** gate, parall
 - [A2A.md](A2A.md) — agent-to-agent identity, trust, and compact `UAP/1` messaging (`-67.5%` tokens)
 - [Remote-Tailscale-MCP.md](Remote-Tailscale-MCP.md) — exposing `/mcp/v1/stream` safely to remote bots
 - [Workspace-Portability.md](Workspace-Portability.md) — moving workspaces to bot machines with Tipiti + NFSv3
+- [oracle-guides/mans-episodic-memory.md](oracle-guides/mans-episodic-memory.md) — optional MANS episodic memory sidecar and conscious swarm protocol
 - [oracle-guides/swarm-multi-runtime.md](oracle-guides/swarm-multi-runtime.md) — exact API reference for `swarm.start` and gateway endpoints

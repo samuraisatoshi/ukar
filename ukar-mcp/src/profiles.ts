@@ -100,6 +100,7 @@ import { DOC_SUMMARIZE_TOOL_COUNT, registerDocSummarizeTools } from "./tools/doc
 import { SECSURFACE_TOOL_COUNT, registerSecSurfaceTools } from "./tools/secsurface.js";
 import { RELEASEGOV_TOOL_COUNT, registerReleaseGovTools } from "./tools/releasegov.js";
 import { MEMORY_TOOL_COUNT, registerMemoryTools } from "./tools/memory.js";
+import { EPISODIC_MEMORY_TOOL_COUNT, registerEpisodicMemoryTools } from "./tools/episodic_memory.js";
 import { ONTOLOGY_TOOL_COUNT, registerOntologyTools } from "./tools/ontology.js";
 import { KNOWLEDGE_TOOL_COUNT, registerKnowledgeTools } from "./tools/knowledge.js";
 import { CONTEXT_PACK_TOOL_COUNT, registerContextPackTools } from "./tools/context_pack.js";
@@ -224,7 +225,7 @@ export const PROFILE_TOOL_COUNTS: Record<Profile, number> = {
 
   kanban: KANBAN_TOOL_COUNT + KANBAN_CARD_TOOL_COUNT + CARDTASK_TOOL_COUNT + KANBAN_INTEL_TOOL_COUNT + SIDETASK_TOOL_COUNT + KANBAN_AGENT_CONTEXT_TOOL_COUNT + KANBAN_STACK_TOOL_COUNT,
   // workspace = lifecycle/memory/session/metrics groups migrated out of kanban (EP-070 W1)
-  workspace: TOKEN_METRICS_TOOL_COUNT + SESSION_QA_TOOL_COUNT + CONTEXT_TODO_TOOL_COUNT + WORKSPACE_TIPS_TOOL_COUNT + WORKSPACE_KB_TOOL_COUNT + ROADMAP_TOOL_COUNT + WORKSPACE_CORE_TOOL_COUNT + CONTEXT_SESSION_TOOL_COUNT + REFLEXION_TOOL_COUNT + WORKSPACE_USERMODEL_TOOL_COUNT + SKILLTELEMETRY_TOOL_COUNT + SKILLFORGE_TOOL_COUNT + RUNBOOKFORGE_TOOL_COUNT + MEMORY_TOOL_COUNT,
+  workspace: TOKEN_METRICS_TOOL_COUNT + SESSION_QA_TOOL_COUNT + CONTEXT_TODO_TOOL_COUNT + WORKSPACE_TIPS_TOOL_COUNT + WORKSPACE_KB_TOOL_COUNT + ROADMAP_TOOL_COUNT + WORKSPACE_CORE_TOOL_COUNT + CONTEXT_SESSION_TOOL_COUNT + REFLEXION_TOOL_COUNT + WORKSPACE_USERMODEL_TOOL_COUNT + SKILLTELEMETRY_TOOL_COUNT + SKILLFORGE_TOOL_COUNT + RUNBOOKFORGE_TOOL_COUNT + MEMORY_TOOL_COUNT + EPISODIC_MEMORY_TOOL_COUNT,
   // system = execution/ops migrated out of kanban (EP-070 W3)
   system: PTY_TOOL_COUNT + WORKSPACE_BASH_ASYNC_TOOL_COUNT + SYSTEM_TOOL_COUNT + RUNBOOK_TOOL_COUNT,
 
@@ -414,6 +415,7 @@ export function registerProfile(
       registerSkillforgeTools(server, client);
       registerRunbookforgeTools(server, client);
       registerMemoryTools(server, client); // CD-MEMORY-MCP-TOOL-D1: memory.audit, memory.index-rebuild
+      registerEpisodicMemoryTools(server, client);
       break;
 
     case "security":

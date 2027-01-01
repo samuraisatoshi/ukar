@@ -98,15 +98,28 @@ func registerWorkspace(deps coreDeps, mux *http.ServeMux) (httpapi.KBVocabPriors
 	failedAttemptRepo := postgres.NewPgFailedAttemptRepo(pool)
 	failedAttemptSvc := ctxapp.NewFailedAttemptService(failedAttemptRepo, deps.ctxSessionRepo, deps.ctxCheckpointRepo, deps.ctxNoteRepo).
 		WithDomainKnowledge(ontoapp.NewBriefService(deps.ontologySvc))
+	var episodicBriefOpt func(*wshttp.ContextHandlers)
 	if deps.mans != nil {
-		failedAttemptSvc.WithOnRecord(deps.mans.onFailedAttempt)
+		failedAttemptSvc.WithOnRecord(deps.mans.onFailedAttempt).
+			WithEpisodicKnowledge(episodicBriefLinesProvider{rt: deps.mans})
+		episodicBriefOpt = wshttp.WithEpisodicBrief(func(ctx context.Context, ws, cardID, query string) any {
+			b := deps.mans.BuildEpisodicBrief(ctx, ws, cardID, query)
+			if !b.Enabled {
+				return nil
+			}
+			return b
+		})
 	}
-	contextHandlers := wshttp.NewContextHandlers(ctxSessionSvc, ctxNoteSvc,
+	ctxOpts := []func(*wshttp.ContextHandlers){
 		wshttp.WithTipLoader(tipSvc),
 		wshttp.WithKBLoader(kbSvc),
 		wshttp.WithKBPriorsLoader(kbGraphSearch),
 		wshttp.WithFailedAttemptService(failedAttemptSvc),
-	)
+	}
+	if episodicBriefOpt != nil {
+		ctxOpts = append(ctxOpts, episodicBriefOpt)
+	}
+	contextHandlers := wshttp.NewContextHandlers(ctxSessionSvc, ctxNoteSvc, ctxOpts...)
 
 	contextRagHandlers := raghttp.NewContextRAGHandlers(deps.ragSvc, workspaceID)
 	ragOracleHandlers := raghttp.NewRagOracleHandlers(deps.ragSvc)
@@ -218,13 +231,16 @@ func registerWorkspace(deps coreDeps, mux *http.ServeMux) (httpapi.KBVocabPriors
 	} else {
 		qaOnto := newOntologyBridge(deps.ontologySvc, deps.logger)
 		var onDecide func(context.Context, string, sessionqadomain.QAItem)
-		if qaOnto != nil || memProj != nil {
+		if qaOnto != nil || memProj != nil || deps.mans != nil {
 			onDecide = func(ctx context.Context, ws string, item sessionqadomain.QAItem) {
 				if qaOnto != nil {
 					qaOnto.OnQADecided(ctx, ws, item)
 				}
 				if memProj != nil {
 					_ = memProj.ProjectSessionQA(ctx, ws, strconv.FormatInt(item.ID, 10), item.Question, item.Decision)
+				}
+				if deps.mans != nil {
+					deps.mans.EnqueueQADecision(ws, item)
 				}
 			}
 		}
@@ -237,6 +253,7 @@ func registerWorkspace(deps coreDeps, mux *http.ServeMux) (httpapi.KBVocabPriors
 
 	wsHandlers.Register(mux)
 	registerPortability(deps, mux)
+	registerMansEndpoints(deps, mux)
 	wsBashHandlers.Register(mux)
 	wsGitHandlers.Register(mux)
 	tipHandlers.Register(mux)

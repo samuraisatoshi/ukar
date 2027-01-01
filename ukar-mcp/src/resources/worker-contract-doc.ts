@@ -11,4 +11,6 @@ export const WORKER_CONTRACT_DOC = [
   "- After two consecutive validation failures, stop and verify a new root premise before retrying.",
   "- Execute reversible work inside scope without asking the operator; stop only for irreversible actions (push, deploy, delete data, external messages).",
   "- Verify behavior on the real binary, endpoint, or CLI; mocks alone never prove completion.",
+  "- Call context_pack before editing and honor active episodic antigens or BLOCK precheck verdicts; record failed attempts with exact technical tokens first.",
+  "- Stage unverified claims as quarantined; only measured, validated evidence promotes to observed facts.",
 ].join("\n");

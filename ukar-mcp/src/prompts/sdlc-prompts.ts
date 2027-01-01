@@ -54,7 +54,7 @@ export const PROMPT_SPECS: PromptSpec[] = [
     requireCard: true,
     steps: [
       "Call kanban_next-step for the card before any edit.",
-      "Read agent-context and the matched playbook resource.",
+      "Call context_pack with include_precheck true and read agent-context and the matched playbook resource.",
       "Verify the card and active cardtask are both in doing.",
     ],
   },
@@ -77,9 +77,9 @@ export const PROMPT_SPECS: PromptSpec[] = [
     playbookType: "bug-fix",
     requireCard: true,
     steps: [
-      "Reproduce the bug with a failing test or trace before patching.",
-      "Apply the smallest root-cause fix inside the assigned worktree.",
-      "Confirm the repro passes on the real surface and record measured evidence.",
+      "Check episodic_precheck and reproduce the bug with a failing test or trace before patching.",
+      "Record failed hypotheses via context_failed-attempt-record with exact technical tokens first.",
+      "Apply the smallest root-cause fix, confirm on the real surface, and record measured evidence.",
     ],
   },
   {
@@ -114,7 +114,7 @@ export const PROMPT_SPECS: PromptSpec[] = [
     requireCard: true,
     steps: [
       "Confirm every required playbook step is done or skipped with an explicit reason.",
-      "Confirm real-surface proof uses measured evidence and cites a concrete principle decision.",
+      "Triage quarantined worker claims with episodic_quarantine-review and confirm measured real-surface proof.",
       "Run cross-vendor antagonist challenge and verify artifact hash matches before moving to tested.",
     ],
   },
@@ -127,6 +127,7 @@ export const PROMPT_SPECS: PromptSpec[] = [
     steps: [
       "Record durable findings with workspace_kb-add and workspace_kb-publish.",
       "Call handoff_generate with exact test outcomes and remaining items.",
+      "Finish the session via context_session-finish so episodic memory consolidates.",
       "Label every claim as measured, inferred, or guess.",
     ],
   },

@@ -4,12 +4,38 @@ import (
 	"context"
 	"strconv"
 	"strings"
+	"time"
 
 	ctxdomain "github.com/samuraisatoshi/ukar/internal/domain/context"
 	domainext "github.com/samuraisatoshi/ukar/internal/domain/extplugin"
 	"github.com/samuraisatoshi/ukar/internal/domain/kanban"
 	kbdomain "github.com/samuraisatoshi/ukar/internal/domain/kb"
 )
+
+func clampDurationSec(started, ended time.Time) int {
+	if started.IsZero() {
+		return 0
+	}
+	if ended.IsZero() {
+		ended = time.Now().UTC()
+	}
+	sec := int(ended.Sub(started).Seconds())
+	if sec < 1 {
+		return 1
+	}
+	if sec > 86400 {
+		return 86400
+	}
+	return sec
+}
+
+func cardCanonicalTopic(card kanban.Card) string {
+	wt := ""
+	if card.Metadata != nil {
+		wt = card.Metadata["work_type"]
+	}
+	return domainext.CanonicalTopic(wt, card.EpicID, card.Title, card.Description)
+}
 
 // EnqueueFailedAttempt records a failed attempt and registers its antigen_id for later resolution.
 func (r *mansRuntime) EnqueueFailedAttempt(res ctxdomain.AttemptRecordResult) {
@@ -21,7 +47,8 @@ func (r *mansRuntime) EnqueueFailedAttempt(res ctxdomain.AttemptRecordResult) {
 	if ws == "" {
 		return
 	}
-	antigenID := mansID("ag-" + mansFirstNonEmpty(a.CardID, ws) + "-" + mansShortHash(a.ErrorFingerprint, a.Approach))
+	topic := domainext.CanonicalTopic(a.PremiseID, a.Approach, a.ErrorSummary)
+	antigenID := mansID("ag-" + mansFirstNonEmpty(a.CardID, topic) + "-" + mansShortHash(a.ErrorFingerprint, a.Approach))
 	req := domainext.SegmentRecordRequest{
 		CorrelationID:  mansID("corr-fa-" + mansShortHash(ws, a.ID)),
 		IdempotencyKey: mansID("fa-" + mansShortHash(ws, a.ID, a.ErrorFingerprint)),
@@ -33,7 +60,7 @@ func (r *mansRuntime) EnqueueFailedAttempt(res ctxdomain.AttemptRecordResult) {
 			SessionID:    mansID(a.SessionID),
 			EvidenceHash: mansEvidenceHash(a.ID, a.ErrorFingerprint),
 		},
-		Topic:         mansTrunc(mansFirstNonEmpty(a.CardID, a.Approach), 63),
+		Topic:         topic,
 		CardID:        mansID(a.CardID),
 		Kind:          "failed_attempt",
 		Outcome:       "failed",
@@ -47,9 +74,13 @@ func (r *mansRuntime) EnqueueFailedAttempt(res ctxdomain.AttemptRecordResult) {
 			r.warn("segment_record failed_attempt", ws, err)
 			return
 		}
-		r.rememberEpisode(ws, resp.EpisodeID)
+		r.rememberEpisodeFor(ctx, ws, "ws:"+ws, topic, resp.EpisodeID)
 		if a.CardID != "" {
-			r.rememberAntigen(ws, a.CardID, antigenID)
+			r.rememberEpisodeFor(ctx, ws, "card:"+a.CardID, topic, resp.EpisodeID)
+			r.rememberAntigenFor(ctx, ws, a.CardID, topic, antigenID)
+		}
+		if a.SessionID != "" {
+			r.rememberEpisodeFor(ctx, ws, "session:"+a.SessionID, topic, resp.EpisodeID)
 		}
 	})
 }
@@ -63,6 +94,7 @@ func (r *mansRuntime) EnqueueCardDone(workspaceID string, card kanban.Card) {
 	if ws == "" || strings.TrimSpace(card.ID) == "" {
 		return
 	}
+	topic := cardCanonicalTopic(card)
 	solution := strings.TrimSpace(card.Title)
 	if d := strings.TrimSpace(card.Description); d != "" {
 		solution = solution + ": " + d
@@ -86,13 +118,14 @@ func (r *mansRuntime) EnqueueCardDone(workspaceID string, card kanban.Card) {
 		Workspace:       ws,
 		EpistemicGrade:  domainext.GradeObservedFact,
 		Provenance:      prov,
-		Topic:           mansTrunc(card.ID, 63),
+		Topic:           topic,
 		SprintID:        mansID(card.SprintID),
 		CardID:          mansID(card.ID),
 		Kind:            "working_solution",
 		Outcome:         "succeeded",
 		WorkingSolution: mansTrunc(solution, 383),
 		Lesson:          mansTrunc(lesson, 383),
+		DurationSec:     clampDurationSec(card.StartedAt, card.DoneAt),
 	}
 	summary := mansTrunc(mansFirstNonEmpty(card.Title, "Resolved by "+card.ID), 127)
 	posID := mansID("card-" + card.ID)
@@ -101,9 +134,10 @@ func (r *mansRuntime) EnqueueCardDone(workspaceID string, card kanban.Card) {
 		if err != nil {
 			r.warn("segment_record card_done", ws, err)
 		} else {
-			r.rememberEpisode(ws, resp.EpisodeID)
+			r.rememberEpisodeFor(ctx, ws, "ws:"+ws, topic, resp.EpisodeID)
+			r.rememberEpisodeFor(ctx, ws, "card:"+card.ID, topic, resp.EpisodeID)
 		}
-		for _, agID := range r.popAntigens(ws, card.ID) {
+		for _, agID := range r.popAntigensFor(ctx, ws, card.ID) {
 			resReq := domainext.AntigenResolveRequest{
 				CorrelationID:     mansID("corr-ag-" + mansShortHash(ws, card.ID, agID)),
 				IdempotencyKey:    mansID("agres-" + mansShortHash(ws, card.ID, agID)),
@@ -112,6 +146,7 @@ func (r *mansRuntime) EnqueueCardDone(workspaceID string, card kanban.Card) {
 				Provenance:        prov,
 				AntigenID:         agID,
 				PositivePatternID: posID,
+				Specialty:         mansID(topic),
 				SolutionSummary:   summary,
 			}
 			if _, aerr := r.port.AntigenResolve(ctx, resReq); aerr != nil {
@@ -130,6 +165,9 @@ func (r *mansRuntime) EnqueueKBEntry(entry kbdomain.KBEntry) {
 	if ws == "" {
 		return
 	}
+	topicParts := append([]string{}, entry.Tags...)
+	topicParts = append(topicParts, entry.Problem, entry.Solution)
+	topic := domainext.CanonicalTopic(topicParts...)
 	evHash := mansEvidenceHash(ws, entry.ID, entry.Problem, entry.Solution)
 	req := domainext.SegmentRecordRequest{
 		CorrelationID:  mansID("corr-kb-" + mansShortHash(ws, entry.ID)),
@@ -139,8 +177,8 @@ func (r *mansRuntime) EnqueueKBEntry(entry kbdomain.KBEntry) {
 		Provenance: &domainext.EpisodicProvenance{
 			EvidenceHash: evHash,
 		},
-		Topic:           mansTrunc(mansFirstNonEmpty(entry.ID, entry.Problem), 63),
-		Kind:            "kb_lesson",
+		Topic:           topic,
+		Kind:            "lesson",
 		Outcome:         "succeeded",
 		Problem:         mansTrunc(entry.Problem, 383),
 		WorkingSolution: mansTrunc(entry.Solution, 383),
@@ -152,13 +190,15 @@ func (r *mansRuntime) EnqueueKBEntry(entry kbdomain.KBEntry) {
 			r.warn("segment_record kb_add", ws, err)
 			return
 		}
-		r.rememberEpisode(ws, resp.EpisodeID)
+		r.rememberEpisodeFor(ctx, ws, "ws:"+ws, topic, resp.EpisodeID)
 	})
 }
 
 // EnqueueSessionFinish triggers episodic consolidation + sleep on session completion.
 func (r *mansRuntime) EnqueueSessionFinish(sess ctxdomain.Session) {
-	r.enqueueConsolidate(sess.WorkspaceID, "session", sess.ID, sess.Purpose, sess.Summary, &domainext.EpisodicProvenance{
+	outcome := inferConsolidateOutcome(sess.Summary)
+	topic := domainext.CanonicalTopic(sess.Purpose, sess.Summary)
+	r.enqueueConsolidate(sess.WorkspaceID, "session", sess.ID, "session:"+sess.ID, topic, sess.Summary, outcome, &domainext.EpisodicProvenance{
 		SessionID:    mansID(sess.ID),
 		EvidenceHash: mansEvidenceHash(sess.WorkspaceID, sess.ID, sess.Summary),
 	})
@@ -166,13 +206,29 @@ func (r *mansRuntime) EnqueueSessionFinish(sess ctxdomain.Session) {
 
 // EnqueueSprintClose triggers episodic consolidation + sleep on sprint close.
 func (r *mansRuntime) EnqueueSprintClose(workspaceID string, sp kanban.Sprint) {
-	r.enqueueConsolidate(workspaceID, "sprint", sp.ID, sp.Name, sp.Goal, &domainext.EpisodicProvenance{
+	outcome := inferConsolidateOutcome(sp.Goal)
+	if sp.Status == kanban.SprintCancelled {
+		outcome = "failed"
+	}
+	topic := domainext.CanonicalTopic(sp.Name, sp.Goal)
+	r.enqueueConsolidate(workspaceID, "sprint", sp.ID, "ws:"+mansSlug(workspaceID), topic, sp.Goal, outcome, &domainext.EpisodicProvenance{
 		SprintID:     mansID(sp.ID),
 		EvidenceHash: mansEvidenceHash(workspaceID, sp.ID, sp.Goal),
 	})
 }
 
-func (r *mansRuntime) enqueueConsolidate(workspaceID, kind, triggerID, topic, recipe string, prov *domainext.EpisodicProvenance) {
+func inferConsolidateOutcome(summary string) string {
+	s := strings.ToLower(summary)
+	if strings.Contains(s, "failed") || strings.Contains(s, "aborted") || strings.Contains(s, "cancelled") {
+		return "failed"
+	}
+	if strings.Contains(s, "blocked") || strings.Contains(s, "partial") || strings.Contains(s, "reopen") || strings.Contains(s, "revised") {
+		return "revised"
+	}
+	return "succeeded"
+}
+
+func (r *mansRuntime) enqueueConsolidate(workspaceID, kind, triggerID, scopeKey, topic, recipe, outcome string, prov *domainext.EpisodicProvenance) {
 	if r == nil {
 		return
 	}
@@ -180,8 +236,14 @@ func (r *mansRuntime) enqueueConsolidate(workspaceID, kind, triggerID, topic, re
 	if ws == "" {
 		return
 	}
+	if outcome != "succeeded" && outcome != "failed" && outcome != "revised" {
+		outcome = "succeeded"
+	}
 	r.enqueue("episode_consolidate."+kind, func(ctx context.Context) {
-		epID := r.currentEpisode(ws)
+		epID := r.currentEpisodeFor(ctx, ws, scopeKey)
+		if epID < 1 {
+			epID = r.currentEpisodeFor(ctx, ws, "ws:"+ws)
+		}
 		if epID < 1 {
 			return
 		}
@@ -192,9 +254,9 @@ func (r *mansRuntime) enqueueConsolidate(workspaceID, kind, triggerID, topic, re
 			EpistemicGrade:   domainext.GradeObservedFact,
 			Provenance:       prov,
 			EpisodeID:        epID,
-			Topic:            mansTrunc(mansFirstNonEmpty(topic, triggerID), 63),
+			Topic:            mansTrunc(mansFirstNonEmpty(topic, "general"), 63),
 			Recipe:           mansTrunc(recipe, 127),
-			Outcome:          "succeeded",
+			Outcome:          outcome,
 			RunSleep:         true,
 			MaxResidentBytes: 2048,
 		}

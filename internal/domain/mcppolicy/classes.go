@@ -113,6 +113,8 @@ var (
 
 	// Overrides pins classes for hot tools and names the verb rule reads wrong.
 	Overrides = map[string]ToolClass{
+		"episodic_precheck":             ClassGet,
+		"episodic_quarantine-review":    ClassExec,
 		"context_failed-attempt-record": ClassGet,
 		"cardtask_get":                  ClassRead,
 		"cardtask_list":           ClassList,
