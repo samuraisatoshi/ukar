@@ -9,20 +9,25 @@ package:
 
 source:
   - if: osx and arm64
-    url: "@BASE_URL@/ukar-v@VERSION@-mac-apple-silicon.tar.gz"
-    sha256: "@SHA_DARWIN_ARM64@"
+    then:
+      url: "@BASE_URL@/ukar-v@VERSION@-mac-apple-silicon.tar.gz"
+      sha256: "@SHA_DARWIN_ARM64@"
   - if: osx and x86_64
-    url: "@BASE_URL@/ukar-v@VERSION@-mac-intel.tar.gz"
-    sha256: "@SHA_DARWIN_AMD64@"
+    then:
+      url: "@BASE_URL@/ukar-v@VERSION@-mac-intel.tar.gz"
+      sha256: "@SHA_DARWIN_AMD64@"
   - if: linux and aarch64
-    url: "@BASE_URL@/ukar-v@VERSION@-linux-arm64.tar.gz"
-    sha256: "@SHA_LINUX_ARM64@"
+    then:
+      url: "@BASE_URL@/ukar-v@VERSION@-linux-arm64.tar.gz"
+      sha256: "@SHA_LINUX_ARM64@"
   - if: linux and x86_64
-    url: "@BASE_URL@/ukar-v@VERSION@-linux-x86_64.tar.gz"
-    sha256: "@SHA_LINUX_AMD64@"
+    then:
+      url: "@BASE_URL@/ukar-v@VERSION@-linux-x86_64.tar.gz"
+      sha256: "@SHA_LINUX_AMD64@"
   - if: win and x86_64
-    url: "@BASE_URL@/ukar-v@VERSION@-windows.zip"
-    sha256: "@SHA_WINDOWS_AMD64_LOWER@"
+    then:
+      url: "@BASE_URL@/ukar-v@VERSION@-windows.zip"
+      sha256: "@SHA_WINDOWS_AMD64_LOWER@"
 
 build:
   number: 0
