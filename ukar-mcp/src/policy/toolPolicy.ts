@@ -21,12 +21,16 @@ export interface CallCounter {
   next(sessionId: string): number | undefined;
 }
 
+export type ReanchorFn = (sid: string, epoch: number) => Promise<Record<string, unknown> | undefined>;
+
 export interface ToolPolicyDeps {
   readonly profile: ProfileSetting;
   readonly counter: CallCounter;
   readonly epochs: { read(sessionId: string): number };
   readonly telemetry: TelemetrySink;
   readonly store?: DedupeStore;
+  readonly reanchor?: ReanchorFn;
+  readonly reanchorTtlMs?: number;
   readonly clock?: () => number;
   readonly warn?: (line: string) => void;
 }
@@ -62,12 +66,17 @@ interface Finished {
 }
 
 const plain = (out: unknown, refFailed = false): Finished => ({ out, deduped: false, truncated: false, refFailed });
+const DEFAULT_REANCHOR_TTL_MS = 30 * 60 * 1000;
+const MAX_ANCHORED_SESSIONS = 200;
+const REANCHOR_TOOLS: ReadonlySet<string> = new Set(["kanban_next-step", "context_compact-resume"]);
 
 export class ToolPolicy {
   readonly #d: ToolPolicyDeps;
   readonly #store: DedupeStore;
   readonly #clock: () => number;
   readonly #warn: (line: string) => void;
+  readonly #anchored = new Map<string, { epoch: number; at: number }>();
+  #reanchor: ReanchorFn | undefined;
   #wireV1 = false;
 
   constructor(deps: ToolPolicyDeps) {
@@ -75,6 +84,7 @@ export class ToolPolicy {
     this.#store = deps.store ?? new DedupeStore();
     this.#clock = deps.clock ?? (() => Date.now());
     this.#warn = deps.warn ?? ((line) => process.stderr.write(`${line}\n`));
+    this.#reanchor = deps.reanchor;
   }
 
   /** Policy from UKAR_TOOL_PROFILE / UKAR_TOOL_POLICY / UKAR_POLICY_HOME / UKAR_EPOCH_DIR. */
@@ -86,6 +96,11 @@ export class ToolPolicy {
       epochs: new EpochReader(epochDir(home)),
       telemetry: new FileTelemetry(home),
     });
+  }
+
+  /** Attaches a fail-open re-anchor provider invoked once per context epoch or TTL window. */
+  setReanchor(fn: ReanchorFn | undefined): void {
+    this.#reanchor = fn;
   }
 
   get setting(): ProfileSetting {
@@ -119,6 +134,7 @@ export class ToolPolicy {
     let done: Finished;
     try {
       done = await this.#finish(plan, raw, putRef);
+      done = await this.#maybeReanchor(plan, done);
     } catch (err: unknown) {
       this.#failOpen("finish", endpoint, err);
       done = plain(raw);
@@ -132,7 +148,9 @@ export class ToolPolicy {
     if (ctx.callNo === undefined) ctx.callNo = this.#d.counter.next(sid) ?? -1;
     const callNo = ctx.callNo >= 0 ? ctx.callNo : undefined;
     const profile = this.effectiveProfile();
-    const plan: Plan = { tool, cls: classify(tool), sid, callNo, profile, body, full: false, epoch: 0 };
+    const cls = classify(tool);
+    const epoch = cls !== "raw" && sid !== "" ? this.#d.epochs.read(sid) : 0;
+    const plan: Plan = { tool, cls, sid, callNo, profile, body, full: false, epoch };
     if (profile !== "lean" || !isPlainObject(body)) return plan;
     const b: Record<string, unknown> = { ...body };
     for (const [k, v] of Object.entries(ctx.params)) if (b[k] === undefined) b[k] = v;
@@ -147,7 +165,6 @@ export class ToolPolicy {
     if (fmt !== undefined && b.format === undefined && b.full !== true && !ownsFormat) b.format = fmt;
     if (!supportsIfHash(tool) || plan.cls === "raw" || sid === "" || callNo === undefined) return plan;
     plan.key = dedupeKey(tool, b);
-    plan.epoch = this.#d.epochs.read(sid);
     if (fresh) return plan;
     const prev = this.#store.get(sid, plan.key);
     if (prev === undefined || prev.epoch !== plan.epoch || prev.hash === undefined) return plan;
@@ -157,6 +174,33 @@ export class ToolPolicy {
       plan.verify = prev;
     }
     return plan;
+  }
+
+  async #maybeReanchor(plan: Plan, done: Finished): Promise<Finished> {
+    const isAnchorTool = REANCHOR_TOOLS.has(plan.tool);
+    if (this.#reanchor === undefined || (plan.cls === "raw" && !isAnchorTool) || plan.sid === "") return done;
+    if (isMcpToolError(done.out) || !isPlainObject(done.out)) return done;
+    const now = this.#clock();
+    const ttl = this.#d.reanchorTtlMs ?? DEFAULT_REANCHOR_TTL_MS;
+    const prev = this.#anchored.get(plan.sid);
+    const epochChanged = plan.epoch > 0 && prev?.epoch !== plan.epoch;
+    const hooklessDue = isAnchorTool && (prev === undefined || (now - prev.at) >= ttl);
+    if (!epochChanged && !hooklessDue) return done;
+    let payload: Record<string, unknown> | undefined;
+    try {
+      payload = await this.#reanchor(plan.sid, plan.epoch);
+    } catch (err: unknown) {
+      this.#failOpen("reanchor", plan.tool, err);
+      return done;
+    }
+    this.#anchored.delete(plan.sid);
+    this.#anchored.set(plan.sid, { epoch: plan.epoch, at: now });
+    if (this.#anchored.size > MAX_ANCHORED_SESSIONS) {
+      const oldest = this.#anchored.keys().next().value;
+      if (oldest !== undefined) this.#anchored.delete(oldest);
+    }
+    if (payload === undefined) return done;
+    return { ...done, out: { ...done.out, _reanchor: payload } };
   }
 
   async #finish(plan: Plan, raw: unknown, putRef: RefPut | undefined): Promise<Finished> {

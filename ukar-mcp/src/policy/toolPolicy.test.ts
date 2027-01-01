@@ -342,3 +342,52 @@ describe("CoreClient seam", () => {
     expect(cut).toMatchObject({ truncated: true, ref: "ref:x:1" });
   });
 });
+
+describe("context-epoch re-anchor", () => {
+  it("attaches _reanchor once per epoch change and skips repeats", async () => {
+    let ep = 1;
+    const reanchor = vi.fn(async () => ({ kanban_rule: "Verify with kanban_card-get.", live_cards: ["CD-1:doing"] }));
+    const p = policy("lean", { epochs: { read: () => ep }, reanchor });
+    const first = (await call(p, "kanban.card-get", { id: "CD-1" }, echo({ id: "CD-1" }))) as Record<string, unknown>;
+    expect(first._reanchor).toEqual({ kanban_rule: "Verify with kanban_card-get.", live_cards: ["CD-1:doing"] });
+    const second = (await call(p, "kanban.card-get", { id: "CD-1" }, echo({ id: "CD-1" }))) as Record<string, unknown>;
+    expect(second._reanchor).toBeUndefined();
+    ep = 2;
+    const third = (await call(p, "kanban.card-get", { id: "CD-1" }, echo({ id: "CD-1" }))) as Record<string, unknown>;
+    expect(third._reanchor).toBeDefined();
+    expect(reanchor).toHaveBeenCalledTimes(2);
+  });
+
+  it("attaches _reanchor on hookless anchor tools once per TTL window", async () => {
+    let now = 1000;
+    const reanchor = vi.fn(async () => ({ kanban_rule: "Verify with kanban_card-get." }));
+    const p = policy("lean", {
+      epochs: { read: () => 0 },
+      reanchor,
+      reanchorTtlMs: 60_000,
+      clock: () => now,
+    });
+    const r1 = (await call(p, "kanban.next-step", { id: "CD-1" }, echo({ ok: true }))) as Record<string, unknown>;
+    expect(r1._reanchor).toBeDefined();
+    now += 10_000;
+    const r2 = (await call(p, "kanban.next-step", { id: "CD-1" }, echo({ ok: true }))) as Record<string, unknown>;
+    expect(r2._reanchor).toBeUndefined();
+    now += 60_000;
+    const r3 = (await call(p, "context.compact-resume", { workspace_id: "ukar" }, echo({ ok: true }))) as Record<string, unknown>;
+    expect(r3._reanchor).toBeDefined();
+    expect(reanchor).toHaveBeenCalledTimes(2);
+  });
+
+  it("fails open and skips strings, arrays, errors, and raw tools", async () => {
+    const boom = vi.fn(async () => { throw new Error("core down"); });
+    const p = policy("lean", { epochs: { read: () => 1 }, reanchor: boom });
+    const ok = await call(p, "kanban.card-get", { id: "CD-1" }, echo({ id: "CD-1" }));
+    expect(ok).toEqual({ id: "CD-1" });
+    expect(await call(p, "kanban.card-get", {}, echo("plain"))).toBe("plain");
+    expect(await call(p, "kanban.card-get", {}, echo([1, 2]))).toEqual([1, 2]);
+    const errOut: McpToolError = { isError: true, content: [{ type: "text", text: "nope" }] };
+    expect(await call(p, "kanban.card-get", {}, echo(errOut))).toBe(errOut);
+    expect(await call(p, "agent.inbox-drain", {}, echo({ messages: [] }))).toEqual({ messages: [] });
+    expect(boom).toHaveBeenCalledTimes(1);
+  });
+});

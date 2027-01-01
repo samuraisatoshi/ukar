@@ -459,7 +459,7 @@ if (fs.existsSync(dest)) { try { cfg = JSON.parse(fs.readFileSync(dest, 'utf8'))
 cfg.hooks = cfg.hooks || {};
 
 // Remove stale UKAR-managed entries before re-adding (_ukar marker).
-for (const ev of ['PreToolUse', 'PostToolUse', 'SessionStart', 'SessionEnd']) {
+for (const ev of ['PreToolUse', 'PostToolUse', 'SessionStart', 'PreCompact', 'SessionEnd']) {
   cfg.hooks[ev] = (cfg.hooks[ev] || []).filter(h => !h._ukar);
 }
 
@@ -477,6 +477,7 @@ reg('PreToolUse',  'mcp__ukar-code__file_read', H + '/pretooluse-file-read-rag-h
 reg('PostToolUse', 'Bash',                     H + '/rag-sync.js', true);
 // A2A (EP-123): a2a-stop on SessionEnd, NEVER Stop (CD-A2A-STOP-SESSIONEND).
 reg('SessionStart', '',  H + '/a2a-session.js', true);
+reg('PreCompact',   '',  H + '/ukar-precompact.js', false);
 reg('PreToolUse',   '*', H + '/a2a-receive.js', false);
 reg('SessionEnd',   '',  H + '/a2a-stop.js', false);
 // Governance guardrails (CD-INSTALLER-GOVERNANCE-OPENCODE-PARITY) — blanket

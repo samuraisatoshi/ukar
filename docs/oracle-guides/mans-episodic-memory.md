@@ -81,3 +81,19 @@ When migration `0172_mans_sync_state` is applied, `ukar-core` persists `(workspa
 - `episodic_quarantine-review`: runs `list`, `promote` (to `OBSERVED_FACT` only), or `reject` on quarantined claims during review.
 
 All write hooks execute off the critical path in a bounded FIFO worker and fail open if MANS is offline. For full world-model training (`GBDT` / sparse `MLP` / causal mining), run `mans-node sleep-learn --workspace-dir <ws> --verify-mode auto` on the MANS host between sessions.
+
+## compaction-and-governance-reanchor
+
+Use these four rules on MANS `v0.16.1` to keep governance and design patterns intact after context compaction:
+
+1. **Kanban owns live mutable card state.** Read current card column, tasks, and criteria from `kanban_card-get`. Do not store mutable Kanban column status in MANS.
+2. **Stable checkpoint topic and reverse-chronological recall.** Save investigation pause checkpoints under `checkpoint/<card-or-session>` with an ISO-8601 UTC timestamp and `status=paused`. Recall with `topic: "checkpoint/<card-or-session>"`, `query: ""`, and `max_hits: 1`.
+3. **Prevent `pattern_log.jsonl` eviction.** Never emit `outcome: "open"`. Skip empty or unchanged compaction flushes. Use unique content-hashed `idempotency_key` values per session and turn.
+4. **Do not use `mode: "pointers"` in `v0.16.1`.** That mode reads `segments[0]` for multi-segment checkpoints. Always use `episode_recall` with a stable `topic`, `query: ""`, and `max_hits: 1`.
+
+Three fail-open hooks enforce this workflow:
+
+- `scripts/hooks/ukar-precompact.js` calls `POST /tools/episodic.precompact-flush` before compaction with zero LLM calls.
+- `scripts/hooks/ukar-session-context.js` calls `POST /tools/episodic.reanchor-brief` and `context.compact-resume` on `source === "compact"`.
+- Blocked refusals from `guardrails.js`, `kanban-gate-check.js`, and `.opencode/plugins/ukar.ts` call `POST /tools/episodic.governance-violation` under canonical topics (`governance-tool-routing`, `governance-card-gate`, `design-file-loc-cap`, `design-hexagonal-layers`).
+- `ukar-mcp` attaches a compact `_reanchor` block (at most 480 chars) once per context epoch, or once per TTL window on `kanban_next-step` and `context_compact-resume`, keeping static system prompts unchanged for KV-cache efficiency.

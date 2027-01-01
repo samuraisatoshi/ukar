@@ -372,7 +372,31 @@ const ukarPlugin = {
         try { touch(call?.sessionID); } catch { /* announcing is best-effort */ }
         let refusal: string | null = null;
         try { refusal = await decide(call, projectDir); } catch { refusal = null; } // fail-open
-        if (refusal) throw new Error(refusal);
+        if (refusal) {
+          // Best-effort governance violation report (fail-open, never delays refusal).
+          try {
+            const policyMatch = /^GOVERNANCE VIOLATION:\n\[([^\]]+)\]/.exec(refusal);
+            const policyId = policyMatch ? policyMatch[1] : "kanban-gate";
+            const gateType = policyMatch ? "guardrails" : "kanban-gate";
+            const wsPromise = resolveWorkspaceId
+              ? resolveWorkspaceId({ ukarBase: UKAR_BASE, cwd: projectDir })
+              : Promise.resolve(process.env.UKAR_WORKSPACE_ID ?? "");
+            void wsPromise.then((wsId) => fetch(`${UKAR_BASE}/tools/episodic.governance-violation`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                workspace_id: wsId || "",
+                session_id: typeof call?.sessionID === "string" ? `${SESSION_PREFIX}${call.sessionID}` : "",
+                policy_id: policyId,
+                gate_type: gateType,
+                tool_name: String(call?.tool ?? ""),
+                summary: refusal.slice(0, 240),
+              }),
+              signal: AbortSignal.timeout(500),
+            })).catch(() => {});
+          } catch { /* fail-open */ }
+          throw new Error(refusal);
+        }
       });
     } catch (err) {
       console.error(`[ukar-plugin] tool hook not registered: ${(err as Error).message}`);

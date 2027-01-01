@@ -72,6 +72,7 @@ const A2A_RECEIVE_PATH = resolve(PROJECT_ROOT, "scripts", "hooks", "a2a-receive.
 const A2A_STOP_PATH = resolve(PROJECT_ROOT, "scripts", "hooks", "a2a-stop.js");
 const SKILL_TELEMETRY_PATH = resolve(PROJECT_ROOT, "scripts", "hooks", "ukar-skill-telemetry.js");
 const RUNBOOKFORGE_OBSERVE_PATH = resolve(PROJECT_ROOT, "scripts", "hooks", "runbookforge-observe.js");
+const PRECOMPACT_PATH = resolve(PROJECT_ROOT, "scripts", "hooks", "ukar-precompact.js");
 
 // CD-755: identify a hook by its stable script path (last .js/.sh token), so the
 // volatile NODE_BIN prefix (homebrew vs fnm) never creates duplicate registrations.
@@ -166,6 +167,15 @@ const START_HOOKS_TO_ADD = [
     matcher: "",
     command: `${NODE_BIN} ${A2A_SESSION_PATH}`,
     async: true,
+  },
+];
+
+// PreCompact hooks — flush durable knowledge and timestamped checkpoint before compaction
+const PRE_COMPACT_HOOKS_TO_ADD = [
+  {
+    matcher: "",
+    command: `${NODE_BIN} ${PRECOMPACT_PATH}`,
+    async: false,
   },
 ];
 
@@ -292,6 +302,23 @@ function addEntries(settings) {
     }
   }
 
+  // PreCompact hooks — deterministic durable-knowledge flush before compaction
+  settings.hooks.PreCompact ??= [];
+
+  for (const hookDef of PRE_COMPACT_HOOKS_TO_ADD) {
+    const want = hookScript(hookDef.command);
+    const exists = settings.hooks.PreCompact.some(
+      (entry) => entry.matcher === hookDef.matcher &&
+        entry.hooks?.some((h) => hookScript(h.command) === want),
+    );
+    if (!exists) {
+      const hook = { type: "command", command: hookDef.command };
+      if (hookDef.async !== undefined) hook.async = hookDef.async;
+      settings.hooks.PreCompact.push({ matcher: hookDef.matcher, hooks: [hook] });
+      changes.push(`+ hooks.PreCompact[${hookDef.matcher || "*"}]`);
+    }
+  }
+
   // UserPromptSubmit hooks
   settings.hooks.UserPromptSubmit ??= [];
 
@@ -392,6 +419,16 @@ function removeEntries(settings) {
       if (!keep) changes.push(`- hooks.SessionStart[${entry.matcher || "*"}]`);
       return keep;
     });
+  }
+
+  const preCompactScripts = new Set(PRE_COMPACT_HOOKS_TO_ADD.map((h) => hookScript(h.command)));
+  if (settings.hooks?.PreCompact) {
+    settings.hooks.PreCompact = settings.hooks.PreCompact.filter((entry) => {
+      const keep = !entry.hooks?.every((h) => preCompactScripts.has(hookScript(h.command)));
+      if (!keep) changes.push(`- hooks.PreCompact[${entry.matcher || "*"}]`);
+      return keep;
+    });
+    if (settings.hooks.PreCompact.length === 0) delete settings.hooks.PreCompact;
   }
 
   const userPromptScripts = new Set(USER_PROMPT_SUBMIT_HOOKS_TO_ADD.map((h) => hookScript(h.command)));

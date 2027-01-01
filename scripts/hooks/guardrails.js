@@ -16,6 +16,7 @@ import { join } from "node:path";
 import { evaluatePolicy, evaluateWarnings } from "../lib/ukar-policy.js";
 import { resolveWorkspaceSync } from "../lib/ukar-workspace-resolver.js";
 import { annotateToolNames } from "../lib/ukar-tool-ref.js";
+import { reportGovernanceViolationSync } from "../lib/ukar-mans-violation.js";
 
 
 const CT_JSON = "Content-Type: application/json";
@@ -162,7 +163,17 @@ function main() {
     process.stderr.write(
       `GOVERNANCE VIOLATION:\n${violations.map((v) => `[${v.id}] ${v.message}`).join("\n")}\n`,
     );
-    process.exit(2);
+    const first = violations[0];
+    reportGovernanceViolationSync({
+      sessionId,
+      policyId: first.id,
+      gateType: "guardrails",
+      toolName,
+      summary: first.message,
+      detail: violations.map((v) => `[${v.id}] ${v.message}`).join("; "),
+      cwd: event.cwd,
+    }).finally(() => process.exit(2));
+    return;
   }
 
   process.exit(0);

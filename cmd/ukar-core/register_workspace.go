@@ -254,6 +254,14 @@ func registerWorkspace(deps coreDeps, mux *http.ServeMux) (httpapi.KBVocabPriors
 	wsHandlers.Register(mux)
 	registerPortability(deps, mux)
 	registerMansEndpoints(deps, mux)
+	registerMansGovernanceEndpoints(mansGovDeps{
+		mans:        deps.mans,
+		cards:       deps.cardRepo,
+		sessions:    ctxSessionSvc,
+		notes:       ctxNoteSvc,
+		attempts:    failedAttemptRepo,
+		workspaceID: workspaceID,
+	}, mux)
 	wsBashHandlers.Register(mux)
 	wsGitHandlers.Register(mux)
 	tipHandlers.Register(mux)

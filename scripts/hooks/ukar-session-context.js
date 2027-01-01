@@ -146,6 +146,45 @@ function liveState(cwd, sessionId) {
     .join("\n");
 }
 
+function compactReanchor(cwd, sessionId) {
+  const ws = corePost("workspace.info", { directory: cwd || process.cwd() });
+  if (!ws || !ws.ID) return "";
+  const wsId = ws.ID;
+  const brief = corePost("episodic.reanchor-brief", {
+    workspace_id: wsId,
+    session_id: sessionId || "",
+  });
+  const resume = corePost("context.compact-resume", {
+    workspace_id: wsId,
+    session_id: sessionId || "",
+    max_tokens: 220,
+  });
+
+  const parts = [];
+  if (brief && typeof brief.markdown === "string" && brief.markdown.trim()) {
+    parts.push(brief.markdown.trim());
+  } else {
+    parts.push(
+      "## Post-compaction re-anchor\n" +
+      "- Verify live card state with `kanban_card-get`. Do not trust memory for column status.\n" +
+      "- Invariants: DDD/Hexagonal layers; <= 540 LOC/file; typed Ukar MCP tools + domainmap_rag-search before file_read-section.",
+    );
+  }
+  if (resume && resume.packet && typeof resume.packet === "object") {
+    const p = resume.packet;
+    const extra = [];
+    if (p.current_action) extra.push(`Next action: ${String(p.current_action).slice(0, 140)}`);
+    if (Array.isArray(p.decisions) && p.decisions.length > 0) {
+      extra.push(`Decisions: ${p.decisions.slice(0, 2).join("; ").slice(0, 180)}`);
+    }
+    if (Array.isArray(p.dead_ends) && p.dead_ends.length > 0) {
+      extra.push(`Avoid dead ends: ${p.dead_ends.slice(0, 2).join("; ").slice(0, 180)}`);
+    }
+    if (extra.length > 0) parts.push(extra.join("\n"));
+  }
+  return parts.join("\n").slice(0, 1400);
+}
+
 function main() {
   const p = payload();
   bumpEpoch(p.session_id);
@@ -153,9 +192,12 @@ function main() {
     p.source === "compact"
       ? "Reminder after compaction: reply in English, ASD-STE100, short sentences. The rule covers cards, notes, commits, PRs and A2A messages."
       : "";
+  const reanchorBlock =
+    p.source === "compact" ? compactReanchor(p.cwd, p.session_id) : "";
   const ctx = [
     "# UKAR workspace — agent context",
     compactReminder,
+    reanchorBlock,
     readCtx("topology.md"),
     readCtx("guardrails.md"),
     liveState(p.cwd, p.session_id),
