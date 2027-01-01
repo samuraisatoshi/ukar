@@ -29,9 +29,21 @@ build:
   dynamic_linking:
     binary_relocation: false
   script:
-    - if: unix
-      then: |
-        set -euo pipefail
+    interpreter: bash
+    content: |
+      set -euo pipefail
+      if [[ "${target_platform:-}" == win-* ]]; then
+        DEST="${PREFIX}/Library/libexec/ukar"
+        mkdir -p "${DEST}" "${PREFIX}/Library/bin"
+        for entry in bin mcp config scripts docs harness .opencode .ukar INSTALL.md INSTALL_LLM.md SETUP-GUIDE.md README.md LICENSE NOTICE COMMERCIAL-LICENSE.md; do
+          if [ -e "${entry}" ]; then
+            cp -R "${entry}" "${DEST}/"
+          fi
+        done
+        for bin in ukar-core.exe ukar-migrate.exe ukar-install.exe ukar-cli.exe; do
+          cp -f "${DEST}/bin/${bin}" "${PREFIX}/Library/bin/${bin}"
+        done
+      else
         DEST="${PREFIX}/libexec/ukar"
         mkdir -p "${DEST}" "${PREFIX}/bin"
         for entry in bin mcp config scripts docs harness .opencode .ukar INSTALL.md INSTALL_LLM.md SETUP-GUIDE.md README.md LICENSE NOTICE COMMERCIAL-LICENSE.md; do
@@ -43,15 +55,7 @@ build:
           chmod +x "${DEST}/bin/${bin}"
           ln -sf "../libexec/ukar/bin/${bin}" "${PREFIX}/bin/${bin}"
         done
-    - if: win
-      then: |
-        set DEST=%PREFIX%\Library\libexec\ukar
-        if not exist "%DEST%" mkdir "%DEST%"
-        if not exist "%PREFIX%\Library\bin" mkdir "%PREFIX%\Library\bin"
-        xcopy /E /I /Y * "%DEST%\" >nul
-        for %%B in (ukar-core.exe ukar-migrate.exe ukar-install.exe ukar-cli.exe) do (
-          copy /Y "%DEST%\bin\%%B" "%PREFIX%\Library\bin\%%B" >nul
-        )
+      fi
 
 tests:
   - script:

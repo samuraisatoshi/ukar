@@ -29,9 +29,9 @@ It never prompts you to delete the Homebrew Cellar directory.
 #### Channel A2 — Conda / Mamba / Micromamba / Pixi (macOS, Linux, Windows)
 
 ```sh
-conda install -c https://prefix.dev/samuraisatoshi ukar
-# Or: mamba / micromamba install -c https://prefix.dev/samuraisatoshi ukar
-# Or: pixi global install -c https://prefix.dev/samuraisatoshi ukar
+conda install -c https://prefix.dev/samuraisatoshi/tap ukar
+# Or: mamba / micromamba install -c https://prefix.dev/samuraisatoshi/tap ukar
+# Or: pixi global install -c https://prefix.dev/samuraisatoshi/tap ukar
 ukar-install
 ```
 

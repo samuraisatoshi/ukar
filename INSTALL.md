@@ -41,9 +41,9 @@ Your `~/.ukar/env` and `~/.ukar/ai-providers.yaml` files are preserved during up
 ## Path 1B — Conda / Mamba / Micromamba / Pixi (macOS, Linux, Windows)
 
 ```bash
-conda install -c https://prefix.dev/samuraisatoshi ukar
-# Or: mamba / micromamba install -c https://prefix.dev/samuraisatoshi ukar
-# Or: pixi global install -c https://prefix.dev/samuraisatoshi ukar
+conda install -c https://prefix.dev/samuraisatoshi/tap ukar
+# Or: mamba / micromamba install -c https://prefix.dev/samuraisatoshi/tap ukar
+# Or: pixi global install -c https://prefix.dev/samuraisatoshi/tap ukar
 ukar-install
 ```
 
