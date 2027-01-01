@@ -24,18 +24,23 @@ The Ukar emblem mirrors both the architecture and the cultural roots of the proj
 ## Index by Theme
 
 ### Getting Started
+- [Setup Guide](../SETUP-GUIDE.md) — Platform setup (macOS, Linux, Windows), PostgreSQL / BYO remote DB, AI providers, and troubleshooting fixes.
 - [Install](Install.md) — Walkthrough for the TUI installer, prerequisites, platform choices, and troubleshooting.
+- [Harness Setup](Harness-Setup.md) — Per-harness configuration (`claude`, `opencode`, `antigravity`, `codex`, `cursor`, `grok`), global vs. project MCP, and leak prevention.
 - [Workspaces](Workspaces.md) — Workspace types, registration for orchestrator and component workspaces, and session workspace resolution.
 - [Configuration](Configuration.md) — Native OS service (`install-service.js`), harness registration, environment variables, repository layout, and build commands.
 - [Doctor](Doctor.md) — Use `ukar-install --doctor` to diagnose a prior install, inspect breakage, and get headless help.
 
 ### Daily Workflows & Portability
+- [User Best Practices & Prompts](User-Best-Practices.md) — Natural-language `"mcp ukar <request>"` prompt cookbook and daily habits.
+- [Context Memory Economy](Context-Memory-Economy.md) — Save context tokens without compaction loops using per-sprint sessions, Kanban, and Vault docs.
 - [Dev-Best-Practices](Dev-Best-Practices.md) — Practical guide for developers and agents in an UKAR-governed repository.
 - [Workspace-Portability](Workspace-Portability.md) — Export workspaces into Tipiti archives and import them zero-extract over NFSv3.
 - [Oracle](Oracle.md) — How agents find and use tools without reading every schema.
 - [Legacy-Codebase-Bootstrap](Legacy-Codebase-Bootstrap.md) — How to onboard a legacy codebase with large files and map code before you read it.
 
 ### Software Factory, Swarm & Comparisons
+- [Agent Swarms Guide](Agent-Swarms-Guide.md) — Run swarms with headless CLIs (`agy`, `opencode`, `grok`, `claude`), Grok Bots, Ollama, Magnitude, and cloud APIs.
 - [Ontology-Memory-and-Drift](Ontology-Memory-and-Drift.md) — Closed-loop domain ontology linking rules, invariants, ADRs, specs, and code with SHA-256 drift detection and auto-injected `≤ 500`-token briefs.
 - [Software-Factory-Swarm](Software-Factory-Swarm.md) — Run a governed multi-runtime software factory with Parabok, isolated worktrees, local zero-key models, and Grok Bots.
 - [Comparison-pstack](Comparison-pstack.md) — Side-by-side 8-pillar evaluation of Ukar vs. `pstack` (Kanban FSM, Ontology, formal specs, DDD/540 LOC, Parabok vs. `/arena`, and autonomous bots).
