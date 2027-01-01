@@ -20,6 +20,7 @@ alwaysApply: false
 | `formal-spec` | `ukar://playbooks/formal-spec` | `encode-lessons-in-structure`, `prove-it-works` |
 | `shipping` | `ukar://playbooks/shipping` | `never-block-on-the-human`, `sequence-verifiable-units` |
 
-4. Before commit or review, apply the pre-PR `unslop` and `no-comments` gate in `ukar://output-policy`.
-5. Record an independent `Author != Judge` verdict (`kanban.patch-verdict-record`) and run `kanban.stack-verify` before landing.
-6. After compaction, run `context.compact-resume`. Log failed approaches via `context.failed-attempt-record` to avoid loops.
+4. Call `context_pack` with `include_precheck: true` (or `episodic_precheck`) before risky edits; honor active antigens and `BLOCK` verdicts.
+5. Before commit or review, apply the pre-PR `unslop` and `no-comments` gate in `ukar://output-policy`, and triage staged claims with `episodic_quarantine-review`.
+6. Record an independent `Author != Judge` verdict (`kanban.patch-verdict-record`) and run `kanban.stack-verify` before landing.
+7. After compaction, run `context.compact-resume`. Log failed approaches via `context.failed-attempt-record` with exact technical tokens first.
