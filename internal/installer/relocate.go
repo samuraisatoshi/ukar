@@ -89,20 +89,27 @@ func ResolveBundleRoot(execPath string) string {
 		resolved = eval
 	}
 	parent := filepath.Dir(filepath.Dir(resolved))
-	if IsValidBundleRoot(parent) {
-		return parent
-	}
-	libexec := filepath.Join(parent, "libexec")
-	if IsValidBundleRoot(libexec) {
-		return libexec
+	for _, cand := range []string{
+		parent,
+		filepath.Join(parent, "libexec"),
+		filepath.Join(parent, "libexec", "ukar"),
+		filepath.Join(filepath.Dir(parent), "libexec", "ukar"),
+	} {
+		if IsValidBundleRoot(cand) {
+			return cand
+		}
 	}
 	return parent
 }
 
 // IsPackageManagerManaged reports whether dir resides inside a directory
-// managed by a system package manager (Homebrew, Linuxbrew, Nix, Scoop, WinGet).
+// managed by a system package manager (Homebrew, Linuxbrew, Nix, Scoop, WinGet,
+// Conda, Mamba, Micromamba, or Pixi).
 // Installers must never offer to delete such source directories.
 func IsPackageManagerManaged(dir string) bool {
+	if cp := strings.TrimSpace(os.Getenv("CONDA_PREFIX")); cp != "" && isSameOrInside(dir, cp) {
+		return true
+	}
 	norm := strings.ReplaceAll(filepath.ToSlash(dir), "\\", "/")
 	lower := strings.ToLower(norm)
 	for _, marker := range []string{
@@ -112,6 +119,13 @@ func IsPackageManagerManaged(dir string) bool {
 		"/nix/store/",
 		"/scoop/",
 		"/winget/",
+		"/conda/",
+		"/miniconda",
+		"/anaconda",
+		"/miniforge",
+		"/mambaforge",
+		"/micromamba",
+		"/.pixi/",
 	} {
 		if strings.Contains(lower, marker) {
 			return true

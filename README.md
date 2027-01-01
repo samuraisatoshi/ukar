@@ -52,6 +52,12 @@ ukar-install
 ```
 Upgrade later with `brew upgrade samuraisatoshi/tap/ukar && ukar-install`.
 
+### Conda / Mamba / Pixi (macOS, Linux, Windows)
+```bash
+conda install -c https://prefix.dev/samuraisatoshi ukar
+ukar-install
+```
+
 ### Prebuilt Binaries ([Releases → Latest](https://github.com/samuraisatoshi/ukar/releases/latest))
 No `git clone` needed. Download the archive for your platform plus `SHA256SUMS`:
 - **macOS:** `mac-apple-silicon.tar.gz` (`arm64`) · `mac-intel.tar.gz` (`amd64`)

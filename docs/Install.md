@@ -26,6 +26,18 @@ The Homebrew formula installs the full self-contained bundle under `libexec` and
 When you run `ukar-install`, it copies the bundle to `~/.ukar/install`, sets up prerequisites, runs migrations, and registers MCP clients.
 It never prompts you to delete the Homebrew Cellar directory.
 
+#### Channel A2 — Conda / Mamba / Micromamba / Pixi (macOS, Linux, Windows)
+
+```sh
+conda install -c https://prefix.dev/samuraisatoshi ukar
+# Or: mamba / micromamba install -c https://prefix.dev/samuraisatoshi ukar
+# Or: pixi global install -c https://prefix.dev/samuraisatoshi ukar
+ukar-install
+```
+
+*(If published to Anaconda.org, use `-c samuraisatoshi` instead.)*
+The Conda package installs the full bundle under `$PREFIX/libexec/ukar` (`%PREFIX%\Library\libexec\ukar` on Windows) and never prompts you to delete the Conda environment.
+
 #### Channel B — Prebuilt GitHub Release archives (macOS, Linux, Windows)
 
 Download the archive for your platform plus `SHA256SUMS` from:
