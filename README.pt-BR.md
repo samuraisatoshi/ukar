@@ -48,28 +48,29 @@ Serve tanto para quem está começando (dev júnior ou *vibe coder*) quanto para
 ```bash
 brew tap samuraisatoshi/tap
 brew install samuraisatoshi/tap/ukar
+ukar-install
 ```
-Para atualizar depois: `brew upgrade samuraisatoshi/tap/ukar`.
+Para atualizar depois: `brew upgrade samuraisatoshi/tap/ukar && ukar-install`.
 
 ### Binários Prontos ([Releases → Latest](https://github.com/samuraisatoshi/ukar/releases/latest))
-Baixe o pacote da sua plataforma junto com o `SHA256SUMS`:
+Sem `git clone`. Baixe o pacote da sua plataforma junto com o `SHA256SUMS`:
 - **macOS:** `mac-apple-silicon.tar.gz` (`arm64`) · `mac-intel.tar.gz` (`amd64`)
 - **Linux:** `linux-x86_64.tar.gz` (`amd64`) · `linux-arm64.tar.gz` (`arm64`)
 - **Windows:** `windows.zip` (`amd64`)
 
-Valide os checksums, extraia e execute `./bin/ukar-install` (ou `.\bin\ukar-install.exe` no Windows).
+Valide os checksums, extraia e execute `./bin/ukar-install` (ou `.\bin\ukar-install.exe` no Windows). Ele instala tudo de forma permanente em `~/.ukar/install`.
 
 > [!TIP]
 > **Prefere que seu agente de IA instale por você?**
-> Extraia a release e peça ao seu agente (Grok Build / Grok Bots, Claude Code, OpenCode, Codex, Antigravity ou Cursor) para seguir o **[INSTALL_LLM.md](INSTALL_LLM.md)** — inclui setup automático, `config/ai-providers.yaml`, reindexação obrigatória do Oracle e import opcional de `.tipiti`.
+> Peça ao seu agente (Grok Build / Grok Bots, Claude Code, OpenCode, Codex, Antigravity ou Cursor) para seguir o **[INSTALL_LLM.md](INSTALL_LLM.md)** — sem `git clone`. Ele instala via Homebrew ou binários prontos das GitHub Releases, configura o `ai-providers.yaml`, reindexa o Oracle e suporta import opcional de `.tipiti`.
 
 ---
 
 ## Primeiros 3 Minutos
 
-1. **Conecte seu agente** (sem fixar `UKAR_WORKSPACE_ID` global):
+1. **Conecte seu agente** (sem fixar `UKAR_WORKSPACE_ID` global, funciona de qualquer pasta):
    ```bash
-   node scripts/register-all.js --harness all --transport http
+   node ~/.ukar/install/scripts/register-all.js --harness all --transport http
    ```
    *(Troque `all` por `grok`, `claude`, `opencode`, `codex`, `antigravity` ou `cursor`.)*
 

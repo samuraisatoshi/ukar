@@ -65,10 +65,75 @@ func isSameOrInside(path, base string) bool {
 	return rel == "." || (!strings.HasPrefix(rel, "..") && !filepath.IsAbs(rel))
 }
 
+// IsValidBundleRoot reports whether dir holds a self-contained UKAR package
+// (a bin directory and config/mcp.json.template).
+func IsValidBundleRoot(dir string) bool {
+	if strings.TrimSpace(dir) == "" {
+		return false
+	}
+	binInfo, err := os.Stat(filepath.Join(dir, "bin"))
+	if err != nil || !binInfo.IsDir() {
+		return false
+	}
+	tplInfo, err := os.Stat(filepath.Join(dir, "config", "mcp.json.template"))
+	return err == nil && !tplInfo.IsDir()
+}
+
+// ResolveBundleRoot finds the root directory of a UKAR bundle from the running
+// executable path. It resolves symlinks first (Homebrew links bin/ukar-install
+// into libexec/bin/ukar-install), checks the parent of bin/, and falls back to
+// checking a sibling libexec/ directory inside a Homebrew keg.
+func ResolveBundleRoot(execPath string) string {
+	resolved := execPath
+	if eval, err := filepath.EvalSymlinks(execPath); err == nil && eval != "" {
+		resolved = eval
+	}
+	parent := filepath.Dir(filepath.Dir(resolved))
+	if IsValidBundleRoot(parent) {
+		return parent
+	}
+	libexec := filepath.Join(parent, "libexec")
+	if IsValidBundleRoot(libexec) {
+		return libexec
+	}
+	return parent
+}
+
+// IsPackageManagerManaged reports whether dir resides inside a directory
+// managed by a system package manager (Homebrew, Linuxbrew, Nix, Scoop, WinGet).
+// Installers must never offer to delete such source directories.
+func IsPackageManagerManaged(dir string) bool {
+	norm := strings.ReplaceAll(filepath.ToSlash(dir), "\\", "/")
+	lower := strings.ToLower(norm)
+	for _, marker := range []string{
+		"/cellar/",
+		"/homebrew/",
+		"/linuxbrew/",
+		"/nix/store/",
+		"/scoop/",
+		"/winget/",
+	} {
+		if strings.Contains(lower, marker) {
+			return true
+		}
+	}
+	return false
+}
+
+// IsBareSystemPrefix reports whether dir is a common system prefix that must
+// never be copied wholesale when a bundle marker is missing.
+func IsBareSystemPrefix(dir string) bool {
+	clean := filepath.ToSlash(filepath.Clean(dir))
+	switch strings.ToLower(clean) {
+	case "/", "/usr", "/usr/local", "/opt", "/opt/homebrew", "/home" + "/linuxbrew/.linuxbrew":
+		return true
+	}
+	return false
+}
+
 // copyDirOverwrite recursively copies src into dst, preserving each file's
-// mode (including the executable bit binaries need). Existing files at the
-// destination are overwritten — this is the mechanism an update-reinstall
-// relies on to bring bin/scripts/config/mcp up to date.
+// mode with the owner-write bit enabled so read-only package-manager bundles
+// (for example Homebrew Cellar files with 0444/0555) can be upgraded in place.
 func copyDirOverwrite(src, dst string) error {
 	return filepath.WalkDir(src, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
@@ -93,6 +158,10 @@ func copyDirOverwrite(src, dst string) error {
 		if err := os.MkdirAll(filepath.Dir(target), 0755); err != nil {
 			return err
 		}
-		return os.WriteFile(target, data, info.Mode())
+		if st, statErr := os.Stat(target); statErr == nil && st.Mode()&0200 == 0 {
+			_ = os.Chmod(target, st.Mode()|0200)
+		}
+		mode := info.Mode() | 0200
+		return os.WriteFile(target, data, mode)
 	})
 }

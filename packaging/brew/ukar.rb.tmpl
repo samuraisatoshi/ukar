@@ -27,22 +27,38 @@ class Ukar < Formula
   end
 
   def install
-    bin.install "bin/ukar-core", "bin/ukar-migrate", "bin/ukar-install", "bin/ukar-cli"
+    %w[
+      bin mcp config scripts docs harness .opencode .ukar
+      INSTALL.md INSTALL_LLM.md SETUP-GUIDE.md README.md
+    ].each do |entry|
+      libexec.install entry if File.exist?(entry)
+    end
+    bin.install_symlink libexec/"bin/ukar-core",
+                        libexec/"bin/ukar-migrate",
+                        libexec/"bin/ukar-install",
+                        libexec/"bin/ukar-cli"
     prefix.install "LICENSE", "NOTICE" if File.exist?("LICENSE") && File.exist?("NOTICE")
     prefix.install "COMMERCIAL-LICENSE.md" if File.exist?("COMMERCIAL-LICENSE.md")
-    pkgshare.install "harness" if Dir.exist?("harness")
+    pkgshare.install_symlink libexec/"harness" if Dir.exist?(libexec/"harness")
   end
 
   def caveats
     <<~EOS
-      Run the installer to configure PostgreSQL, Ollama, and MCP clients:
+      Complete setup (copies the self-contained bundle to ~/.ukar/install and configures DB, AI, MCP, hooks, and service):
         ukar-install
 
-      Check the installed core version:
+      Unattended setup:
+        ukar-install --yes --cli all
+
+      Register all 6 AI harnesses over Streamable HTTP (no git clone needed):
+        node ~/.ukar/install/scripts/register-all.js --harness all --transport http
+
+      Inspect AI providers and check core version:
+        ukar-cli ai providers
         ukar-core --version
 
-      Compiled harness reference trees are installed under:
-        #{pkgshare}/harness
+      Autonomous LLM install guide:
+        #{libexec}/INSTALL_LLM.md
     EOS
   end
 

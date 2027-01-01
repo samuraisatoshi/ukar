@@ -1,65 +1,124 @@
 # Ukar Install — Autonomous LLM-Agent Execution Guide
 
-Any LLM coding agent (Grok Build / Grok Bots, Claude Code, OpenCode, Codex, Antigravity, or Cursor) reads and runs this file.
+Any LLM coding agent (Antigravity, Claude Code, Codex, Cursor, OpenCode, Grok Build, or Grok Bots) executes this file.
 Follow every step in order. Do not skip steps.
-Do not ask the user for confirmation unless a step explicitly requires human input (such as a `sudo` password).
+Do not ask the user for confirmation unless a step requires human input (such as a `sudo` password).
+
+> **CRITICAL RULE:** **NEVER run `git clone` of `samuraisatoshi/ukar` to install Ukar.**
+> Install only from **Homebrew** (`samuraisatoshi/tap/ukar`) or **prebuilt GitHub Release archives** with `SHA256SUMS` verification.
 
 ---
 
-## Step 0 — Detect OS and verify package contents
+## Step 0 — Acquire Ukar (Zero `git clone`)
 
-Run these commands from the extracted Ukar distribution root:
+Detect the operating system first:
 
 ```bash
 uname -s   # Darwin = macOS, Linux = Linux
-# Windows: $env:OS = "Windows_NT" in PowerShell
-pwd
-ls bin/    # expect: ukar-core, ukar-migrate, ukar-install, ukar-cli (or .exe on Windows)
-ls config/ # expect: ukar.yaml, ai-providers.yaml, mcp.json.template
-ls docs/   # expect: oracle-guides/ and Workspace-Portability.md
+uname -m   # arm64 | x86_64
+# Windows: check $env:OS in PowerShell
 ```
 
-Set `UKAR_DIR` to the current working directory.
-If any required binary in `bin/` or `docs/oracle-guides/` is missing, stop and report an incomplete distribution package.
+### Option A — macOS & Linux via Homebrew (Preferred)
+
+Check if `brew` is available (`command -v brew`). If yes:
+
+```bash
+brew tap samuraisatoshi/tap
+brew install samuraisatoshi/tap/ukar || brew upgrade samuraisatoshi/tap/ukar
+which ukar-install ukar-core ukar-migrate ukar-cli
+ukar-core --version
+```
+
+The Homebrew formula installs the complete self-contained bundle under `libexec` and links all four binaries into `PATH`.
+Proceed directly to **Step 1**.
+
+### Option B — Direct GitHub Release Binary (No Homebrew, No `git clone`)
+
+Use this option on Windows, on Linux without Homebrew, or on macOS without Homebrew.
+
+**macOS / Linux:**
+
+```bash
+TAG=$(curl -fsSL https://api.github.com/repos/samuraisatoshi/ukar/releases/latest | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.tag_name)")
+OS=$(uname -s); ARCH=$(uname -m)
+case "${OS}/${ARCH}" in
+  Darwin/arm64)  LABEL="mac-apple-silicon" ;;
+  Darwin/x86_64) LABEL="mac-intel" ;;
+  Linux/x86_64)  LABEL="linux-x86_64" ;;
+  Linux/arm64)   LABEL="linux-arm64" ;;
+  *) echo "Unsupported platform: ${OS}/${ARCH}"; exit 1 ;;
+esac
+
+TMP=$(mktemp -d)
+BASE="https://github.com/samuraisatoshi/ukar/releases/download/${TAG}"
+curl -fsSL "${BASE}/ukar-${TAG}-${LABEL}.tar.gz" -o "${TMP}/ukar-${TAG}-${LABEL}.tar.gz"
+curl -fsSL "${BASE}/SHA256SUMS" -o "${TMP}/SHA256SUMS"
+(cd "${TMP}" && shasum -a 256 -c SHA256SUMS --ignore-missing)
+tar -xzf "${TMP}/ukar-${TAG}-${LABEL}.tar.gz" -C "${TMP}"
+# macOS Gatekeeper (only if needed on direct archive downloads):
+# xattr -dr com.apple.quarantine "${TMP}/ukar-${TAG}-${LABEL}"
+export UKAR_SRC="${TMP}/ukar-${TAG}-${LABEL}"
+ls "${UKAR_SRC}/bin" "${UKAR_SRC}/config" "${UKAR_SRC}/docs/oracle-guides"
+```
+
+**Windows (PowerShell):**
+
+```powershell
+$rel = Invoke-RestMethod "https://api.github.com/repos/samuraisatoshi/ukar/releases/latest"
+$tag = $rel.tag_name
+$tmp = Join-Path $env:TEMP "ukar-dl"
+New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+$zip = "ukar-$tag-windows.zip"
+$base = "https://github.com/samuraisatoshi/ukar/releases/download/$tag"
+Invoke-WebRequest "$base/$zip" -OutFile "$tmp\$zip"
+Invoke-WebRequest "$base/SHA256SUMS" -OutFile "$tmp\SHA256SUMS"
+$expected = (Select-String -Path "$tmp\SHA256SUMS" -Pattern $zip | ForEach-Object { ($_ -split '\s+')[0] }).ToUpper()
+$actual = (Get-FileHash "$tmp\$zip" -Algorithm SHA256).Hash.ToUpper()
+if ($actual -ne $expected) { throw "SHA256 mismatch for $zip" }
+Expand-Archive "$tmp\$zip" -DestinationPath $tmp -Force
+$env:UKAR_SRC = "$tmp\ukar-$tag-windows"
+```
+
+If any binary in `bin/`, `config/mcp.json.template`, or `docs/oracle-guides/` is missing, stop and report an incomplete release archive.
 
 ---
 
 ## Step 1 — Run unattended install and register harnesses
 
-Run the bundled cross-platform installer in unattended mode:
+`ukar-install` copies the full self-contained bundle to the permanent canonical directory `~/.ukar/install` (`%USERPROFILE%\.ukar\install` on Windows), installs missing prerequisites, initializes `~/.ukar/env`, runs migrations, and registers clients.
+
+**macOS / Linux (Option A — Homebrew):**
 
 ```bash
-# macOS / Linux
-./bin/ukar-install --yes --ukar-dir "$PWD" --cli claude --ai-provider auto
-
-# Windows (PowerShell)
-.\bin\ukar-install.exe --yes --ukar-dir (Get-Location).Path --cli claude
+ukar-install --yes --cli all --ai-provider auto
 ```
 
-`--cli` accepts `claude`, `opencode`, `cursor`, `both` (claude + opencode), or `all` (claude + opencode + cursor).
+**macOS / Linux (Option B — Release Archive):**
 
-For multi-harness registration (including **Grok Build / Grok Bots**, Codex, Antigravity, Claude Code, OpenCode, and Cursor) over Streamable HTTP with zero global `UKAR_WORKSPACE_ID` pin, run:
+```bash
+"${UKAR_SRC}/bin/ukar-install" --yes --cli all --ai-provider auto
+```
+
+**Windows (PowerShell — Option B):**
+
+```powershell
+& "$env:UKAR_SRC\bin\ukar-install.exe" --yes --cli all --ai-provider auto
+```
+
+Set `UKAR_HOME="$HOME/.ukar/install"` (on Windows: `$env:UKAR_HOME = "$env:USERPROFILE\.ukar\install"`).
+Verify the relocated bundle exists:
+
+```bash
+ls "$HOME/.ukar/install/bin" "$HOME/.ukar/install/config" "$HOME/.ukar/install/scripts/register-all.js"
+```
+
+Register all 6 AI harnesses (**Grok Build / Grok Bots**, Claude Code, OpenCode, Codex, Antigravity, Cursor) over Streamable HTTP with zero global `UKAR_WORKSPACE_ID` pin:
 
 ```bash
 # Replace <harness> with: grok | claude | opencode | codex | antigravity | cursor | all
-node scripts/register-all.js --dry-run --harness <harness> --transport http
-node scripts/register-all.js --harness <harness> --transport http
-```
-
-Fallback (legacy platform scripts if `ukar-install` is not used):
-
-```bash
-# macOS
-bash scripts/install-macos.sh --yes --ukar-dir "$PWD"
-
-# Linux
-bash scripts/install-linux.sh --yes --ukar-dir "$PWD"
-```
-
-```powershell
-# Windows
-Set-ExecutionPolicy RemoteSigned -Scope CurrentUser -Force
-.\scripts\install.ps1 -Yes -UkarDir (Get-Location).Path
+node "$HOME/.ukar/install/scripts/register-all.js" --dry-run --harness <harness> --transport http
+node "$HOME/.ukar/install/scripts/register-all.js" --harness <harness> --transport http
 ```
 
 If a `sudo` prompt appears, stop and ask the user to run that command manually. Do not try to supply a password.
@@ -78,16 +137,7 @@ psql -U ukar -d ukar -c "SELECT version();"
 ```
 
 Expected result: PostgreSQL 16+ version string.
-If connection fails, inspect service state:
-
-```bash
-# macOS
-brew services list | grep postgresql
-# Linux
-systemctl status postgresql
-# Windows
-Get-Service -Name postgresql*
-```
+If you are using a BYO remote PostgreSQL instance (see Step 4 optional section), skip local service checks.
 
 ---
 
@@ -105,47 +155,47 @@ Expected result: a `vector` extension version string (for example, `0.8.0`).
 
 ```bash
 # macOS / Linux
-UKAR_DB_URL="postgres://ukar@localhost/ukar" ./bin/ukar-migrate up
+UKAR_DB_URL="postgres://ukar@localhost/ukar" "$HOME/.ukar/install/bin/ukar-migrate" up
 
 # Windows (PowerShell)
 $env:UKAR_DB_URL = "postgres://ukar:ukar@localhost/ukar"
-.\bin\ukar-migrate.exe up
+& "$env:USERPROFILE\.ukar\install\bin\ukar-migrate.exe" up
 ```
 
 Expected result: migrations succeed or print `No migrations to apply`.
 
 ### Optional: BYO Remote PostgreSQL (Neon, Supabase, Aiven, Railway, Custom)
 
-Instead of running PostgreSQL locally, agents can connect multiple machines to a user-owned remote PostgreSQL instance (see `docs/oracle-guides/remote-postgres-byo.md`):
+Connect multiple machines to a user-owned remote PostgreSQL instance without local PostgreSQL:
 
 ```bash
-./bin/ukar-cli db presets
-printf '%s\n' "$REMOTE_DSN" | ./bin/ukar-cli db configure --provider neon --dsn-stdin --direct-dsn-env REMOTE_DIRECT_DSN --max-conns 5
-./bin/ukar-cli db bind-workspace --workspace <WS_ID> --dir <local-abs-path> --git-root <local-abs-path>
-./bin/ukar-cli db validate
+"$HOME/.ukar/install/bin/ukar-cli" db presets
+printf '%s\n' "$REMOTE_DSN" | "$HOME/.ukar/install/bin/ukar-cli" db configure \
+  --provider neon --dsn-stdin --direct-dsn-env REMOTE_DIRECT_DSN --max-conns 5
+"$HOME/.ukar/install/bin/ukar-cli" db bind-workspace --workspace <WS_ID> --dir <local-abs-path> --git-root <local-abs-path>
+"$HOME/.ukar/install/bin/ukar-cli" db validate
 ```
 
 Optional Split DB mode: set `UKAR_INDEX_PG_DSN` to a local PostgreSQL instance so Kanban/Roadmap/Ontology/KB/Tips/A2A stay on the remote control plane while DomainMap AST and `pgvector` embeddings remain local.
 
 ---
 
-## Step 5 — Verify AI provider configuration (`config/ai-providers.yaml`) and models
+## Step 5 — Configure AI providers (`ai-providers.yaml`) and per-role routing
 
-Starting in `v1.19.0` (`EP-AI-CONFIG-01`), Ukar contains zero hardcoded provider or model literals in Go code.
-Role models resolve from `config/ai-providers.yaml` (override path with `UKAR_AI_PROVIDERS_PATH`).
-A missing role model or undefined provider fails closed with `ErrNotConfigured`.
+Ukar contains zero hardcoded provider or model literals in Go code.
+Role models resolve from `~/.ukar/ai-providers.yaml` (or `~/.ukar/install/config/ai-providers.yaml`, or `UKAR_AI_PROVIDERS_PATH`).
+Ukar supports **heterogeneous per-role routing** across all 9 roles (`simple`, `triage`, `file_query`, `grooming`, `reasoning`, `summary`, `guide_factory`, `antagonist`, `embed`).
 
-Ukar supports **heterogeneous per-role routing**: each of the 9 task roles (`simple`, `triage`, `file_query`, `grooming`, `reasoning`, `summary`, `guide_factory`, `antagonist`, `embed`) can bind to a different `(provider, model)` pair — for example Provider A + Model A for `simple`, Provider A + Model B for `reasoning`, Provider B + Model C for `antagonist`, and Provider C + Model D for `embed`.
-
-Run these autonomous commands (works offline BEFORE `ukar-core` starts; pure JSON output):
+Run offline before `ukar-core` starts (pure JSON output):
 
 ```bash
-# 1. Discover available providers, wire protocols, CLI binaries, and env status
-./bin/ukar-cli ai providers
+CLI="$HOME/.ukar/install/bin/ukar-cli"
 
-# 2. Configure heterogeneous per-role routing in one atomic validated write
-#    (adjust provider:model pairs to match what is available on this host)
-./bin/ukar-cli ai configure \
+# 1. Discover available providers, wire protocols, CLI binaries, and env status
+"$CLI" ai providers
+
+# 2. Configure heterogeneous per-role routing (adjust provider:model pairs to host availability)
+"$CLI" ai configure \
   --default-provider opencode-api \
   --role simple=opencode-api:kimi-k2.5 \
   --role triage=opencode-api:kimi-k2.5 \
@@ -157,59 +207,55 @@ Run these autonomous commands (works offline BEFORE `ukar-core` starts; pure JSO
   --role file_query=antigravity:default \
   --role embed=ollama-cloud:embeddinggemma
 
-# 3. Store API keys safely in ~/.ukar/env (mode 0600 — NEVER put keys in YAML)
-printf '%s\n' "$OPENCODE_API_KEY" | ./bin/ukar-cli ai set-key --provider opencode-api --api-key-stdin
-printf '%s\n' "$XAI_API_KEY"      | ./bin/ukar-cli ai set-key --provider grok-bot --api-key-stdin
-printf '%s\n' "$OLLAMA_API_KEY"   | ./bin/ukar-cli ai set-key --provider ollama-cloud --api-key-stdin
+# 3. Store API keys safely in ~/.ukar/env (mode 0600 — NEVER put literal keys in YAML)
+printf '%s\n' "$OPENCODE_API_KEY" | "$CLI" ai set-key --provider opencode-api --api-key-stdin
+printf '%s\n' "$XAI_API_KEY"      | "$CLI" ai set-key --provider grok-bot --api-key-stdin
+printf '%s\n' "$OLLAMA_API_KEY"   | "$CLI" ai set-key --provider ollama-cloud --api-key-stdin
 
 # 4. Validate schema, all 9 roles, and provider readiness (exit 0 = ready)
-./bin/ukar-cli ai validate
+"$CLI" ai validate
 ```
 
-Supported providers and native protocols:
+Supported providers:
 - **Local (only when GPU or >24 GB RAM):** `ollama`, `magnitude`
-- **Harness CLI (no API key needed):** `antigravity` (`agy`), `grok-build` (`grok`), `opencode-cli` (`opencode`), `claude-cli` (`claude`)
-- **API Key (native protocol):** `ollama-cloud` (`OLLAMA_API_KEY`, `/api/chat` + `/api/embed`), `opencode-api` (`OPENCODE_API_KEY`, OpenCode Zen multi-protocol), `grok-bot` (`XAI_API_KEY`, `/v1/responses`), `gemini-api` (`GEMINI_API_KEY`, `generateContent` + `embedContent`)
-
-When `ukar-core` is already running, you can also configure live without restarting via workspace-free MCP tools in `ukar-code`: `ai-config.get`, `ai-config.set-role` (single or batch `roles` map), `ai-config.set-provider`, and `ai-config.validate`.
-See `docs/oracle-guides/ai-provider-configuration.md` for full details.
+- **Harness CLI (no API key):** `antigravity` (`agy`), `grok-build` (`grok`), `opencode-cli` (`opencode`), `claude-cli` (`claude`)
+- **API key (native protocol):** `ollama-cloud` (`OLLAMA_API_KEY`), `opencode-api` (`OPENCODE_API_KEY`), `grok-bot` (`XAI_API_KEY`), `gemini-api` (`GEMINI_API_KEY`), `openrouter` (`OPENROUTER_API_KEY`)
 
 Rules for LLM agents:
-- Never set a global `UKAR_AI_PROVIDER` in `~/.ukar/env` when using heterogeneous per-role routing (it overrides `roles.<role>.provider`). `ukar-cli ai configure` automatically strips stale `UKAR_AI_PROVIDER=` lines.
+- Never set global `UKAR_AI_PROVIDER` in `~/.ukar/env` when using heterogeneous per-role routing.
 - Never write literal API keys in YAML. Always use `api_key_env` and `ukar-cli ai set-key --api-key-stdin`.
-- Never bind `roles.embed` to a `cli_headless` or chat-only provider; use `ollama`, `ollama_cloud`, `gemini_api`, or `openai_compat`.
-- Do not pull local Ollama models on no-GPU / <=24 GB RAM hosts.
+- Never bind `roles.embed` to a `cli_headless` or chat-only provider.
+- Do not pull local Ollama models on no-GPU / `<= 24 GB` RAM hosts.
 
 ---
 
-## Step 6 — Verify optional tools (`tipiti` and `tlc-rs`)
+## Step 6 — Verify optional tools (`tipiti`, `tlc-rs`, `parabok`)
 
-These checks are non-blocking. Log a warning and continue if either binary is absent.
-
-- **Tipiti (for workspace export and zero-extract NFSv3 import):**
-  Lookup order is explicit path, `TIPITI_BIN`, `PATH`, `/opt/homebrew/bin/tipiti`, then `/usr/local/bin/tipiti`.
+Missing optional binaries emit a warning only and do not block install:
 
 ```bash
 tipiti --version
+tlc-rs --version
+parabok --version
 ```
 
-- **tlc-rs (for formal TLA+ model checking):**
+Install on macOS / Linux via Homebrew if needed:
 
 ```bash
-tlc-rs --version
+brew install samuraisatoshi/tap/tipiti
+brew install samuraisatoshi/tap/tlc-rs
+brew install samuraisatoshi/tap/parabok
 ```
 
 ---
 
 ## Step 7 — Verify MCP registration and zero dangling hooks
 
-If using Claude Code (`~/.claude.json` and `~/.claude/settings.json`):
-
 ```bash
-grep -c "ukar-kanban" ~/.claude.json
+"$HOME/.ukar/install/bin/ukar-install" --doctor
 ```
 
-Check that no registered hook points to a missing file:
+Check that no Claude Code hook points to a missing file (if using Claude Code):
 
 ```bash
 node -e "
@@ -223,9 +269,7 @@ for (const evt of Object.values(cfg.hooks||{}))
 "
 ```
 
-Expected result: no `DANGLING:` output. If any appears, rerun `./bin/ukar-install`.
-
-For Streamable HTTP harnesses (including Grok Build, OpenCode, Codex, and Antigravity), confirm the harness config points to `http://127.0.0.1:6583/mcp/<profile>` (or the remote Tailscale URL) without a global `UKAR_WORKSPACE_ID`.
+Expected result: no `DANGLING:` output.
 
 ---
 
@@ -234,17 +278,17 @@ For Streamable HTTP harnesses (including Grok Build, OpenCode, Codex, and Antigr
 Install and start the background service (preferred):
 
 ```bash
-node scripts/install-service.js --install
+node "$HOME/.ukar/install/scripts/install-service.js" --install
 ```
 
 Or run directly:
 
 ```bash
 # macOS / Linux
-bash scripts/start-ukar.sh
+bash "$HOME/.ukar/install/scripts/start-ukar.sh"
 
 # Windows
-.\scripts\start-ukar.bat
+& "$env:USERPROFILE\.ukar\install\scripts\start-ukar.bat"
 ```
 
 Wait 3 seconds, then check `GET /tools/healthcheck`:
@@ -257,21 +301,14 @@ curl -fsS http://127.0.0.1:6583/tools/healthcheck
 Invoke-RestMethod http://127.0.0.1:6583/tools/healthcheck
 ```
 
-Verify:
-- `components.daemon.status` is `"ok"` and matches the installed version.
-- `components.pg.status` is `"ok"`.
-- `components.broker.status` is `"ok"`.
-- `components.ai_provider.status` is `"ok"` for your configured provider (local Ollama is skipped cleanly when another provider is active).
-- `components.tipiti.status` is `"ok"` if `tipiti` is installed (required for Step 10).
+Verify `components.daemon.status`, `components.pg.status`, `components.broker.status`, and `components.ai_provider.status` are `"ok"`.
 
 ---
 
 ## Step 9 — Bootstrap and reindex Oracle (REQUIRED on install AND upgrade)
 
-`ukar-core` skips boot-time Oracle auto-indexing whenever the Oracle RAG namespace already contains chunks.
-Therefore, on **every fresh install and every upgrade**, run an explicit reindex to load all guides from `docs/oracle-guides/`.
-
-Set auth header arguments if `UKAR_API_TOKEN` is configured:
+`ukar-core` skips boot-time Oracle auto-indexing when the Oracle namespace already has chunks.
+Run an explicit reindex on every install and upgrade to load all guides from `~/.ukar/install/docs/oracle-guides/`:
 
 ```bash
 AUTH_ARGS=()
@@ -279,10 +316,8 @@ if [ -n "${UKAR_API_TOKEN:-}" ]; then
   AUTH_ARGS=(-H "Authorization: Bearer ${UKAR_API_TOKEN}")
 fi
 
-# 1. Start full Oracle reindex (async)
 curl -fsS -X POST "${AUTH_ARGS[@]}" http://127.0.0.1:6583/tools/oracle.reindex
 
-# 2. Poll until running == false
 for i in $(seq 1 60); do
   RESP=$(curl -fsS "${AUTH_ARGS[@]}" http://127.0.0.1:6583/tools/oracle.reindex-status)
   echo "$RESP"
@@ -290,76 +325,54 @@ for i in $(seq 1 60); do
   sleep 2
 done
 
-# 3. Verify Oracle answers workspace portability queries
 curl -fsS -X POST "${AUTH_ARGS[@]}" \
   -H "Content-Type: application/json" \
   -d '{"intent":"how to export and import a workspace between computers using tipiti and nfsv3"}' \
   http://127.0.0.1:6583/tools/oracle.consult
 ```
 
-Expected result:
-- `oracle.reindex-status` finishes with `"running": false`, no `"last_error"`, and `indexed_files > 0`.
-- `oracle.consult` returns `"covered": true` with `workspace-portability` as the recommended tool.
-
-If `oracle.consult` returns `"covered": false` or references the wrong guide, check `UKAR_ORACLE_GUIDES_PATH` points to `<UKAR_DIR>/docs/oracle-guides` and rerun Step 9.
+Expected result: `running: false`, no `last_error`, `indexed_files > 0`, and `covered: true` for `workspace-portability`.
 
 ---
 
 ## Step 10 — Import a transferred workspace `.tipiti` archive (OPTIONAL)
 
-Use this step only when migrating a workspace from another machine.
-`workspace.import` is workspace-free — it works before any workspace is registered locally.
-See `docs/Workspace-Portability.md` for full details.
-
 ```bash
-# CLI (preferred)
-./bin/ukar-cli workspace import \
+"$HOME/.ukar/install/bin/ukar-cli" workspace import \
   --archive /absolute/path/to/workspace.tipiti \
   --target-dir /absolute/path/to/target/project
-
-# HTTP equivalent
-curl -fsS -X POST "${AUTH_ARGS[@]}" \
-  -H "Content-Type: application/json" \
-  -d '{"archive_path":"/absolute/path/to/workspace.tipiti","target_dir":"/absolute/path/to/target/project"}' \
-  http://127.0.0.1:6583/tools/workspace.import
 ```
 
-Rules for LLM agents:
-- Never extract a `.tipiti` archive manually to disk before import.
-- Never run OS `mount_nfs` manually; `ukar-core` runs `tipiti mount --serve-only` and streams over its pure-Go NFSv3 RPC client (`mount_mode: "nfsv3-ro"`, `zero_extract: true`).
-- Always pass absolute paths for `--archive` and `--target-dir`.
-- For an `orchestrator` workspace with child `component` workspaces, **always import the parent `orchestrator` first**, then each child `component`.
-
----
+Rules:
+- Never extract a `.tipiti` archive manually before import.
+- Never run OS `mount_nfs` manually; `ukar-core` uses `tipiti mount --serve-only` over loopback NFSv3.
+- Always pass absolute paths.
+- Import an `orchestrator` parent workspace before its child `component` workspaces.
 
 ### Optional: MANS Episodic Memory Sidecar
 
-To enable automatic episodic recall in `context_pack` and non-blocking lifecycle memory hooks (`failed_attempt`, `card -> done`, `kb_add`, `session_finish`, `sprint_close`), add to `~/.ukar/env`:
+Add to `~/.ukar/env` to enable opt-in, fail-open episodic memory (`150 ms` recall ceiling):
 
 ```bash
 UKAR_EPISODIC_MEMORY_PLUGIN=mans
 UKAR_MANS_HTTP_URL=http://127.0.0.1:8788
-# Optional: UKAR_MANS_MCP_CMD, UKAR_MANS_UNIX_SOCK, MANS_MCP_AUTH_TOKEN_FILE, UKAR_MANS_RECALL_TIMEOUT_MS=150
 ```
-
-MANS is opt-in and fail-open (`150 ms` recall ceiling). See `docs/oracle-guides/mans-episodic-memory.md`.
 
 ---
 
 ## Step 11 — Reconnect MCP sessions and report result
 
-`ukar-core` advertises `tools.listChanged: false`, so any MCP session already open before an upgrade caches the old tool list.
-Restart or reconnect every active agent session so it loads the updated tools (including `workspace_export` and `workspace_import`).
-
-After all steps pass, send this summary:
+`ukar-core` advertises `tools.listChanged: false`, so restart or reconnect every active agent session after install or upgrade.
+Then print:
 
 ```text
-Ukar is installed, bootstrapped, and running.
+Ukar is installed, bootstrapped, and running (zero git clone).
 
-  Core:      http://127.0.0.1:6583 (version verified via /tools/healthcheck)
-  CLI:       ./bin/ukar-cli
-  AI config: config/ai-providers.yaml
-  Oracle:    reindexed and verified (workspace-portability covered)
+  Install:   ~/.ukar/install
+  Core:      http://127.0.0.1:6583 (verified via /tools/healthcheck)
+  CLI:       ~/.ukar/install/bin/ukar-cli
+  AI config: ~/.ukar/ai-providers.yaml
+  Oracle:    reindexed and verified
   Tipiti:    <ok | not installed>
   Harnesses: <registered harnesses>
 
@@ -372,5 +385,5 @@ Restart or reconnect active agent sessions to load the latest MCP tool list.
 
 - Any non-zero exit code is a failure. Stop and report the exact step and error output.
 - Do not suppress errors or retry silently.
-- Missing optional binaries (`tipiti`, `tlc-rs`) produce a warning only and do not abort the install.
-- If a `sudo` step requires a password, pause and ask the human user to execute it manually, then resume from the next step.
+- Do not fall back to `git clone` of `samuraisatoshi/ukar`.
+- If a `sudo` step requires a password, pause and ask the human user to run it manually.

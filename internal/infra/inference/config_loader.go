@@ -40,7 +40,7 @@ func LoadAIConfig(explicitPath string) (domaininference.AIConfig, error) {
 
 // ResolveAIConfigPath returns the active AI providers YAML path using the canonical search order:
 // explicit -> $UKAR_AI_PROVIDERS_PATH -> $UKAR_AI_CONFIG_PATH -> ~/.ukar/ai-providers.yaml
-// -> ./config/ai-providers.yaml -> $REPO_ROOT/config/ai-providers.yaml.
+// -> ~/.ukar/install/config/ai-providers.yaml -> ./config/ai-providers.yaml -> $REPO_ROOT/config/ai-providers.yaml.
 func ResolveAIConfigPath() string {
 	return resolveAIConfigPath("")
 }
@@ -55,9 +55,13 @@ func resolveAIConfigPath(explicit string) string {
 		}
 	}
 	if home, err := os.UserHomeDir(); err == nil && home != "" {
-		cand := filepath.Join(home, ".ukar", "ai-providers.yaml")
-		if _, err := os.Stat(cand); err == nil {
-			return cand
+		for _, cand := range []string{
+			filepath.Join(home, ".ukar", "ai-providers.yaml"),
+			filepath.Join(home, ".ukar", "install", defaultAIProvidersRelPath),
+		} {
+			if _, err := os.Stat(cand); err == nil {
+				return cand
+			}
 		}
 	}
 	if _, err := os.Stat(defaultAIProvidersRelPath); err == nil {
