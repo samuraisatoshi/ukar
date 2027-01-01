@@ -272,7 +272,7 @@ cfg.hooks = cfg.hooks || {};
 
 // Remove stale UKAR-managed entries (_ukar: true) before re-adding — handles
 // path changes, script renames, and hook removals across versions.
-for (const ev of ['PreToolUse', 'PostToolUse', 'SessionStart', 'SessionEnd']) {
+for (const ev of ['PreToolUse', 'PostToolUse', 'SessionStart', 'PreCompact', 'SessionEnd']) {
   cfg.hooks[ev] = (cfg.hooks[ev] || []).filter(h => !h._ukar);
 }
 
@@ -290,6 +290,7 @@ reg('PostToolUse', 'Bash',                     `${H}/rag-sync.js`, true);
 // A2A (EP-123): announce/receive/deregister. a2a-stop on SessionEnd, NEVER Stop —
 // Stop fires every turn-end and would flap idle agents offline (CD-A2A-STOP-SESSIONEND).
 reg('SessionStart', '',  `${H}/a2a-session.js`, true);
+reg('PreCompact',   '',  `${H}/ukar-precompact.js`, false);
 reg('PreToolUse',   '*', `${H}/a2a-receive.js`, false);
 reg('SessionEnd',   '',  `${H}/a2a-stop.js`, false);
 // Governance guardrails (CD-INSTALLER-GOVERNANCE-OPENCODE-PARITY) — blanket

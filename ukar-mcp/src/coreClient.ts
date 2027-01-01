@@ -93,11 +93,54 @@ export class CoreClient {
   constructor(
     base: string = UKAR_CORE_URL,
     sessionFiles: readonly string[] = DEFAULT_SESSION_FILES,
-    policy: ToolPolicy = ToolPolicy.fromEnv(),
+    policy?: ToolPolicy,
   ) {
     this.#base = base;
     this.#sessionFiles = sessionFiles;
-    this.#policy = policy;
+    this.#policy = policy ?? ToolPolicy.fromEnv();
+    if (policy === undefined) {
+      this.#policy.setReanchor((sid) => this.#fetchReanchor(sid));
+    }
+  }
+
+  async #fetchReanchor(sessionId: string): Promise<Record<string, unknown> | undefined> {
+    try {
+      const ws = await this.#wsHeaders();
+      const wsId = ws["X-Ukar-Workspace"] ?? "";
+      if (wsId === "") return undefined;
+      const res = await fetch(`${this.#base}/tools/episodic.reanchor-brief`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders(), ...ws },
+        body: JSON.stringify({ workspace_id: wsId, session_id: sessionId }),
+        signal: AbortSignal.timeout(250),
+      });
+      if (!res.ok) return undefined;
+      const data = (await res.json()) as {
+        live_cards?: Array<{ id?: string; status?: string }>;
+        kanban_rule?: string;
+        latest_checkpoint?: string;
+        active_antigens?: string[];
+        invariants?: string[];
+      };
+      const out: Record<string, unknown> = {
+        live_cards: (data.live_cards ?? []).slice(0, 3).map((c) => `${c.id ?? ""}:${c.status ?? ""}`),
+        kanban_rule: "Verify live card status with kanban_card-get.",
+      };
+      if (data.latest_checkpoint) out.latest_checkpoint = data.latest_checkpoint.slice(0, 140);
+      if (Array.isArray(data.active_antigens) && data.active_antigens.length > 0) {
+        out.active_antigens = data.active_antigens.slice(0, 2).map((a) => a.slice(0, 80));
+      }
+      if (Array.isArray(data.invariants) && data.invariants.length > 0) {
+        out.invariants = data.invariants.slice(0, 3).map((i) => i.slice(0, 70));
+      }
+      // Keep compact budget (<= 480 chars / <= 120 tokens).
+      if (JSON.stringify(out).length > 480) {
+        delete out.invariants;
+      }
+      return out;
+    } catch {
+      return undefined;
+    }
   }
 
   /** Output policy of this client (CD-UKAR-RECEIPT-REFERENCE-CONTRACT). */

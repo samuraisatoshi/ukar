@@ -8,6 +8,7 @@
 import { readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { checkGate, checkReviewGate, checkAntagonistGate, checkAdhocCoverageGate, checkICGGate, resolveWorkspaceId } from "../lib/ukar-kanban-gate.js";
+import { reportGovernanceViolationSync } from "../lib/ukar-mans-violation.js";
 
 
 const UKAR_BASE = `http://127.0.0.1:${process.env.UKAR_ADDR?.split(":")[1] ?? "6583"}`;
@@ -78,16 +79,31 @@ const MUTATION_TOOLS = new Set(["Write", "Edit"]);
   }
 
 
+  const failAndReport = async (policyId, gateType, message, cardId = "") => {
+    if (message) process.stderr.write(message + "\n");
+    await reportGovernanceViolationSync({
+      workspaceId: wsId,
+      sessionId: typeof payload?.session_id === "string" ? payload.session_id : "",
+      cardId,
+      policyId,
+      gateType,
+      toolName,
+      summary: message || policyId,
+      cwd: repoRoot,
+    });
+    process.exit(2);
+  };
+
   if (isCardtaskMoveToValidated) {
     const taskId = payload?.tool_input?.id ?? "";
     const review = await checkReviewGate({ ukarBase: UKAR_BASE, workspaceId: wsId, taskId, repoRoot });
-    if (!review.allowed && review.message) { process.stderr.write(review.message + "\n"); process.exit(2); }
+    if (!review.allowed && review.message) { await failAndReport("review-gate", "kanban-gate", review.message, taskId); }
 
     const antagonist = await checkAntagonistGate({ ukarBase: UKAR_BASE, workspaceId: wsId, taskId, repoRoot });
-    if (!antagonist.allowed && antagonist.message) { process.stderr.write(antagonist.message + "\n"); process.exit(2); }
+    if (!antagonist.allowed && antagonist.message) { await failAndReport("antagonist-gate", "kanban-gate", antagonist.message, taskId); }
 
     const adhocCoverage = await checkAdhocCoverageGate({ ukarBase: UKAR_BASE, workspaceId: wsId, taskId, repoRoot });
-    if (!adhocCoverage.allowed && adhocCoverage.message) { process.stderr.write(adhocCoverage.message + "\n"); process.exit(2); }
+    if (!adhocCoverage.allowed && adhocCoverage.message) { await failAndReport("coverage-gate", "kanban-gate", adhocCoverage.message, taskId); }
 
     process.exit(0);
   }
@@ -95,7 +111,7 @@ const MUTATION_TOOLS = new Set(["Write", "Edit"]);
   if (isCardMoveToDone) {
     const cardId = payload?.tool_input?.id ?? "";
     const icg = await checkICGGate({ ukarBase: UKAR_BASE, workspaceId: wsId, cardId });
-    if (!icg.allowed && icg.message) { process.stderr.write(icg.message + "\n"); process.exit(2); }
+    if (!icg.allowed && icg.message) { await failAndReport("icg-gate", "kanban-gate", icg.message, cardId); }
 
     process.exit(0);
   }
@@ -107,8 +123,7 @@ const MUTATION_TOOLS = new Set(["Write", "Edit"]);
   const { allowed, message } = await checkGate({ ukarBase: UKAR_BASE, workspaceId: wsId });
 
   if (!allowed && message) {
-    process.stderr.write(message + "\n");
-    process.exit(2);
+    await failAndReport("no-doing-card", "kanban-gate", message);
   }
 
 

@@ -263,6 +263,7 @@ func RegisterClaudeHooks(cfg Config, r Runner) (string, error) {
 		// CD-A2A-STOP-SESSIONEND). a2a-session spawns the a2a-subscribe daemon and
 		// requires a2a-client/envelope/guard.js (shipped alongside).
 		{"SessionStart", "", filepath.Join(hooksDir, "a2a-session.js"), true},
+		{"PreCompact", "", filepath.Join(hooksDir, "ukar-precompact.js"), false},
 		{"PreToolUse", "*", filepath.Join(hooksDir, "a2a-receive.js"), false},
 		{"SessionEnd", "", filepath.Join(hooksDir, "a2a-stop.js"), false},
 	}
@@ -279,6 +280,7 @@ func RegisterClaudeHooks(cfg Config, r Runner) (string, error) {
 	hooks["PreToolUse"] = filterUKAREntries(hooks["PreToolUse"])
 	hooks["PostToolUse"] = filterUKAREntries(hooks["PostToolUse"])
 	hooks["SessionStart"] = filterUKAREntries(hooks["SessionStart"])
+	hooks["PreCompact"] = filterUKAREntries(hooks["PreCompact"])
 	hooks["SessionEnd"] = filterUKAREntries(hooks["SessionEnd"])
 
 	var registered, missing []string
