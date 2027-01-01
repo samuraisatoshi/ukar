@@ -4,7 +4,6 @@ import (
 	"flag"
 	"fmt"
 	"os"
-	"path/filepath"
 	"runtime"
 	"strings"
 
@@ -71,6 +70,12 @@ func main() {
 	// overrides the destination (not just the source) — it still relocates,
 	// just to wherever the user asked for instead of the default.
 	sourceDir := defaultUKARDir()
+	if !installer.IsValidBundleRoot(sourceDir) && installer.IsBareSystemPrefix(sourceDir) {
+		fmt.Fprintf(os.Stderr,
+			"error: %s does not contain a complete Ukar bundle (missing config/mcp.json.template).\nUpgrade with `brew upgrade samuraisatoshi/tap/ukar` or download a release archive from https://github.com/samuraisatoshi/ukar/releases/latest\n",
+			sourceDir)
+		os.Exit(1)
+	}
 	destDir := *ukarDir
 	if destDir == "" {
 		canonical, err := installer.CanonicalInstallDir()
@@ -112,7 +117,7 @@ func main() {
 			fmt.Fprintf(os.Stderr, i18n.T(i18n.KeyErrorPrefix), err)
 			os.Exit(1)
 		}
-		if relocated {
+		if relocated && !installer.IsPackageManagerManaged(sourceDir) {
 			maybeOfferRemoveSource(sourceDir)
 		}
 		return
@@ -176,7 +181,7 @@ func main() {
 		cfg = fm.Config()
 	}
 
-	if relocated {
+	if relocated && !installer.IsPackageManagerManaged(sourceDir) {
 		maybeOfferRemoveSource(sourceDir)
 	}
 }
@@ -304,8 +309,7 @@ func defaultUKARDir() string {
 	if err != nil {
 		return "."
 	}
-	// bin/ukar-install → parent dir is the UKAR install root
-	return filepath.Dir(filepath.Dir(ex))
+	return installer.ResolveBundleRoot(ex)
 }
 
 type stringListFlag []string

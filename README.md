@@ -48,28 +48,29 @@ It works equally well for a junior developer learning a codebase, a vibe coder b
 ```bash
 brew tap samuraisatoshi/tap
 brew install samuraisatoshi/tap/ukar
+ukar-install
 ```
-Upgrade later with `brew upgrade samuraisatoshi/tap/ukar`.
+Upgrade later with `brew upgrade samuraisatoshi/tap/ukar && ukar-install`.
 
 ### Prebuilt Binaries ([Releases → Latest](https://github.com/samuraisatoshi/ukar/releases/latest))
-Download the archive for your platform plus `SHA256SUMS`:
+No `git clone` needed. Download the archive for your platform plus `SHA256SUMS`:
 - **macOS:** `mac-apple-silicon.tar.gz` (`arm64`) · `mac-intel.tar.gz` (`amd64`)
 - **Linux:** `linux-x86_64.tar.gz` (`amd64`) · `linux-arm64.tar.gz` (`arm64`)
 - **Windows:** `windows.zip` (`amd64`)
 
-Verify checksums, extract, and run `./bin/ukar-install` (or `.\bin\ukar-install.exe` on Windows).
+Verify checksums, extract, and run `./bin/ukar-install` (or `.\bin\ukar-install.exe` on Windows). It installs everything permanently into `~/.ukar/install`.
 
 > [!TIP]
 > **Prefer your AI agent to install it for you?**
-> Extract the release archive and ask your agent (Grok Build / Grok Bots, Claude Code, OpenCode, Codex, Antigravity, or Cursor) to follow **[INSTALL_LLM.md](INSTALL_LLM.md)** — it covers unattended setup, `config/ai-providers.yaml`, mandatory Oracle reindexing, and optional `.tipiti` workspace import.
+> Point your agent (Grok Build / Grok Bots, Claude Code, OpenCode, Codex, Antigravity, or Cursor) to **[INSTALL_LLM.md](INSTALL_LLM.md)** — no `git clone` needed. It installs via Homebrew or prebuilt GitHub Release binaries, configures `ai-providers.yaml`, reindexes Oracle, and supports optional `.tipiti` workspace import.
 
 ---
 
 ## Quick Start (First 3 Minutes)
 
-1. **Connect your agent** (zero global `UKAR_WORKSPACE_ID` pin):
+1. **Connect your agent** (zero global `UKAR_WORKSPACE_ID` pin, works from any directory):
    ```bash
-   node scripts/register-all.js --harness all --transport http
+   node ~/.ukar/install/scripts/register-all.js --harness all --transport http
    ```
    *(Replace `all` with `grok`, `claude`, `opencode`, `codex`, `antigravity`, or `cursor`.)*
 

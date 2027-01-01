@@ -1,407 +1,206 @@
 # Ukar Installation Guide
 
-> For the standard install flow, see `docs/Install.md`.
-> Download the release archive and run the `ukar-install` TUI wizard.
-> This guide covers manual step-by-step control for the same pre-compiled binary package.
+Ukar ships as pre-compiled binaries via **Homebrew** and **GitHub Releases**.
+You do **not** need to run `git clone` to install or upgrade Ukar.
 
-Ukar ships as a pre-compiled binary package. You do not need a build step.
-This guide explains how to install runtime dependencies on each supported platform.
-
----
-
-## Contents of the distribution package
-
-```
-ukar/
-├── bin/
-│   ├── ukar-install       # TUI install wizard — run this first
-│   ├── ukar-core          # Main server (macOS/Linux) or ukar-core.exe (Windows)
-│   └── ukar-migrate       # Database migration runner
-├── mcp/
-│   ├── ukar-kanban.js     # MCP server — kanban
-│   ├── ukar-code.js       # MCP server — code, files, ontology, and formal-spec
-│   ├── ukar-infra.js      # MCP server — infrastructure
-│   ├── ukar-data.js       # MCP server — data, RAG, and Oracle
-│   ├── ukar-security.js   # MCP server — security and RBAC
-│   ├── ukar-workspace.js  # MCP server — workspace and memory
-│   ├── ukar-system.js     # MCP server — execution and ops
-│   └── ukar-core-lean.js  # Consolidated single-server profile
-├── config/
-│   ├── ukar.yaml          # Ukar configuration (edit before first run)
-│   └── mcp.json.template # MCP configuration template
-├── docs/
-│   └── oracle-guides/    # Operational tool guides (indexed into Oracle RAG)
-└── scripts/
-    ├── install-macos.sh / install-linux.sh / install.ps1
-    ├── start-ukar.sh / start-ukar.bat
-    ├── install-service.js
-    ├── register-all.js   # Idempotent 5-harness registrar (zero global UKAR_WORKSPACE_ID)
-    ├── statusline-command.sh
-    ├── lib/harness-templates.js
-    └── hooks/            # Governance, A2A, and RAG hooks
-```
+For autonomous agent execution, see [`INSTALL_LLM.md`](INSTALL_LLM.md).
+For detailed runtime behavior (multi-workspace resolution, edit gates, OpenCode V2, Gatekeeper), see [`docs/Install.md`](docs/Install.md).
+For manual PostgreSQL 16 + `pgvector` setup, see [`SETUP-GUIDE.md`](SETUP-GUIDE.md).
 
 ---
 
-## Formal verification engines
-
-Ukar uses **Spock** formal specifications (`spec/*.spock`) as its primary formal verification engine.
-`tlc-rs` (TLA+) is optional for teams that also run TLA+ models.
-Spock needs no Java runtime and no `tlc-rs` binary.
-
----
-
-## macOS
-
-**Requirements:** macOS 12 (Monterey) or later, Apple Silicon or Intel.
-
-### Automated install (TUI wizard)
-
-Run the wizard in the package. It asks for approval before it installs each dependency:
+## Path 1 — Homebrew (Recommended for macOS & Linux)
 
 ```bash
-./bin/ukar-install                # Interactive wizard
-./bin/ukar-install --yes          # Unattended: install all dependencies without prompts
-./bin/ukar-install --cli both     # Register Claude Code and OpenCode
+brew tap samuraisatoshi/tap
+brew install samuraisatoshi/tap/ukar
+ukar-install
 ```
 
-The wizard first asks which CLI you use: Claude Code, OpenCode, or both.
-Always select the terminal CLI, not the desktop app.
-Your choice controls which CLI the wizard installs and registers.
+Unattended setup:
 
-Next, the wizard detects existing dependencies.
-It installs only the items you approve:
+```bash
+ukar-install --yes --cli all
+```
 
-- Git
-- PostgreSQL 16 and `pgvector`
-- Node.js LTS
-- Selected CLI (`npm i -g @anthropic-ai/claude-code` or `opencode-ai`)
-- `jq` (for statusline)
-- Ollama and canonical models
-- JRE 21 (optional, for TLA+)
-- Background service (optional)
+`brew install` places the full self-contained bundle under Homebrew's `libexec` directory and links `ukar-core`, `ukar-migrate`, `ukar-install`, and `ukar-cli` into `PATH`.
+When you run `ukar-install`, it copies the bundle to `~/.ukar/install`, checks prerequisites, runs migrations, registers MCP clients and hooks, and installs the background service.
+It never asks to delete the Homebrew Cellar directory.
 
-Then the wizard creates `~/.ukar/env` and runs database migrations.
-It registers MCP servers, hooks, and the statusline.
-Finally, it runs a check to confirm no entry points to a missing file.
-In `--yes` mode, set the CLI with `--cli claude|opencode|both` (default `claude`).
+Upgrade later with:
 
-The legacy bash installer remains in `scripts/install-macos.sh`. It installs packages via [Homebrew](https://brew.sh):
+```bash
+brew upgrade samuraisatoshi/tap/ukar
+ukar-install
+```
 
-| Dependency | Version | Install method |
+Your `~/.ukar/env` and `~/.ukar/ai-providers.yaml` files are preserved during upgrades.
+
+---
+
+## Path 2 — Prebuilt GitHub Release Archives (macOS, Linux, Windows)
+
+No Homebrew and no `git clone` required.
+Download the archive for your platform plus `SHA256SUMS` from:
+`https://github.com/samuraisatoshi/ukar/releases/latest`
+
+| OS | Architecture | Archive |
 |---|---|---|
-| PostgreSQL | 16 | `brew install postgresql@16` |
-| pgvector | latest | `brew install pgvector` |
-| Ollama | latest | `brew install ollama` |
-| Node.js | LTS | `brew install node` |
-| jq (statusline) | latest | `brew install jq` |
+| macOS (Apple Silicon — M1/M2/M3/M4) | `arm64` | `ukar-<tag>-mac-apple-silicon.tar.gz` |
+| macOS (Intel) | `amd64` | `ukar-<tag>-mac-intel.tar.gz` |
+| Linux | `x86_64` | `ukar-<tag>-linux-x86_64.tar.gz` |
+| Linux | `arm64` | `ukar-<tag>-linux-arm64.tar.gz` |
+| Windows 10 22H2+ | `x86_64` | `ukar-<tag>-windows.zip` |
 
-Canonical Ollama models: `embeddinggemma-2:latest`, `gpt-oss:20b`, `llama3.2`.
+On macOS or Linux, run `uname -m` to check architecture (`arm64` or `x86_64`).
 
-### Manual steps
+### Verify checksum and install (macOS / Linux)
 
 ```bash
-# 1. Homebrew
-/bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
+shasum -a 256 -c SHA256SUMS --ignore-missing
+tar -xzf ukar-<tag>-<platform>.tar.gz
+cd ukar-<tag>-<platform>
+./bin/ukar-install
+```
 
-# 2. PostgreSQL 16 + pgvector
-brew install postgresql@16 pgvector
-brew services start postgresql@16
-createuser --superuser ukar
-createdb --owner=ukar ukar
+> **macOS Gatekeeper:** If macOS blocks unsigned binaries on a direct archive download, run `xattr -dr com.apple.quarantine .` inside the extracted folder. Homebrew installs are not blocked in the same way.
 
-# 3. Run migrations
-UKAR_DB_URL="postgres://ukar@localhost/ukar" bin/ukar-migrate up
+### Verify checksum and install (Windows PowerShell)
 
-# 4. Ollama
-brew install ollama
-brew services start ollama
-ollama pull embeddinggemma-2:latest
-ollama pull gpt-oss:20b
-ollama pull llama3.2
+```powershell
+Get-FileHash ukar-<tag>-windows.zip -Algorithm SHA256
+# Compare the hash with the matching line in SHA256SUMS
+Expand-Archive ukar-<tag>-windows.zip -DestinationPath .
+cd ukar-<tag>-windows
+.\bin\ukar-install.exe
+```
 
-# 5. Node.js
-brew install node
+`ukar-install` relocates the full bundle to `~/.ukar/install` (`%USERPROFILE%\.ukar\install` on Windows) so you can safely delete the downloaded folder afterward.
 
-# 6. Optional TLA+ model checker: tlc-rs 0.3.0 or later (no Java).
-#    Spock formal verification works without tlc-rs.
-brew install samuraisatoshi/tap/tlc-rs      # Upgrade: brew upgrade tlc-rs
+### Package contents
+
+```text
+ukar-<tag>-<platform>/ (relocated to ~/.ukar/install/)
+├── bin/               ukar-core · ukar-migrate · ukar-install · ukar-cli
+├── mcp/               ukar-*.js (7 split MCP servers + ukar-core-lean.js)
+├── config/            ukar.yaml · ai-providers.yaml · mcp.json.template
+├── docs/              oracle-guides/ · Workspace-Portability.md
+├── scripts/           register-all.js · install-service.js · start-ukar.*
+│                      install-macos.sh · install-linux.sh · install.ps1
+│                      statusline-command.sh · hooks/ · lib/
+├── harness/           Compiled harness reference trees
+├── .opencode/plugins/ ukar.ts (OpenCode governance plugin)
+└── .ukar/commands/    Global slash commands
 ```
 
 ---
 
-## Linux
+## Step After Install — Register Harnesses & Configure AI Providers
 
-**Requirements:** x86_64 or ARM64. Supported distributions: Ubuntu 22.04+, Debian 11+, RHEL/Fedora 9+, Arch Linux.
+### Register all 6 AI harnesses (zero global `UKAR_WORKSPACE_ID` pin)
 
-### Automated install (TUI)
-
-```bash
-./bin/ukar-install [--ukar-dir /path/to/ukar] [--workspace-id my-workspace]
-```
-
-The TUI detects `apt`, `dnf`, or `pacman` automatically.
-The legacy bash installer remains in `scripts/install-linux.sh`.
-
-The script detects your package manager:
-
-| Package manager | Distributions |
-|---|---|
-| `apt` | Ubuntu, Debian, Mint |
-| `dnf` | RHEL, Fedora, Rocky, AlmaLinux |
-| `pacman` | Arch, Manjaro |
-
-On `apt` and `dnf`, the script installs PostgreSQL 16 from the official [PGDG repository](https://www.postgresql.org/download/linux/).
-The script installs Ollama with `https://ollama.ai/install.sh`.
-
-### Manual steps
+Run the registrar from `~/.ukar/install` (works from any directory, no `git clone`):
 
 ```bash
-# Ubuntu/Debian example
-
-# 1. PostgreSQL 16 + pgvector
-curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
-  | sudo gpg --dearmor -o /etc/apt/trusted.gpg.d/postgresql.gpg
-echo "deb https://apt.postgresql.org/pub/repos/apt $(lsb_release -cs)-pgdg main" \
-  | sudo tee /etc/apt/sources.list.d/pgdg.list
-sudo apt update
-sudo apt install -y postgresql-16 postgresql-16-pgvector
-sudo systemctl enable --now postgresql
-sudo -u postgres psql -c "CREATE ROLE ukar WITH SUPERUSER LOGIN;"
-sudo -u postgres createdb --owner=ukar ukar
-UKAR_DB_URL="postgres://ukar@localhost/ukar" bin/ukar-migrate up
-
-# 2. Ollama
-curl -fsSL https://ollama.ai/install.sh | sh
-ollama pull embeddinggemma-2:latest
-ollama pull gpt-oss:20b
-ollama pull llama3.2
-
-# 3. Node.js LTS
-curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
-sudo apt install -y nodejs
-
-# 4. Optional TLA+ model checker: tlc-rs 0.3.0 or later via Homebrew on Linux.
-#    Spock formal verification works without tlc-rs.
-brew install samuraisatoshi/tap/tlc-rs      # Upgrade: brew upgrade tlc-rs
+node ~/.ukar/install/scripts/register-all.js --dry-run --harness all --transport http
+node ~/.ukar/install/scripts/register-all.js --harness all --transport http
 ```
 
-### Raspberry Pi 4/5
+Supported `--harness` values: `claude`, `codex`, `antigravity`, `opencode`, `cursor`, `grok`, or `all`.
+Supported `--profile` values: `split` (7 focused servers) or `core` (single `ukar-core-lean` server).
 
-Ukar supports Raspberry Pi 4 and 5 with **Raspberry Pi OS 64-bit** (Debian-based, `apt` branch).
-Ukar does not support 32-bit `armhf`. Use only the `linux/arm64` target.
+### Configure AI providers (no forced local Ollama)
 
-`scripts/package.sh` builds `ukar-core`, `ukar-migrate`, and `ukar-install` for `linux/arm64` with `CGO_ENABLED=0`.
-These static binaries need no `libc` dependency.
-Cross-compilation produces a valid ARM `aarch64` ELF executable.
-
-The team has not yet run `install-linux.sh --yes` end to end on real Raspberry Pi hardware.
-The team has not yet confirmed the `ukar-core` healthcheck on `aarch64` hardware or QEMU.
-Track this validation in `CD-INSTALL-RPI-ARM64-VALIDATE`.
-
-RAM is the main limit on a Raspberry Pi.
-`gpt-oss:20b` alone needs about 12 GB of RAM.
-It does not fit well on a 4 GB or 8 GB board.
-Set `OLLAMA_URL` to a remote Ollama host instead of a local install:
+On hosts without a GPU or with `<= 24 GB` RAM (`<= 16 GB` unified memory on Apple Silicon), Ukar skips local Ollama automatically.
+Configure heterogeneous per-role routing with `ukar-cli` (works offline before `ukar-core` starts):
 
 ```bash
-# Skip local Ollama during install-linux.sh (answer "n" to the Ollama prompt).
-# Or omit --yes and decline local Ollama. Then start ukar-core:
-export OLLAMA_URL="http://<remote-host-with-ollama>:11434"
-./scripts/start-ukar.sh
+ukar-cli ai providers
+ukar-cli ai configure \
+  --default-provider opencode-api \
+  --role simple=opencode-api:kimi-k2.5 \
+  --role reasoning=opencode-api:claude-sonnet-4-5,think=false \
+  --role antagonist=grok-bot:grok-4 \
+  --role embed=ollama-cloud:embeddinggemma
+printf '%s\n' "$OPENCODE_API_KEY" | ukar-cli ai set-key --provider opencode-api --api-key-stdin
+ukar-cli ai validate
 ```
 
-`start-ukar.sh` supports this override with configuration only. No code change is necessary.
+Supported provider kinds:
+- **Local (GPU or >24 GB RAM):** `ollama`, `magnitude`
+- **Harness CLI (no API key):** `antigravity`, `grok-build`, `opencode-cli`, `claude-cli`
+- **API key (native protocols):** `ollama-cloud`, `opencode-api`, `grok-bot`, `gemini-api`, `openrouter`
+
+### Optional: BYO remote PostgreSQL
+
+Instead of local PostgreSQL, connect multiple machines to a user-owned remote PostgreSQL instance (Neon, Supabase, Aiven, Railway, or custom):
+
+```bash
+ukar-cli db presets
+printf '%s\n' "$REMOTE_DSN" | ukar-cli db configure --provider neon --dsn-stdin --direct-dsn-env REMOTE_DIRECT_DSN --max-conns 5
+ukar-cli db validate
+```
+
+### Start and manage the core service
+
+```bash
+# Install and start the native background service (launchd / systemd / Task Scheduler)
+node ~/.ukar/install/scripts/install-service.js --install
+
+# Or run in the foreground
+bash ~/.ukar/install/scripts/start-ukar.sh
+```
+
+Verify core health and version:
+
+```bash
+ukar-core --version
+curl -fsS http://127.0.0.1:6583/tools/healthcheck
+```
+
+Reindex Oracle after every install and upgrade:
+
+```bash
+curl -fsS -X POST http://127.0.0.1:6583/tools/oracle.reindex
+curl -fsS http://127.0.0.1:6583/tools/oracle.reindex-status
+```
+
+### Optional companion tools
+
+- **Tipiti** (zero-extract workspace export/import): `brew install samuraisatoshi/tap/tipiti`
+- **tlc-rs** (TLA+ model checking, macOS/Linux): `brew install samuraisatoshi/tap/tlc-rs`
+- **Parabok** (hypothesis graph and Pareto frontier): `brew install samuraisatoshi/tap/parabok`
 
 ---
 
-## Windows
+## Path 3 — Container (Docker / Podman)
 
-**Requirements:** Windows 10 22H2 or later, x86_64. Run PowerShell as Administrator.
-
-### Automated install (TUI wizard)
-
-Run the wizard in the package. It asks for approval before it installs each dependency:
-
-```powershell
-.\bin\ukar-install.exe          # Interactive wizard
-.\bin\ukar-install.exe --yes    # Unattended: install all dependencies without prompts
-```
-
-The wizard first asks which CLI you use: Claude Code, OpenCode, or both.
-Select the terminal CLI, not the desktop app.
-
-Next, the wizard detects existing dependencies and installs the items you approve:
-
-- Git
-- PostgreSQL 16 and `pgvector`
-- Node.js LTS
-- Selected CLI via `npm i -g`
-- Ollama and canonical models
-- JRE (optional, for TLA+)
-- Background service (optional)
-
-Then the wizard runs migrations and registers MCP servers in `%USERPROFILE%\.claude.json`.
-Finally, it runs the final verification check.
-In `--yes` mode, set the CLI with `--cli claude|opencode|both` (default `claude`).
-
-**Low-resource hardware (16 GB RAM or less, no dedicated GPU):**
-The wizard detects this condition before it installs Ollama.
-It offers Ollama Cloud (`gpt-oss:20b` in the cloud with an API key).
-It also offers to skip local Ollama completely.
-When you skip local Ollama, local LLM features fall back to headless Claude CLI.
-In `--yes` mode without Ollama Cloud credentials, the wizard skips local Ollama and prints a warning.
-See `docs/oracle-guides/ollama-cloud.md`.
-
-Fallback script (run PowerShell as Administrator):
-
-```powershell
-Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
-.\scripts\install.ps1 [-UkarDir C:\path\to\ukar] [-WorkspaceId my-workspace]
-```
-
-The script prefers `winget` (built into Windows 10 or later).
-If `winget` is missing, the script falls back to [Chocolatey](https://chocolatey.org).
-If both tools are missing, the script installs Chocolatey automatically.
-
-| Dependency | winget ID | choco ID |
-|---|---|---|
-| PostgreSQL 16 | `PostgreSQL.PostgreSQL.16` | `postgresql16` |
-| pgvector | GitHub zip release | — |
-| Ollama | `Ollama.Ollama` | `ollama` |
-| Node.js LTS | `OpenJS.NodeJS.LTS` | `nodejs-lts` |
-| tlc-rs (optional TLA+) | No Windows build: set `UKAR_TLC_RS_BIN` | — |
-
-### Manual steps
-
-```powershell
-# 1. PostgreSQL 16
-winget install --id PostgreSQL.PostgreSQL.16 -e
-
-# 2. pgvector (download from GitHub releases)
-#    https://github.com/pgvector/pgvector/releases — choose the pg16 Windows zip
-#    Extract lib/ and share/ into C:\Program Files\PostgreSQL\16\
-
-# 3. Create database
-$env:PGPASSWORD = "postgres"
-psql -U postgres -c "CREATE ROLE ukar WITH SUPERUSER LOGIN PASSWORD 'ukar';"
-createdb -U postgres --owner=ukar ukar
-$env:UKAR_DB_URL = "postgres://ukar:ukar@localhost/ukar"
-.\bin\ukar-migrate.exe up
-
-# 4. Ollama
-winget install --id Ollama.Ollama -e
-ollama pull embeddinggemma-2:latest
-ollama pull gpt-oss:20b
-ollama pull llama3.2
-
-# 5. Node.js LTS
-winget install --id OpenJS.NodeJS.LTS -e
-
-# 6. Optional TLA+ model checker: tlc-rs has no Windows build (macOS/Linux Homebrew only).
-#    Spock formal verification works without tlc-rs.
-#    TLA+ model checking stays off unless UKAR_TLC_RS_BIN points to tlc-rs.exe (0.3.0 or later).
-```
-
----
-
-## Container (Docker/Podman)
-
-This is the fifth install method alongside macOS, Linux, and Windows.
-It packages `ukar-core`, PostgreSQL with `pgvector`, and Ollama in one stack.
-It supports both **Docker** and **Podman** with standard Compose Spec syntax.
-
-**Inside the container:** `ukar-core`, PostgreSQL with `pgvector`, and Ollama.
-**On the host:** Claude Code CLI or OpenCode CLI and their MCP configs (`~/.claude.json` or `~/.config/opencode/opencode.json`).
-Those configs connect to the `ukar-core` port that the container exposes.
+Container mode packages `ukar-core`, PostgreSQL with `pgvector`, and Ollama in one stack.
+If you do not want to clone the repo just for compose files, download them from the GitHub release page or repository web UI.
 
 ```bash
 cp packaging/docker/.env.example packaging/docker/.env
-# Edit packaging/docker/.env and set UKAR_API_TOKEN with: openssl rand -hex 32
+# Edit packaging/docker/.env and set UKAR_API_TOKEN (openssl rand -hex 32)
 
 docker compose -f packaging/docker/docker-compose.yml --env-file packaging/docker/.env up -d
-# Or
-podman-compose -f packaging/docker/docker-compose.yml --env-file packaging/docker/.env up -d
+# Or: podman-compose -f packaging/docker/docker-compose.yml --env-file packaging/docker/.env up -d
 ```
 
-**Why `UKAR_API_TOKEN` is mandatory here:**
-Inside the container, `ukar-core` must bind to `0.0.0.0` so the published port works.
-The security guard in `internal/infra/httpapi` blocks a non-loopback bind without `UKAR_API_TOKEN`.
-On a native install, `ukar-core` binds to `127.0.0.1`, so `UKAR_API_TOKEN` is optional.
-
-After the stack starts, set the same token in each `ukar-*` entry in `~/.claude.json` or `opencode.json`:
-
-```json
-{
-  "mcpServers": {
-    "ukar-code": {
-      "command": "node",
-      "args": ["/path/to/repo/mcp/ukar-code.js"],
-      "env": { "UKAR_API_TOKEN": "same-token-from-.env" }
-    }
-  }
-}
-```
-
-If port `6583` is already in use on the host, set `UKAR_HOST_PORT` in `packaging/docker/.env` to another port.
-
-**Known limits:**
-The container image omits the optional `tlc-rs` binary for TLA+ model checking.
-Spock formal verification remains available without `tlc-rs`.
-To enable TLA+, use a native install or mount `tlc-rs` 0.3.0+ and set `UKAR_TLC_RS_BIN`.
-Named volumes (`ukar-postgres-data`, `ukar-ollama-data`, `ukar-workspace-data`, `ukar-runtime-data`) keep data across restarts.
+`UKAR_API_TOKEN` is mandatory because the container binds to `0.0.0.0`.
+Set the same token in each `ukar-*` MCP client entry on your host.
 
 ---
 
-## Post-install: register MCP servers across 5 harnesses
+## Path 4 — Build From Source (Contributors Only)
 
-Use `scripts/register-all.js` to register Ukar idempotently across all 5 harnesses:
-
-- Claude Code (`claude`)
-- Codex (`codex`)
-- Antigravity (`antigravity`)
-- OpenCode (`opencode`)
-- Grok Build (`grok`)
-
-The script never writes a global `UKAR_WORKSPACE_ID` into any harness config.
-Multi-workspace machines resolve each workspace dynamically.
-
-Run a dry run first, then apply the registration:
+Standard users should **not** build from source.
+Use this path only if you are contributing to Ukar or need `CGO_ENABLED=1` tree-sitter AST extraction:
 
 ```bash
-node scripts/register-all.js --dry-run --harness all --profile split --local-provider magnitude
-node scripts/register-all.js --harness all --profile split --local-provider magnitude
+git clone https://github.com/samuraisatoshi/ukar.git
+cd ukar
+bash scripts/package.sh --host-only --allow-dirty
 ```
-
-**Options:**
-
-- `--harness`: `claude`, `codex`, `antigravity`, `opencode`, `grok`, or `all`.
-- `--profile`: `split` (7 focused `ukar-*` servers) or `core` (single `ukar-core-lean` server).
-- `--local-provider`: `none`, `magnitude`, or `ollama`.
-
-The `bin/ukar-install` wizard and platform install scripts also register Claude Code defaults automatically:
-
-- **MCP servers** -> `~/.claude.json` (global Claude Code config)
-- **Hooks** -> `~/.claude/settings.json` (only hooks whose files exist in the package)
-- **Statusline** -> `~/.claude/settings.json` (macOS/Linux only; requires `jq`)
-
-For manual Claude Code registration, replace `{{UKAR_DIR}}` and `{{WORKSPACE_ID}}` in `config/mcp.json.template`.
-Then merge the `mcpServers` block into `~/.claude.json`.
-Restart each harness CLI after registration.
-
----
-
-## Start Ukar
-
-```bash
-# macOS / Linux
-bash scripts/start-ukar.sh
-
-# Windows
-.\scripts\start-ukar.bat
-```
-
-Ukar Core listens on `http://127.0.0.1:6583` by default.
 
 ---
 
@@ -409,107 +208,9 @@ Ukar Core listens on `http://127.0.0.1:6583` by default.
 
 | Symptom | Fix |
 |---|---|
-| `psql: command not found` | Add PostgreSQL `bin` to `PATH`: `export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"` |
-| Ollama models not found | Run `ollama list` to check. Pull missing models with `ollama pull <model>`. |
-| `ukar-migrate: no such file` | Check that `bin/ukar-migrate` exists. Run `chmod +x bin/ukar-migrate`. |
-| MCP servers not visible in Claude Code | Restart Claude Code after install. Check that `~/.claude.json` contains the `mcpServers` entries. |
-| Windows: execution policy error | Run `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser` in PowerShell. |
-
----
-
-## Corporate install (no npm)
-
-Use this method if your team has no access to the npm registry.
-Use it also if you prefer not to install Node.js only to download Ukar.
-
-The Azure DevOps pipeline (`azure-pipelines.yml`) publishes release packages on every `v*` tag.
-The packages live in GCP Artifact Registry (`ukar-releases`, project `legacy-sandbox-project`, region `us-central1`).
-IAM restricts read access to corporate Google accounts (`example.com` or `example-org.com`).
-This flow uses no PAT and no Azure Artifacts feed. The organization does not license Azure Artifacts.
-
-> **Prerequisite:** Install the `gcloud` CLI and run `gcloud auth login` with your corporate account.
-
----
-
-### Windows (PowerShell) — no npm
-
-```powershell
-gcloud auth login
-gcloud artifacts generic download `
-  --project=legacy-sandbox-project --location=us-central1 --repository=ukar-releases `
-  --package=ukar --version=<version> --destination="$env:TEMP\ukar-install" `
-  --name=ukar-<version>-windows.zip
-
-Expand-Archive "$env:TEMP\ukar-install\ukar-*.zip" -DestinationPath "$env:LOCALAPPDATA\ukar"
-Set-ExecutionPolicy RemoteSigned -Scope CurrentUser
-& "$env:LOCALAPPDATA\ukar\bin\ukar-install.exe"
-```
-
----
-
-### macOS / Linux — no npm
-
-```bash
-gcloud auth login
-gcloud artifacts generic download \
-  --project=legacy-sandbox-project --location=us-central1 --repository=ukar-releases \
-  --package=ukar --version=<version> --destination=~/ukar-install \
-  --name=ukar-<version>-<label>.tar.gz   # For example: mac-apple-silicon, linux-x86_64
-
-# Extract and install
-cd ~/ukar-install
-tar xzf ukar-*.tar.gz
-./bin/ukar-install   # Or run scripts/install-macos.sh / scripts/install-linux.sh (legacy bash)
-```
-
----
-
-### Verify Ukar configuration
-
-After install, confirm that the MCP servers appear in `~/.claude.json`:
-
-```bash
-# Lists ukar-kanban, ukar-workspace, ukar-system, ukar-code, ukar-data, ukar-infra, and ukar-security
-grep -c "ukar-" ~/.claude.json                      # macOS/Linux
-findstr /c:"ukar-" "%USERPROFILE%\.claude.json"     # Windows
-```
-
-If the command returns `0`, run the wizard again:
-
-```bash
-./bin/ukar-install        # macOS/Linux
-.\bin\ukar-install.exe    # Windows
-```
-
----
-
-### Verify installed version
-
-```bash
-bin/ukar-core --version          # macOS/Linux
-.\bin\ukar-core.exe --version    # Windows
-bin/ukar-install --version       # Show the installer version
-```
-
----
-
-## For maintainers — build and release
-
-> This section applies to maintainers who publish new Ukar versions.
-
-Release publication runs automatically when you push a `v*` tag to the repository.
-The Azure DevOps pipeline (`azure-pipelines.yml` at the repo root) builds archives via `scripts/package.sh`.
-It publishes those archives to GCP Artifact Registry (`ukar-releases`, project `legacy-sandbox-project`).
-Authentication uses Workload Identity Federation with no long-lived credentials.
-
-To package locally without publishing (for tests or validation):
-
-```bash
-bash scripts/package.sh --version vX.Y.Z
-```
-
-The script writes archives to `dist/release/` as `ukar-{VERSION}-{os}-{arch}.tar.gz` or `.zip` with `SHA256SUMS`.
-
-`make deploy` and `scripts/deploy.sh` (manual `az artifacts universal publish`) are legacy scripts.
-The organization does not license Azure Artifacts, so those scripts do not work.
-Do not use them. Removing them is a separate code task outside this guide.
+| `psql: command not found` | Add PostgreSQL `bin` to `PATH`, for example `/opt/homebrew/opt/postgresql@16/bin` on macOS. |
+| `ukar-core: command not found` | Run `brew install samuraisatoshi/tap/ukar` or add `~/.ukar/install/bin` to `PATH`. |
+| `ukar-install` warns about missing `config/mcp.json.template` | Upgrade via `brew upgrade samuraisatoshi/tap/ukar` or run `ukar-install` from an extracted release archive. |
+| MCP servers missing in your harness | Run `node ~/.ukar/install/scripts/register-all.js --harness all --transport http` and restart the harness. |
+| Windows PowerShell script policy error | Run `Set-ExecutionPolicy RemoteSigned -Scope CurrentUser`. |
+| Run health diagnostics | `ukar-install --doctor` |

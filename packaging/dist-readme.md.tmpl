@@ -1,17 +1,14 @@
 # Ukar · Distribution __VERSION__
 
 This distribution provides pre-compiled packages for **macOS**, **Linux**, and **Windows**.
-You do not need a build step.
-Download the archive, verify checksums, extract it, and run the **install wizard** (`bin/ukar-install`).
-
-> Ukar is a cross-platform, LLM-agnostic agentic software-engineering platform.
-> It includes kanban, ontology, DomainMap, hybrid GraphRAG, formal verification, multi-runtime swarm, and A2A.
-> Thin MCP servers expose Ukar over a local Go core (`ukar-core`).
+You do **not** need `git clone` or a build step.
+Verify checksums, extract the archive, and run `bin/ukar-install`.
+On macOS and Linux, you can also install via Homebrew: `brew tap samuraisatoshi/tap && brew install samuraisatoshi/tap/ukar && ukar-install`.
 
 **Complete guides in this package:**
-- **`INSTALL.md`** — step-by-step setup for each OS, manual path, and container option (Docker/Podman)
-- **`INSTALL_LLM.md`** — installation guide that an AI coding agent runs
-- **`SETUP-GUIDE.md`** — manual setup for PostgreSQL 16 + pgvector
+- **`INSTALL.md`** — step-by-step setup for each OS and container option (Docker/Podman)
+- **`INSTALL_LLM.md`** — autonomous installation guide for AI coding agents
+- **`SETUP-GUIDE.md`** — manual setup for PostgreSQL 16 + `pgvector`
 
 ---
 
@@ -25,23 +22,19 @@ Download the archive, verify checksums, extract it, and run the **install wizard
 | **Linux** | `arm64` | `ukar-__VERSION__-linux-arm64.tar.gz` |
 | **Windows** 10 22H2+ | `x86_64` | `ukar-__VERSION__-windows.zip` |
 
-On macOS, run `uname -m` to check your architecture.
-The output `arm64` means Apple Silicon.
-The output `x86_64` means Intel.
+On macOS or Linux, run `uname -m` to check your architecture (`arm64` = Apple Silicon / ARM64, `x86_64` = Intel / AMD64).
 
 ---
 
 ## 2. Verify Integrity (Recommended)
 
-`SHA256SUMS` lists the checksums:
-
-**macOS / Linux:**
 ```bash
-shasum -a 256 -c SHA256SUMS
+# macOS / Linux
+shasum -a 256 -c SHA256SUMS --ignore-missing
 ```
 
-**Windows (PowerShell):**
 ```powershell
+# Windows (PowerShell)
 Get-FileHash ukar-__VERSION__-windows.zip -Algorithm SHA256
 # compare the output with SHA256SUMS
 ```
@@ -53,12 +46,12 @@ Get-FileHash ukar-__VERSION__-windows.zip -Algorithm SHA256
 | Dependency | Purpose |
 |---|---|
 | **Git** | Worktrees, card branches, and drift commit hashes |
-| **PostgreSQL 16 + pgvector** | Durable state, ontology graph, and vector embeddings |
-| **Node.js 18+ LTS** | Runs MCP servers (`mcp/ukar-*.js`), service installer, and multi-harness registrar |
-| **Ollama** and/or **Magnitude** | Out-of-process local embeddings (`embeddinggemma-2:latest`) and local inference (`gpt-oss:20b` or Magnitude models) |
-| **Supported AI Harness** | Antigravity, Claude Code, Codex, OpenCode, and/or Grok Build |
-| **Tipiti** (optional) | Workspace export and zero-extract NFSv3 import (`workspace.export` / `workspace.import`) |
-| **jq** (optional, macOS/Linux) | Terminal status line for Claude Code |
+| **PostgreSQL 16 + pgvector** | Durable state, ontology graph, and vector embeddings (or BYO remote DB via `ukar-cli db`) |
+| **Node.js 18+ LTS** | Runs MCP bundles, service installer, and multi-harness registrar |
+| **AI Provider** | Local Ollama/Magnitude (GPU or >24 GB RAM), CLI harnesses (`agy`, `grok`, `opencode`, `claude`), or API keys (`ollama-cloud`, `opencode-api`, `grok-bot`, `gemini-api`) |
+| **Supported AI Harness** | Antigravity, Claude Code, Codex, Cursor, OpenCode, and/or Grok Build |
+| **Tipiti** (optional) | Workspace export and zero-extract NFSv3 import |
+| **tlc-rs** (optional) | TLA+ model checking without Java (macOS/Linux) |
 
 ---
 
@@ -70,7 +63,7 @@ tar -xzf ukar-__VERSION__-mac-apple-silicon.tar.gz
 cd ukar-__VERSION__-mac-apple-silicon
 ./bin/ukar-install
 ```
-> macOS: If Gatekeeper blocks a binary, run `xattr -dr com.apple.quarantine bin/` inside the extracted folder.
+> macOS: If Gatekeeper blocks an unsigned binary, run `xattr -dr com.apple.quarantine .` inside the extracted folder.
 
 ### Windows (PowerShell)
 ```powershell
@@ -79,51 +72,43 @@ cd ukar-__VERSION__-windows
 .\bin\ukar-install.exe
 ```
 
+`ukar-install` relocates the complete bundle to `~/.ukar/install` (`%USERPROFILE%\.ukar\install` on Windows).
+
 ---
 
-## 5. Register Harnesses (Zero Global Workspace Pin)
+## 5. Register Harnesses & Configure AI Providers
 
-Run `scripts/register-all.js` to register Ukar idempotently across all supported harnesses.
-The script does not write a global `UKAR_WORKSPACE_ID`:
+After `ukar-install` finishes, run commands from `~/.ukar/install` (works from any folder, no `git clone`):
 
 ```bash
-node scripts/register-all.js --dry-run --harness all --profile split --local-provider magnitude
-node scripts/register-all.js --harness all --profile split --local-provider magnitude
+node ~/.ukar/install/scripts/register-all.js --dry-run --harness all --transport http
+node ~/.ukar/install/scripts/register-all.js --harness all --transport http
 ```
 
-- Start or manage the core service: `node scripts/install-service.js --install` (runs on `http://127.0.0.1:6583`).
-- Reindex Oracle after every install or upgrade: `curl -fsS -X POST http://127.0.0.1:6583/tools/oracle.reindex` (see `INSTALL_LLM.md` Step 9).
-- Verify the binary version: `bin/ukar-core --version`.
-- Restart your AI harness after registration. It loads the new MCP bundles, prompts, and resources.
+- Configure heterogeneous AI routing: `~/.ukar/install/bin/ukar-cli ai providers`
+- Install or manage the core service: `node ~/.ukar/install/scripts/install-service.js --install`
+- Reindex Oracle after every install or upgrade: `curl -fsS -X POST http://127.0.0.1:6583/tools/oracle.reindex`
+- Verify version: `~/.ukar/install/bin/ukar-core --version`
+- Restart your AI harness after registration.
 
 ---
 
 ## 6. Package Contents
 
 ```text
-ukar-__VERSION__-<label>/
+ukar-__VERSION__-<label>/ (relocated to ~/.ukar/install/)
 ├── bin/               ukar-install · ukar-core · ukar-migrate · ukar-cli
-├── mcp/               ukar-mcp.js · ukar-{code,data,infra,kanban,workspace,system,security}.js · ukar-core-lean.js
+├── mcp/               ukar-*.js (7 split servers + ukar-core-lean.js)
 ├── config/            ukar.yaml · ai-providers.yaml · mcp.json.template
-├── docs/              oracle-guides/ (semantic tool usage guides) · Workspace-Portability.md
-├── scripts/           install-macos.sh · install-linux.sh · install.ps1 · start-ukar.*
-│                      install-service.js · register-all.js · statusline-command.sh
-│                      hooks/ (rag + a2a + guardrails) · lib/ (policy + harness-templates)
+├── docs/              oracle-guides/ · Workspace-Portability.md
+├── scripts/           register-all.js · install-service.js · start-ukar.*
+│                      install-macos.sh · install-linux.sh · install.ps1
+│                      statusline-command.sh · hooks/ · lib/
+├── harness/           Compiled harness reference trees
 ├── .opencode/plugins/ ukar.ts (OpenCode governance plugin)
-├── .ukar/commands/     global slash commands
-├── LICENSE            GNU Affero General Public License v3.0 (AGPL-3.0-only)
-├── COMMERCIAL-LICENSE.md  commercial dual-licensing, evaluation, and trademark policy
-├── NOTICE             attribution and excluded-party notice
-├── README.md          this file
-├── INSTALL.md         OS-specific and container setup guide
-├── INSTALL_LLM.md     agent-executed installation guide
-└── SETUP-GUIDE.md     manual PostgreSQL + pgvector setup
+├── .ukar/commands/    Global slash commands
+├── LICENSE · NOTICE · COMMERCIAL-LICENSE.md
+├── README.md · INSTALL.md · INSTALL_LLM.md · SETUP-GUIDE.md
 ```
 
----
-
-## 7. Notes
-
-- Portable release builds use `CGO_ENABLED=0` and regex extractors in DomainMap.
-- Build from source with `CGO_ENABLED=1` if you need tree-sitter AST extraction.
-- Issues and releases: `https://github.com/samuraisatoshi/ukar/releases`.
+Issues and releases: `https://github.com/samuraisatoshi/ukar/releases`.

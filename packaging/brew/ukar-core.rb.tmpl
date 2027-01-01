@@ -27,10 +27,19 @@ class UkarCore < Formula
   end
 
   def install
-    bin.install "bin/ukar-core", "bin/ukar-migrate", "bin/ukar-install"
+    %w[
+      bin mcp config scripts docs harness .opencode .ukar
+      INSTALL.md INSTALL_LLM.md SETUP-GUIDE.md README.md
+    ].each do |entry|
+      libexec.install entry if File.exist?(entry)
+    end
+    bin.install_symlink libexec/"bin/ukar-core",
+                        libexec/"bin/ukar-migrate",
+                        libexec/"bin/ukar-install",
+                        libexec/"bin/ukar-cli"
     prefix.install "LICENSE", "NOTICE" if File.exist?("LICENSE") && File.exist?("NOTICE")
     prefix.install "COMMERCIAL-LICENSE.md" if File.exist?("COMMERCIAL-LICENSE.md")
-    pkgshare.install "harness" if Dir.exist?("harness")
+    pkgshare.install_symlink libexec/"harness" if Dir.exist?(libexec/"harness")
   end
 
   test do

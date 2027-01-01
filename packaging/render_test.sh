@@ -50,6 +50,8 @@ for input_ver in "v${VER}" "${VER}"; do
     grep -Fq "${EXPECTED_BASE}/ukar-v${VER}-mac-intel.tar.gz" "${rb}" || fail "mac-intel URL missing in ${rb}"
     grep -Fq "${EXPECTED_BASE}/ukar-v${VER}-linux-arm64.tar.gz" "${rb}" || fail "linux-arm64 URL missing in ${rb}"
     grep -Fq "${EXPECTED_BASE}/ukar-v${VER}-linux-x86_64.tar.gz" "${rb}" || fail "linux-x86_64 URL missing in ${rb}"
+    grep -Fq "libexec.install" "${rb}" || fail "libexec.install missing in ${rb}"
+    grep -Fq "bin.install_symlink" "${rb}" || fail "bin.install_symlink missing in ${rb}"
     if command -v ruby >/dev/null 2>&1; then
       ruby -c "${rb}" >/dev/null || fail "ruby syntax check failed for ${rb}"
     fi

@@ -156,22 +156,25 @@ func LoadOrSeedAIConfig(path string) (domaininference.AIConfig, string, error) {
 		}
 		return cfg, target, nil
 	}
-	for _, cand := range []string{
-		defaultAIProvidersRelPath,
-		filepath.Join(strings.TrimSpace(os.Getenv("REPO_ROOT")), defaultAIProvidersRelPath),
-	} {
-		if cand == defaultAIProvidersRelPath || strings.TrimSpace(os.Getenv("REPO_ROOT")) != "" {
-			if _, err := os.Stat(cand); err == nil {
-				cfg, lerr := LoadAIConfig(cand)
-				if lerr == nil {
-					if cfg.Providers == nil {
-						cfg.Providers = map[string]domaininference.ProviderConfig{}
-					}
-					if cfg.Roles == nil {
-						cfg.Roles = map[string]domaininference.RoleConfig{}
-					}
-					return cfg, target, nil
+	var candidates []string
+	if home, err := os.UserHomeDir(); err == nil && home != "" {
+		candidates = append(candidates, filepath.Join(home, ".ukar", "install", defaultAIProvidersRelPath))
+	}
+	candidates = append(candidates, defaultAIProvidersRelPath)
+	if root := strings.TrimSpace(os.Getenv("REPO_ROOT")); root != "" {
+		candidates = append(candidates, filepath.Join(root, defaultAIProvidersRelPath))
+	}
+	for _, cand := range candidates {
+		if _, err := os.Stat(cand); err == nil {
+			cfg, lerr := LoadAIConfig(cand)
+			if lerr == nil {
+				if cfg.Providers == nil {
+					cfg.Providers = map[string]domaininference.ProviderConfig{}
 				}
+				if cfg.Roles == nil {
+					cfg.Roles = map[string]domaininference.RoleConfig{}
+				}
+				return cfg, target, nil
 			}
 		}
 	}
