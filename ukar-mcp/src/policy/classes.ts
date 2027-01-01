@@ -118,6 +118,8 @@ export const OVERRIDES: Readonly<Record<string, ToolClass>> = {
   "azure-comment-resolve": "other",
   "deploy_reconcile-graph": "other",
   doc_summarize: "other",
+  ddr_record: "other",
+  ddr_review: "other",
 };
 
 /** Read tools whose core answer carries a hash and honours if_hash. */

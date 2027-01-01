@@ -474,6 +474,22 @@
       "class": "list",
       "tokens": 1500
     },
+    "ddr_get": {
+      "class": "get",
+      "tokens": 300
+    },
+    "ddr_list": {
+      "class": "list",
+      "tokens": 1500
+    },
+    "ddr_record": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "ddr_review": {
+      "class": "other",
+      "tokens": 1500
+    },
     "deploy-cloudrun-spec": {
       "class": "exec",
       "tokens": 1500

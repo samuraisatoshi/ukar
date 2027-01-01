@@ -399,6 +399,10 @@
             "card-move": "kanban.card-move",
             "card-scope-doc": "kanban.card-scope-doc",
             "card-update": "kanban.card-update",
+            "ddr-get": "ddr.get",
+            "ddr-list": "ddr.list",
+            "ddr-record": "ddr.record",
+            "ddr-review": "ddr.review",
             "epic-complete": "kanban.epic-complete",
             "epic-list": "kanban.epic-list",
             "epic-start": "kanban.epic-start",
@@ -430,7 +434,11 @@
                 "sprint-activate",
                 "epic-list",
                 "epic-start",
-                "epic-complete"
+                "epic-complete",
+                "ddr-record",
+                "ddr-review",
+                "ddr-get",
+                "ddr-list"
               ],
               "type": "string"
             },
@@ -1729,6 +1737,10 @@
       "cardtask.move",
       "cardtask.update",
       "cardtask.validate",
+      "ddr.get",
+      "ddr.list",
+      "ddr.record",
+      "ddr.review",
       "kanban.agent-context-resolve",
       "kanban.agent-profile-card-set",
       "kanban.agent-profile-epic-set",
@@ -6092,6 +6104,190 @@
         "type": "object"
       },
       "name": "data.csv-query"
+    },
+    "ddr.get": {
+      "description": "Retrieve a Design Decision Record (DDR) by id within a workspace.",
+      "dispatch": {
+        "endpoint": "ddr.get",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "description": "DDR identifier",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
+      "name": "ddr.get"
+    },
+    "ddr.list": {
+      "description": "List Design Decision Records (DDRs) with optional card_id and status filters.",
+      "dispatch": {
+        "endpoint": "ddr.list",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "description": "Filter by linked kanban card identifier",
+            "type": "string"
+          },
+          "status": {
+            "description": "Filter by lifecycle status",
+            "enum": [
+              "proposed",
+              "approved",
+              "live",
+              "superseded",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "ddr.list"
+    },
+    "ddr.record": {
+      "description": "Create or update a Design Decision Record (DDR). Editing an approved or live DDR reverts it to proposed for re-review. Forced overrides always require human review.",
+      "dispatch": {
+        "endpoint": "ddr.record",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "alternatives_rejected": {
+            "description": "Rejected alternatives",
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "blast_radius": {
+            "description": "local, module, cross_domain, or infra",
+            "enum": [
+              "local",
+              "module",
+              "cross_domain",
+              "infra"
+            ],
+            "type": "string"
+          },
+          "card_id": {
+            "description": "Linked kanban card identifier",
+            "type": "string"
+          },
+          "confidence": {
+            "description": "Confidence score in [0, 1]",
+            "maximum": 1,
+            "minimum": 0,
+            "type": "number"
+          },
+          "decision": {
+            "description": "Chosen decision statement",
+            "type": "string"
+          },
+          "evidence_ref": {
+            "description": "Optional external evidence reference (for example Parabok export id)",
+            "type": "string"
+          },
+          "forced_override": {
+            "description": "Set true when overriding a gate or Pareto recommendation (always escalates to human_required)",
+            "type": "boolean"
+          },
+          "id": {
+            "description": "DDR identifier (for example DDR-001)",
+            "type": "string"
+          },
+          "rationale": {
+            "description": "Why this decision was chosen",
+            "type": "string"
+          },
+          "reversibility": {
+            "description": "reversible or one_way_door",
+            "enum": [
+              "reversible",
+              "one_way_door"
+            ],
+            "type": "string"
+          },
+          "title": {
+            "description": "Short decision title",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "decision"
+        ],
+        "type": "object"
+      },
+      "name": "ddr.record"
+    },
+    "ddr.review": {
+      "description": "Apply a lifecycle transition to a DDR: approve, activate, reject, or supersede. Author cannot approve own DDR; content hash must match reviewed hash on activation.",
+      "dispatch": {
+        "endpoint": "ddr.review",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "Lifecycle action: approve, activate, reject, or supersede",
+            "enum": [
+              "approve",
+              "activate",
+              "reject",
+              "supersede"
+            ],
+            "type": "string"
+          },
+          "id": {
+            "description": "DDR identifier",
+            "type": "string"
+          },
+          "note": {
+            "description": "Optional review rationale or rejection reason",
+            "type": "string"
+          },
+          "superseded_by": {
+            "description": "Replacement DDR identifier when action=supersede",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "ddr.review"
     },
     "deploy-cloudrun-spec": {
       "description": "Generate a Cloud Run Job YAML spec (cloudrunjob.yaml) with SA Role Envelope. Validates image digest, secret versions (numeric), SA email, and VPC requirement for non-dev.",

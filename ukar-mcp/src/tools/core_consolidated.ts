@@ -45,6 +45,10 @@ const KANBAN_ACTION_MAP: Readonly<Record<string, string>> = {
   "epic-list": "kanban.epic-list",
   "epic-start": "kanban.epic-start",
   "epic-complete": "kanban.epic-complete",
+  "ddr-record": "ddr.record",
+  "ddr-review": "ddr.review",
+  "ddr-get": "ddr.get",
+  "ddr-list": "ddr.list",
 };
 
 const ONTOLOGY_ACTION_MAP: Readonly<Record<string, string>> = {

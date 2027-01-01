@@ -66,6 +66,7 @@ func buildCardPortsForWS(
 		OntologyWorkflow:  newOntologyWorkflowAdapter(pool, deps.wsRepo, dd.entityRepo, dd.dmOntoAdapter, dd.conformanceSvc, deps.ontologySvc),
 		VerdictChecker:    pgVerdictChecker{pool: pool},
 		FormalDrift:       formalDrift,
+		DecisionGate: func() kbapp.DecisionGateChecker { if pool == nil { return nil }; return kbapp.NewDDRService(postgres.NewPgDDRRepo(pool)) }(),
 		OnCardDone: func() func(context.Context, string, kanban.Card) {
 			if deps.mans == nil {
 				return nil
