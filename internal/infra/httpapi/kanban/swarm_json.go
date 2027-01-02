@@ -78,6 +78,8 @@ func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) 
 		Pool             string `json:"pool"`
 		Sandbox          string `json:"sandbox"`
 		MaxTurns         int    `json:"maxTurns"`
+		OrgRole          string `json:"orgRole"`
+		OrgRoleSnake     string `json:"org_role"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		httputil.WriteError(w, http.StatusBadRequest, "invalid JSON body")
@@ -93,6 +95,15 @@ func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) 
 	}
 	if req.RunID == "" {
 		httputil.WriteError(w, http.StatusBadRequest, "runId is required")
+		return
+	}
+	rawRole := req.OrgRole
+	if strings.TrimSpace(rawRole) == "" {
+		rawRole = req.OrgRoleSnake
+	}
+	orgRole, err := swarm.NormalizeOrgRole(rawRole)
+	if err != nil {
+		httputil.WriteError(w, http.StatusBadRequest, err.Error())
 		return
 	}
 	bodyWS := strings.TrimSpace(req.WorkspaceID)
@@ -126,6 +137,8 @@ func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) 
 		"runtime":      string(res.Runtime),
 		"branch":       res.Branch,
 		"worktreePath": res.WorktreePath,
+		"orgRole":      string(orgRole),
+		"orgTrack":     string(orgRole.Track()),
 	}
 	if res.WorkspaceID != "" {
 		out["workspaceId"] = res.WorkspaceID
@@ -138,7 +151,7 @@ func (h *SwarmJSONHandlers) handleStart(w http.ResponseWriter, r *http.Request) 
 		if h.episodicBrief != nil {
 			extra = h.episodicBrief(r.Context(), wsID, req.CardTaskID, req.Branch)
 		}
-		brief := buildNativeWorkerBrief(h.workerContract, res, req.CardTaskID, req.AgentID)
+		brief := buildNativeWorkerBrief(h.workerContract, res, req.CardTaskID, req.AgentID) + "\n" + orgRole.ContractGuidance() + "\n"
 		if extra != "" {
 			brief = brief + "\n" + extra
 		}

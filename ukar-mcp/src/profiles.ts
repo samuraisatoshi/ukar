@@ -26,6 +26,7 @@ import { KANBAN_TOOL_COUNT, registerKanbanTools } from "./tools/kanban.js";
 import { KANBAN_CARD_TOOL_COUNT, registerKanbanCardTools } from "./tools/kanban_card.js";
 import { CARDTASK_TOOL_COUNT, registerCardtaskTools } from "./tools/cardtask.js";
 import { DDR_TOOL_COUNT, registerDDRTools } from "./tools/ddr.js";
+import { ORG_LANDER_TOOL_COUNT, registerOrgLanderTools } from "./tools/org_lander.js";
 import { SYSTEM_TOOL_COUNT, registerSystemTools } from "./tools/system.js";
 import { REFLEXION_TOOL_COUNT, registerReflexionTools } from "./tools/reflexion.js";
 import { RAG_TOOL_COUNT, registerRagTools } from "./tools/rag.js";
@@ -227,7 +228,7 @@ export const PROFILE_TOOL_COUNTS: Record<Profile, number> = {
   // Bumped 462->464 (CD-FORMAL-PROPTEST-01): +2 for formal-spec.proptest-scaffold/-conformance-verify.
   all: 464,
 
-  kanban: KANBAN_TOOL_COUNT + KANBAN_CARD_TOOL_COUNT + CARDTASK_TOOL_COUNT + KANBAN_INTEL_TOOL_COUNT + SIDETASK_TOOL_COUNT + DDR_TOOL_COUNT + KANBAN_AGENT_CONTEXT_TOOL_COUNT + KANBAN_STACK_TOOL_COUNT,
+  kanban: KANBAN_TOOL_COUNT + KANBAN_CARD_TOOL_COUNT + CARDTASK_TOOL_COUNT + KANBAN_INTEL_TOOL_COUNT + SIDETASK_TOOL_COUNT + DDR_TOOL_COUNT + ORG_LANDER_TOOL_COUNT + KANBAN_AGENT_CONTEXT_TOOL_COUNT + KANBAN_STACK_TOOL_COUNT,
   // workspace = lifecycle/memory/session/metrics groups migrated out of kanban (EP-070 W1)
   workspace: TOKEN_METRICS_TOOL_COUNT + SESSION_QA_TOOL_COUNT + CONTEXT_TODO_TOOL_COUNT + WORKSPACE_TIPS_TOOL_COUNT + WORKSPACE_KB_TOOL_COUNT + ROADMAP_TOOL_COUNT + WORKSPACE_CORE_TOOL_COUNT + CONTEXT_SESSION_TOOL_COUNT + REFLEXION_TOOL_COUNT + WORKSPACE_USERMODEL_TOOL_COUNT + SKILLTELEMETRY_TOOL_COUNT + SKILLFORGE_TOOL_COUNT + RUNBOOKFORGE_TOOL_COUNT + MEMORY_TOOL_COUNT + EPISODIC_MEMORY_TOOL_COUNT,
   // system = execution/ops migrated out of kanban (EP-070 W3)
@@ -392,6 +393,7 @@ export function registerProfile(
       registerKanbanIntelTools(server, client);
       registerSideTaskTools(server, client);
       registerDDRTools(server, client);
+      registerOrgLanderTools(server, client);
       registerKanbanAgentContextTools(server, client);
       registerKanbanStackTools(server, client);
       break;

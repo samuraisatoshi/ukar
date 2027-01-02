@@ -1,0 +1,194 @@
+// Org-Chart Swarm Roles, Claim-First Gate, and Single-Writer Lander (EP-ORG-CHART-LANDER-01).
+// Guarantees:
+//   1. At most one actor holds an active claim on a card.
+//   2. At most one landing request is in Verifying state for main.
+//   3. Only the Lander role may land cards onto main.
+//   4. Every landed card passed integrated, review_pass, edges_clean, and formal_clean.
+//   5. Every perf_demon card landed onto main carries measured_benchmark = true.
+
+type OrgRole =
+    | RoleBacklog
+    | RoleResearch
+    | RoleFormalizer
+    | RoleExecutor
+    | RolePerfDemon
+    | RoleLander
+
+type LandingStatus =
+    | LSQueued
+    | LSVerifying
+    | LSLanded
+    | LSRejected
+
+const BUG_DOUBLE_CLAIM: Bool;
+const BUG_ALLOW_NON_LANDER: Bool;
+const BUG_DOUBLE_VERIFYING: Bool;
+const BUG_SKIP_GATES: Bool;
+const BUG_SKIP_PERF_BENCHMARK: Bool;
+
+struct State {
+    claim_count: 0..=2,
+    verifying_count: 0..=2,
+    landed: Bool,
+    landed_role: OrgRole,
+    claimed_role: OrgRole,
+    gates_ok: Bool,
+    measured_bench: Bool,
+    status: LandingStatus,
+}
+
+impl State {
+    action init() -> State {
+        State {
+            claim_count: 0,
+            verifying_count: 0,
+            landed: false,
+            landed_role: RoleExecutor,
+            claimed_role: RoleExecutor,
+            gates_ok: false,
+            measured_bench: false,
+            status: LSQueued,
+        }
+    }
+
+    action claim_card(self) -> State {
+        require !self.landed;
+        let role = one_of({ RoleBacklog, RoleResearch, RoleFormalizer, RoleExecutor, RolePerfDemon, RoleLander });
+        if self.claim_count == 0 || BUG_DOUBLE_CLAIM {
+            let next_count = if self.claim_count < 2 { self.claim_count + 1 } else { 2 };
+            Self {
+                ..self,
+                claim_count: next_count,
+                claimed_role: role,
+            }
+        } else {
+            self
+        }
+    }
+
+    action release_card(self) -> State {
+        require self.claim_count > 0;
+        Self {
+            ..self,
+            claim_count: self.claim_count - 1,
+        }
+    }
+
+    action acquire_landing(self) -> State {
+        let actor_role = one_of({ RoleExecutor, RolePerfDemon, RoleLander });
+        require actor_role == RoleLander || BUG_ALLOW_NON_LANDER;
+        require self.verifying_count == 0 || BUG_DOUBLE_VERIFYING;
+        let next_v = if self.verifying_count < 2 { self.verifying_count + 1 } else { 2 };
+        Self {
+            ..self,
+            verifying_count: next_v,
+            status: LSVerifying,
+            landed_role: actor_role,
+        }
+    }
+
+    action finish_land(self) -> State {
+        let gates = one_of({ false, true });
+        let bench = one_of({ false, true });
+        require self.verifying_count > 0 && self.status == LSVerifying;
+        require self.landed_role == RoleLander || BUG_ALLOW_NON_LANDER;
+        require gates || BUG_SKIP_GATES;
+        require self.claimed_role != RolePerfDemon || bench || BUG_SKIP_PERF_BENCHMARK;
+        Self {
+            ..self,
+            verifying_count: self.verifying_count - 1,
+            claim_count: 0,
+            landed: true,
+            gates_ok: gates,
+            measured_bench: bench,
+            status: LSLanded,
+        }
+    }
+
+    action finish_reject(self) -> State {
+        require self.verifying_count > 0 && self.status == LSVerifying;
+        Self {
+            ..self,
+            verifying_count: self.verifying_count - 1,
+            status: LSRejected,
+        }
+    }
+
+    action next(self) -> State {
+        any {
+            self.claim_card(),
+            self.release_card(),
+            self.acquire_landing(),
+            self.finish_land(),
+            self.finish_reject(),
+        }
+    }
+
+    fn inv_no_double_claim(self) -> Bool {
+        self.claim_count <= 1
+    }
+
+    fn inv_single_writer_verifying(self) -> Bool {
+        self.verifying_count <= 1
+    }
+
+    fn inv_only_lander_lands(self) -> Bool {
+        self.landed ==> self.landed_role == RoleLander
+    }
+
+    fn inv_gates_required(self) -> Bool {
+        self.landed ==> self.gates_ok
+    }
+
+    fn inv_perf_demon_measured(self) -> Bool {
+        (self.landed && self.claimed_role == RolePerfDemon) ==> self.measured_bench
+    }
+}
+
+model safe_org_chart_lander {
+    const BUG_DOUBLE_CLAIM = false;
+    const BUG_ALLOW_NON_LANDER = false;
+    const BUG_DOUBLE_VERIFYING = false;
+    const BUG_SKIP_GATES = false;
+    const BUG_SKIP_PERF_BENCHMARK = false;
+    init = State::init;
+    next = State::next;
+    invariants = [
+        State::inv_no_double_claim,
+        State::inv_single_writer_verifying,
+        State::inv_only_lander_lands,
+        State::inv_gates_required,
+        State::inv_perf_demon_measured,
+    ];
+    deadlock = false;
+}
+
+model bug_double_claim {
+    ..safe_org_chart_lander;
+    const BUG_DOUBLE_CLAIM = true;
+    expect = invariant(State::inv_no_double_claim);
+}
+
+model bug_allow_non_lander {
+    ..safe_org_chart_lander;
+    const BUG_ALLOW_NON_LANDER = true;
+    expect = invariant(State::inv_only_lander_lands);
+}
+
+model bug_double_verifying {
+    ..safe_org_chart_lander;
+    const BUG_DOUBLE_VERIFYING = true;
+    expect = invariant(State::inv_single_writer_verifying);
+}
+
+model bug_skip_gates {
+    ..safe_org_chart_lander;
+    const BUG_SKIP_GATES = true;
+    expect = invariant(State::inv_gates_required);
+}
+
+model bug_skip_perf_benchmark {
+    ..safe_org_chart_lander;
+    const BUG_SKIP_PERF_BENCHMARK = true;
+    expect = invariant(State::inv_perf_demon_measured);
+}
