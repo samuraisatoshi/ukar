@@ -1,9 +1,27 @@
 #!/bin/sh
 # UKAR-MANAGED-HOOK v1
-# Remind governed Grok Build workers to obey the doing-card gate.
+# Remind governed Grok Build workers to obey the doing-card and shunt gates.
 set -eu
 TOOL_NAME="${GROK_TOOL_NAME:-}"
 case "$TOOL_NAME" in
+  *read*|*cat*)
+    if [ "${UKAR_RECOVERY_MODE:-0}" != "1" ] && [ "${UKAR_SHUNT_MODE:-block}" != "off" ]; then
+      SHUNT_MAX="${UKAR_SHUNT_MIN_LINES:-350}"
+      INPUT_TEXT="${GROK_TOOL_INPUT:-}"
+      case "$INPUT_TEXT" in
+        *"offset"*|*"limit"*|*"|"*) ;;
+        *)
+          if [ -f "$INPUT_TEXT" ]; then
+            LINES="$(wc -l < "$INPUT_TEXT" 2>/dev/null | tr -d " " || echo 0)"
+            if [ "$LINES" -gt "$SHUNT_MAX" ] 2>/dev/null; then
+              echo "UKAR shunt gate: $INPUT_TEXT has $LINES lines (limit: $SHUNT_MAX). Use doc_summarize, file_read-section, or offset/limit." >&2
+              [ "${UKAR_SHUNT_MODE:-block}" = "warn" ] || exit 1
+            fi
+          fi
+          ;;
+      esac
+    fi
+    ;;
   *write*|*edit*|*bash*|*shell*)
     if [ -n "${UKAR_WORKER_ID:-}" ] && [ -z "${UKAR_CARD_DOING:-}" ]; then
       echo "UKAR gate notice: confirm an assigned card is in doing via kanban_next-step." >&2

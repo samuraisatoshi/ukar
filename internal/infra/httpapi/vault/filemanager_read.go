@@ -184,12 +184,20 @@ func (h *FileManagerReadHandlers) handleRead(w http.ResponseWriter, r *http.Requ
 			if h.writeOutline(w, r, abs, req) {
 				return
 			}
+			if shunt, err := filemanager.CheckLargeUnboundedRead(abs, req.Offset, req.Limit, filemanager.ShuntConfigFromEnv()); err == nil && shunt.Blocked {
+				httputil.WriteError(w, http.StatusUnprocessableEntity, shunt.Message)
+				return
+			}
 			path := displayPath(h.rootsFor(r), abs, req.Path)
 			wire.Write(w, http.StatusOK, buildFileBrief(path, hash, lines, req.Opts, req.Offset, req.Limit), req.Fields)
 			return
 		}
 	}
 	if h.writeOutline(w, r, abs, req) {
+		return
+	}
+	if shunt, err := filemanager.CheckLargeUnboundedRead(abs, req.Offset, req.Limit, filemanager.ShuntConfigFromEnv()); err == nil && shunt.Blocked {
+		httputil.WriteError(w, http.StatusUnprocessableEntity, shunt.Message)
 		return
 	}
 	result, err := filemanager.ReadFile(abs, req.Offset, req.Limit)

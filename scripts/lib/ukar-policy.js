@@ -22,6 +22,7 @@ import {
 } from "./ukar-policy-shell.js";
 import { annotateToolNames } from "./ukar-tool-ref.js";
 import { checkWorkspaceBoundary } from "./ukar-workspace-boundary.js";
+import { evaluateShuntRead, resolveShuntConfig } from "./ukar-shunt.js";
 
 export { findShellCodeFileWrite };
 
@@ -708,6 +709,22 @@ export const POLICIES = [
       return shellWriteRedirectMessage(path);
     },
   },
+  {
+    // CD-SHUNT-NATIVE-01: block unbounded reads > UKAR_SHUNT_MIN_LINES (default 350)
+    // and redirect to doc_summarize, file_read-section, domainmap_rag-search, or ranged file_read.
+    // Avoids double messages with repo-managed Read/Bash policies when isInsideManagedRepo(path).
+    id: "file.block-large-unbounded-read",
+    evaluate({ toolName, args, cwd }) {
+      const cfg = resolveShuntConfig();
+      if (cfg.mode !== "block") return null;
+      const hit = evaluateShuntRead({ toolName, args, cwd });
+      if (!hit) return null;
+      if ((toolName === "Read" || toolName === "Bash") && isInsideManagedRepo(hit.path)) {
+        return null;
+      }
+      return hit.message;
+    },
+  },
 ];
 
 // ── Public API ────────────────────────────────────────────────────────────────
@@ -750,12 +767,18 @@ export const WARN_POLICIES = [
   {
     // Whole-file source read with no bounding range — search first, read the slice.
     id: "search.warn-whole-file-read",
-    evaluate({ toolName, args }) {
+    evaluate({ toolName, args, cwd }) {
+      const cfg = resolveShuntConfig();
+      const shuntHit = evaluateShuntRead({ toolName, args, cwd });
+      if (shuntHit) {
+        if (cfg.mode === "block") return null; // blocked by file.block-large-unbounded-read
+        if (cfg.mode === "warn") return shuntHit.message;
+      }
       if (!WARN_FILE_READ_TOOL_RE.test(toolName || "")) return null;
       if (args?.offset != null || args?.limit != null) return null;
       const path = (typeof args?.path === "string" ? args.path : getFilePath(args));
       if (!path || WARN_SOURCE_SKIP_RE.test(path)) return null;
-      return "file_read de arquivo-fonte inteiro — busque primeiro (mcp__ukar-code__domainmap_rag-search / domainmap_query / domainmap_where-is → file:line) e leia a faixa com file_read-section.";
+      return "file_read de arquivo-fonte inteiro — busque primeiro (mcp__ukar-code__domainmap_rag-search / domainmap_query / domainmap_where-is → file:line), use mcp__ukar-code__doc_summarize para triagem, ou leia a faixa com file_read-section.";
     },
   },
   {
