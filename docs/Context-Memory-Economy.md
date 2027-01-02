@@ -83,6 +83,17 @@ Pasting huge specs, architecture notes, or checklists into cards or chat wastes 
 
 ---
 
+## Native Multi-Harness Large-File Read Shunt
+
+Ukar enforces a built-in shunt guardrail (default: `350` lines) across client hooks and `ukar-core` (`POST /tools/file.read`):
+
+- Full reads of files over `350` lines with no `offset` or `limit` are blocked by default (`UKAR_SHUNT_MODE=block`).
+- Indexed source files still return a consultive outline (HTTP `200`).
+- Other large unbounded reads return HTTP `422` (or a hook block) redirecting to `doc_summarize` (`overview`, `sections`, or `fit` with `need`), `file_read-section`, `domainmap_rag-search`, or `file_read` with explicit `offset` and `limit`.
+- Configure with `UKAR_SHUNT_MODE` (`block` | `warn` | `off`) and `UKAR_SHUNT_MIN_LINES` (default `350`). `UKAR_RECOVERY_MODE=1` disables enforcement temporarily.
+
+---
+
 ## Daily Low-Token Checklist
 
 - [ ] One chat = one project folder + one sprint (or one card).

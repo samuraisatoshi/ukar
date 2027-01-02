@@ -41,6 +41,7 @@ Current release: **Ukar v1.25.0 — Org-Chart Swarm Roles, Claim-First Gate, and
 | **EP-FORMAL-PROPTEST-01** | `v1.24` | Trace-validation-first spec conformance (Issue `#35`) | ✅ done — `formal-spec.proptest-scaffold`, `conformance-verify`, SHA-256 attestation. |
 | **EP-DIST-CONDA-UX-01** | `v1.24.0–v1.24.3` | Zero-clone Homebrew/Conda packaging, functional docs, Mission Control, `brew trust`, no-harness-install, and dynamic macOS `pgvector` | ✅ done — Shipped across `v1.24.0–v1.24.3` (`prefix.dev/samuraisatoshi/tap`, `embed_hash` decoupling, `resolveMacServerFormula`). |
 | **EP-ORG-CHART-LANDER-01** | `v1.25` | Org-Chart swarm roles (Researcher, EM, Perf Demon, Lander), claim-first gate, and single-writer `main` landing | ✅ done — `OrgRole`, `kb_card_claims`, `swarm_landing_queue` (`uq_swarm_landing_verifying`), `spec/org_chart_lander.spock`, 6 `ukar-kanban` MCP tools. |
+| **EP-V126-NEXT-01** | `v1.26` | Native multi-harness read shunt, Lander Mission Control UI + optional pre-release gate, and Kanban entry/exit skills | 🔄 in progress — Wave 1 (`CD-SHUNT-NATIVE-01`) done; Waves 2–3 (`CD-LANDER-UI-GATE-01`, `CD-ENTRY-EXIT-SKILLS-01`) planned. |
 
 ## Foundation Phases (`v1.0`) ✅
 
