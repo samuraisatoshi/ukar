@@ -3,10 +3,14 @@ import type {
   ApiKeyListResponse,
   ApiKeyRecord,
   AttemptRecordResult,
+  CardClaimListResponse,
+  CardClaimRecord,
   CompactResumePacket,
   CreateApiKeyRequest,
   DecisionTrailReport,
   IssuedApiKeyResponse,
+  LandingRequestRecord,
+  LandingStatusResponse,
   RecordFailedAttemptRequest,
   RevokeApiKeyResponse,
   StackEvaluation,
@@ -73,6 +77,18 @@ export const GovernanceAPI = {
     if (req.task_id) body.task_id = req.task_id
     if (req.premise_id) body.premise_id = req.premise_id
     return toolPost<AttemptRecordResult>('context.failed-attempt-record', body)
+  },
+
+  async listCardClaims(workspaceId: string): Promise<CardClaimRecord[]> {
+    const res = await toolPost<CardClaimListResponse>('swarm.claims-list', { workspace_id: workspaceId })
+    return res.items ?? []
+  },
+
+  async listLandings(workspaceId: string, targetBranch?: string): Promise<LandingRequestRecord[]> {
+    const body: Record<string, unknown> = { workspace_id: workspaceId }
+    if (targetBranch) body.target_branch = targetBranch
+    const res = await toolPost<LandingStatusResponse>('swarm.land-status', body)
+    return res.items ?? []
   },
 }
 

@@ -173,3 +173,59 @@ export function previewTsvLines(tsv: string, maxLines = 15): { lines: string[]; 
     truncated: all.length > cap,
   }
 }
+
+export interface CardClaimRecord {
+  workspace_id: string
+  card_id: string
+  claimed_by: string
+  org_role: string
+  claimed_at: string
+  expires_at: string
+}
+
+export interface CardClaimListResponse {
+  count: number
+  items: CardClaimRecord[] | null
+}
+
+export interface LandingGateSummary {
+  integrated: boolean
+  review_pass: boolean
+  edges_clean: boolean
+  formal_clean: boolean
+  measured_benchmark?: boolean
+  evidence_ref?: string
+}
+
+export interface LandingRequestRecord {
+  workspace_id: string
+  id: string
+  card_id: string
+  source_branch: string
+  target_branch: string
+  requested_by: string
+  claimed_role: string
+  lander_id?: string
+  status: 'queued' | 'verifying' | 'landed' | 'rejected'
+  gate_summary: LandingGateSummary
+  error_reason?: string
+  created_at: string
+  started_at?: string
+  finished_at?: string
+}
+
+export interface LandingStatusResponse {
+  count: number
+  items: LandingRequestRecord[] | null
+}
+
+/** Summarizes passing gate flags for a landing request as a compact label list. */
+export function summarizeLandingGates(g: LandingGateSummary): string {
+  const parts: string[] = []
+  if (g.integrated) parts.push('integrated')
+  if (g.review_pass) parts.push('review')
+  if (g.edges_clean) parts.push('edges')
+  if (g.formal_clean) parts.push('formal')
+  if (g.measured_benchmark) parts.push('bench')
+  return parts.length > 0 ? parts.join(' · ') : 'pending'
+}

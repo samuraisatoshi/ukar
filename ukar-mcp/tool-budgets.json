@@ -2354,6 +2354,10 @@
       "class": "other",
       "tokens": 1500
     },
+    "swarm_claims-list": {
+      "class": "list",
+      "tokens": 1500
+    },
     "swarm_complete": {
       "class": "other",
       "tokens": 1500

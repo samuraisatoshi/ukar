@@ -24,7 +24,7 @@ function toResult(r: CoreResult): CallToolResult {
 }
 
 /** Number of tools registered by registerOrgLanderTools. */
-export const ORG_LANDER_TOOL_COUNT = 6;
+export const ORG_LANDER_TOOL_COUNT = 7;
 
 const ORG_ROLES = ["backlog", "research", "formalizer", "executor", "perf_demon", "lander"] as const;
 const LAND_ACTIONS = ["land", "reject"] as const;
@@ -139,5 +139,16 @@ export function registerOrgLanderTools(server: McpServer, client: CoreClient): v
       },
     },
     fwd("swarm.land-status"),
+  );
+
+  server.registerTool(
+    "swarm.claims-list",
+    {
+      description: "List active unexpired card claims for a workspace.",
+      inputSchema: {
+        workspace_id: z.string().optional().describe("Target workspace identifier"),
+      },
+    },
+    fwd("swarm.claims-list"),
   );
 }

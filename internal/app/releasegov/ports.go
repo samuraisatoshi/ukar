@@ -59,6 +59,18 @@ type StackVerifier interface {
 	Verify(ctx context.Context, workspaceID, repoRoot, baseRef, headRef string) (StackVerifySummary, error)
 }
 
+// LanderSummary reports whether a target branch has an active or completed Lander entry.
+type LanderSummary struct {
+	Verified  bool
+	LanderID  string
+	LandingID string
+}
+
+// LanderVerifier checks swarm_landing_queue for a verifying or landed record on targetBranch.
+type LanderVerifier interface {
+	CheckBranchLanding(ctx context.Context, workspaceID, targetBranch string) (LanderSummary, error)
+}
+
 // ReceiptStore retains PASS preflight receipts keyed by workspace, SHA, and policy hash.
 type ReceiptStore interface {
 	Save(r releasegov.PreflightReceipt)

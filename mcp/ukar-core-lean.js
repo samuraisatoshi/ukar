@@ -32672,7 +32672,7 @@ function toResult14(r) {
   }
   return { content: [{ type: "text", text: JSON.stringify(r) }] };
 }
-var ORG_LANDER_TOOL_COUNT = 6;
+var ORG_LANDER_TOOL_COUNT = 7;
 var ORG_ROLES = ["backlog", "research", "formalizer", "executor", "perf_demon", "lander"];
 var LAND_ACTIONS = ["land", "reject"];
 var LAND_STATUSES = ["queued", "verifying", "landed", "rejected"];
@@ -32766,6 +32766,16 @@ function registerOrgLanderTools(server, client) {
       }
     },
     fwd("swarm.land-status")
+  );
+  server.registerTool(
+    "swarm.claims-list",
+    {
+      description: "List active unexpired card claims for a workspace.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier")
+      }
+    },
+    fwd("swarm.claims-list")
   );
 }
 

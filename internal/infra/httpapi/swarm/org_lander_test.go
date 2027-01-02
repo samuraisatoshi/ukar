@@ -39,6 +39,15 @@ func (r *httpMemClaims) Get(_ context.Context, ws, card string) (swarm.CardClaim
 	c, ok := r.rows[ws+"|"+card]
 	return c, ok, nil
 }
+func (r *httpMemClaims) ListActive(_ context.Context, ws string, now time.Time) ([]swarm.CardClaim, error) {
+	out := make([]swarm.CardClaim, 0)
+	for _, c := range r.rows {
+		if c.WorkspaceID == ws && !c.IsExpired(now) {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
 
 type httpMemQueue struct {
 	order []string

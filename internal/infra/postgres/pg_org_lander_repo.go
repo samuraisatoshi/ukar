@@ -97,6 +97,34 @@ func (r *PgOrgLanderRepo) Get(ctx context.Context, wsID, cardID string) (swarm.C
 	return out, true, nil
 }
 
+// ListActive returns all unexpired card claims for wsID ordered by claimed_at ascending.
+func (r *PgOrgLanderRepo) ListActive(ctx context.Context, wsID string, now time.Time) ([]swarm.CardClaim, error) {
+	const q = `
+SELECT workspace_id, card_id, claimed_by, org_role, claimed_at, expires_at
+FROM kb_card_claims
+WHERE workspace_id = $1 AND expires_at > $2
+ORDER BY claimed_at ASC, card_id ASC`
+	rows, err := r.pool.Query(ctx, q, wsID, now)
+	if err != nil {
+		return nil, fmt.Errorf("pg_org_lander: list active claims: %w", err)
+	}
+	defer rows.Close()
+	out := make([]swarm.CardClaim, 0)
+	for rows.Next() {
+		var c swarm.CardClaim
+		var role string
+		if err := rows.Scan(&c.WorkspaceID, &c.CardID, &c.ClaimedBy, &role, &c.ClaimedAt, &c.ExpiresAt); err != nil {
+			return nil, fmt.Errorf("pg_org_lander: scan active claim: %w", err)
+		}
+		c.OrgRole = swarm.OrgRole(role)
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("pg_org_lander: active claims rows: %w", err)
+	}
+	return out, nil
+}
+
 // Enqueue inserts a new queued landing request.
 func (r *PgOrgLanderRepo) Enqueue(ctx context.Context, req swarm.LandingRequest) (swarm.LandingRequest, error) {
 	gatesJSON, err := json.Marshal(req.GateSummary)

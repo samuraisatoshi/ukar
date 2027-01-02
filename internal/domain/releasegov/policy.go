@@ -37,6 +37,7 @@ type Policy struct {
 	AllowForcePush      bool       `yaml:"allow_force_push" json:"allow_force_push"`
 	RequireCleanTree    bool       `yaml:"require_clean_tree" json:"require_clean_tree"`
 	RequireStackVerify  bool       `yaml:"require_stack_verify" json:"require_stack_verify"`
+	RequireLander       bool       `yaml:"require_lander" json:"require_lander"`
 	RequireSecSurface      bool       `yaml:"require_secsurface" json:"require_secsurface"`
 	SecSurfaceIgnoreChecks []string   `yaml:"secsurface_ignore_checks" json:"secsurface_ignore_checks,omitempty"`
 	ReleaseBranchWindow    int        `yaml:"release_branch_window" json:"release_branch_window"`

@@ -125,4 +125,34 @@ func TestEvaluatePreflight(t *testing.T) {
 	if EvaluatePreflight(stackFail).Verdict != VerdictBlocked {
 		t.Fatal("unverified stack must block")
 	}
+
+	landerOff := EvaluatePreflight(base)
+	if landerOff.Verdict != VerdictPass || landerOff.LanderStatus != "skipped" {
+		t.Fatalf("default require_lander=false must skip, got %+v", landerOff)
+	}
+
+	landerMissing := base
+	landerMissing.Policy.RequireLander = true
+	resMissing := EvaluatePreflight(landerMissing)
+	if resMissing.Verdict != VerdictBlocked || resMissing.LanderStatus != "fail" {
+		t.Fatalf("require_lander=true without verified lander must block, got %+v", resMissing)
+	}
+
+	landerErr := base
+	landerErr.Policy.RequireLander = true
+	landerErr.LanderErr = "db unavailable"
+	resErr := EvaluatePreflight(landerErr)
+	if resErr.Verdict != VerdictBlocked || resErr.LanderStatus != "error" {
+		t.Fatalf("require_lander=true with error must fail closed, got %+v", resErr)
+	}
+
+	landerOK := base
+	landerOK.Policy.RequireLander = true
+	landerOK.LanderChecked = true
+	landerOK.LanderVerified = true
+	landerOK.LanderID = "lander-1"
+	resOK := EvaluatePreflight(landerOK)
+	if resOK.Verdict != VerdictPass || resOK.LanderStatus != "pass" || resOK.LanderID != "lander-1" {
+		t.Fatalf("require_lander=true with verified lander must pass, got %+v", resOK)
+	}
 }
