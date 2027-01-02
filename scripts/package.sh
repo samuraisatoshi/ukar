@@ -171,6 +171,7 @@ assemble() {
     "scripts/lib/ukar-policy.js"
     "scripts/lib/ukar-policy-shell.js"
     "scripts/lib/ukar-workspace-boundary.js"
+    "scripts/lib/ukar-shunt.js"
     "scripts/lib/ukar-workspace-resolver.js"
     "scripts/lib/ukar-kanban-gate.js"
     # Imported by ukar-kanban-gate.js: the review gate Go test step (CD-KANBAN-REVIEW-GATE-GO-CACHE).

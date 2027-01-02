@@ -1,6 +1,6 @@
 # Roadmap
 
-Current release: **Ukar v1.26.0 — Native Shunt Guardrail, Lander Mission Control UI, and Entry/Exit Skills** (`v1.26.0`).
+Current release: **Ukar v1.26.1 — Native Shunt Guardrail, Lander Mission Control UI, and Entry/Exit Skills** (`v1.26.1`).
 
 ## Epics
 
