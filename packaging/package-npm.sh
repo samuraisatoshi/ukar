@@ -150,10 +150,13 @@ done
 GOV_LIB_FILES=(
   "scripts/lib/ukar-policy.js"
   "scripts/lib/ukar-policy-shell.js"
+  "scripts/lib/ukar-workspace-boundary.js"
+  "scripts/lib/ukar-shunt.js"
   "scripts/lib/ukar-workspace-resolver.js"
   "scripts/lib/ukar-kanban-gate.js"
   "scripts/lib/ukar-go-test-gate.js"
   "scripts/lib/ukar-tool-ref.js"
+  "scripts/lib/ukar-mans-violation.js"
   "scripts/lib/ukar-a2a-inbox.js"
 )
 for f in "${GOV_LIB_FILES[@]}"; do
