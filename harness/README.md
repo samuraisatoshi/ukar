@@ -5,7 +5,7 @@ These files are compiled from two canonical sources:
 - `internal/infra/mcphttp/catalog/tool-catalog.json` (version `1.21.0`)
 - `scripts/lib/harness-templates.js` and `scripts/register-all.js`
 
-Catalog summary: 8 SDLC prompts, 6 static resources, 9 MCP profiles.
+Catalog summary: 10 SDLC prompts, 6 static resources, 9 MCP profiles.
 
 ## Supported Harnesses
 
