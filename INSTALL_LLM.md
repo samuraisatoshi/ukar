@@ -25,6 +25,7 @@ Check if `brew` is available (`command -v brew`). If yes:
 
 ```bash
 brew tap samuraisatoshi/tap
+brew trust samuraisatoshi/tap/ukar || true
 brew install samuraisatoshi/tap/ukar || brew upgrade samuraisatoshi/tap/ukar
 which ukar-install ukar-core ukar-migrate ukar-cli
 ukar-core --version
