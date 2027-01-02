@@ -38,11 +38,11 @@ What Ukar needs to run:
    ukar-install
    ```
    *(Or via Conda/Mamba/Pixi: `conda install -c https://prefix.dev/samuraisatoshi/tap ukar && ukar-install`.)*
-2. **Manual PostgreSQL 16 + `pgvector`:**
+2. **Manual PostgreSQL 18 + `pgvector` (Homebrew `pgvector 1.0.0` supports `@18` and `@19`):**
    ```bash
-   brew install postgresql@16 pgvector
-   export PATH="/opt/homebrew/opt/postgresql@16/bin:$PATH"   # Intel Macs: /usr/local/opt/postgresql@16/bin
-   brew services start postgresql@16
+   brew install postgresql@18 pgvector
+   export PATH="/opt/homebrew/opt/postgresql@18/bin:$PATH"   # Intel Macs: /usr/local/opt/postgresql@18/bin
+   brew services start postgresql@18
    createuser --createdb ukar
    psql postgres -c "ALTER ROLE ukar SUPERUSER;"
    createdb --owner=ukar ukar
@@ -168,8 +168,8 @@ Open **Mission Control** at `http://127.0.0.1:6583/web/` (see [docs/Mission-Cont
 | **All** | Per-role AI config ignored (always uses one provider) | Remove stale `UKAR_AI_PROVIDER=` lines from `~/.ukar/env`, then run `ukar-cli ai validate`. |
 | **All** | `roles.embed` fails on `cli_headless`, `grok-bot`, or `opencode-api` | Assign `roles.embed` to an embedding-capable provider: `ollama`, `ollama-cloud`, `gemini-api`, or `openai_compat`. |
 | **All** | `ukar-install` warns about missing `config/mcp.json.template` | Upgrade via `brew upgrade samuraisatoshi/tap/ukar` or `conda update ukar`, or re-run `ukar-install` from a complete release bundle. |
-| **macOS** | Homebrew `pgvector` targets a newer PostgreSQL major version than `postgresql@16` | Compile `pgvector` against `postgresql@16`: `cd /tmp && git clone --depth=1 https://github.com/pgvector/pgvector.git && cd pgvector && make PG_CONFIG=/opt/homebrew/opt/postgresql@16/bin/pg_config && make install PG_CONFIG=/opt/homebrew/opt/postgresql@16/bin/pg_config`. |
-| **macOS** | Intel Mac cannot find `/opt/homebrew/...` | Homebrew on Intel uses `/usr/local/opt/postgresql@16/bin` instead of `/opt/homebrew/opt/postgresql@16/bin`. |
+| **macOS** | `pgvector` missing on `postgresql@17` / `@16` (`pgvector 1.0.0` supports `@18` and `@19`) | Stop the older service (`brew services stop postgresql@17`), then run `brew upgrade samuraisatoshi/tap/ukar && ukar-install` (or `brew install postgresql@18 pgvector && brew services start postgresql@18`). If you must keep an older major, compile `pgvector` against its `pg_config`. |
+| **macOS** | Intel Mac cannot find `/opt/homebrew/...` | Homebrew on Intel uses `/usr/local/opt/postgresql@18/bin` instead of `/opt/homebrew/opt/postgresql@18/bin`. |
 | **Linux** | `FATAL: Peer authentication failed for user "ukar"` | Set a password for `ukar` (`sudo -u postgres psql -c "ALTER USER ukar WITH PASSWORD 'ukar';"`), ensure `pg_hba.conf` allows `scram-sha-256`/`md5` on `127.0.0.1/32`, and reload PostgreSQL. |
 | **Linux** | `extension "vector" is not available` | Install `postgresql-16-pgvector` (Debian/Ubuntu) or build `pgvector` against your installed `pg_config`. |
 | **Windows** | PowerShell blocks script execution | Run in a user shell: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. |

@@ -52,7 +52,7 @@ func enablePgvector(r Runner, t PgTarget, p pgPlatform) error {
 	if _, err := t.psqlApp(r, "CREATE EXTENSION IF NOT EXISTS vector"); err != nil {
 		version, extDir := t.serverVersion(r), t.extensionDir(r)
 		fix := pgvectorFix(p, pgMajor(version))
-		cause := redactPasswords(firstLine(err.Error()))
+		cause := redactPasswords(compactError(err.Error()))
 		return &pgvectorMissingError{
 			message: fmt.Sprintf(i18n.T(i18n.KeyPgvectorEnableFailedTemplate), pgAppDatabase, cause, version, extDir, fix),
 			major:   pgMajor(version), version: version,

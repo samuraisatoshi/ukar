@@ -85,7 +85,7 @@ func detectMigrationState(cfg Config, r Runner) *DoctorFinding {
 		return &DoctorFinding{
 			ID:          "migration-status-unreadable",
 			Description: i18n.T(i18n.KeyDoctorMigrationStatusUnreadableDescription),
-			Detail:      fmt.Sprintf(i18n.T(i18n.KeyDoctorMigrationStatusUnreadableDetailTemplate), firstLine(err.Error())),
+			Detail:      fmt.Sprintf(i18n.T(i18n.KeyDoctorMigrationStatusUnreadableDetailTemplate), compactError(err.Error())),
 		}
 	}
 	switch state.Health() {

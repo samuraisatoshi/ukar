@@ -9,13 +9,21 @@ import (
 	"github.com/samuraisatoshi/ukar/internal/installer/i18n"
 )
 
-const installCmd = "brew install postgresql@17 pgvector"
+const installCmd = "brew install postgresql@18 pgvector"
+
+func withBrewPgvectorInfo(t *testing.T, fn func() (string, error)) {
+	t.Helper()
+	prev := brewPgvectorInfoJSON
+	brewPgvectorInfoJSON = fn
+	t.Cleanup(func() { brewPgvectorInfoJSON = prev })
+}
 
 func noBrewKegs(t *testing.T) {
 	withBrewPrefix(t, func(string) (string, error) { return "", errors.New("No available formula") })
+	withBrewPgvectorInfo(t, func() (string, error) { return "", errors.New("offline") })
 }
 
-// brewKegAfterInstall makes `brew --prefix postgresql@17` answer with keg only once the runner has seen `brew install`.
+// brewKegAfterInstall makes `brew --prefix postgresql@18` answer with keg only once the runner has seen `brew install`.
 func brewKegAfterInstall(t *testing.T, r *scriptRunner, keg string) {
 	t.Helper()
 	installed := false
@@ -29,7 +37,7 @@ func brewKegAfterInstall(t *testing.T, r *scriptRunner, keg string) {
 		}
 	}
 	withBrewPrefix(t, func(formula string) (string, error) {
-		if installed && formula == "postgresql@17" {
+		if installed && formula == "postgresql@18" {
 			return keg, nil
 		}
 		return "", errors.New("not installed")
@@ -124,7 +132,7 @@ func TestPrepareMacServer_InstallsAndStartsPostgresql17WhenNothingListens(t *tes
 	if err != nil {
 		t.Fatalf("prepareMacServer: %v", err)
 	}
-	install, start := r.index(installCmd), r.index("brew services start postgresql@17")
+	install, start := r.index(installCmd), r.index("brew services start postgresql@18")
 	if install == -1 || start <= install {
 		t.Fatalf("want install before service start; runs: %v", r.runs)
 	}
@@ -133,7 +141,7 @@ func TestPrepareMacServer_InstallsAndStartsPostgresql17WhenNothingListens(t *tes
 	}
 	wantBin := filepath.Join(keg, "bin")
 	if target.BinDir != wantBin {
-		t.Fatalf("BinDir = %q, want the postgresql@17 keg's bin %q", target.BinDir, wantBin)
+		t.Fatalf("BinDir = %q, want the postgresql@18 keg's bin %q", target.BinDir, wantBin)
 	}
 	if last := r.runs[len(r.runs)-1]; last[0] != filepath.Join(wantBin, "pg_isready") {
 		t.Fatalf("readiness must use the keg's pg_isready, ran %v", last)
@@ -182,7 +190,7 @@ func TestPrepareMacServer_ServiceStartFailureIsPropagatedNotIgnored(t *testing.T
 
 	_, _, err := prepareMacServer(r, PkgBrew, macPlatform)
 
-	if err == nil || !strings.Contains(err.Error(), "brew services start postgresql@17") || !strings.Contains(err.Error(), "Bootstrap failed: 5") {
+	if err == nil || !strings.Contains(err.Error(), "brew services start postgresql@18") || !strings.Contains(err.Error(), "Bootstrap failed: 5") {
 		t.Fatalf("err = %v, want the start failure with its cause", err)
 	}
 	if r.count("pg_isready") != 0 {
@@ -241,7 +249,7 @@ func TestMacBootstrapUsesThePostgresql17KegToolsEverywhere(t *testing.T) {
 	wantPsql := filepath.Join(keg, "bin", "psql")
 	for _, run := range r.runs {
 		if strings.HasSuffix(run[0], "psql") && run[0] != wantPsql {
-			t.Fatalf("psql ran from %q, want the postgresql@17 keg's %q everywhere", run[0], wantPsql)
+			t.Fatalf("psql ran from %q, want the postgresql@18 keg's %q everywhere", run[0], wantPsql)
 		}
 	}
 	if r.count(wantPsql) < 5 {
@@ -304,6 +312,44 @@ func TestBuildPlan_PostgresIsInstalledOnlyWhenTheUkarLoginWorksAndTheSchemaIsCur
 			if d.Installed != tc.wantInstalled || d.Selected == tc.wantInstalled {
 				t.Fatalf("Installed=%v Selected=%v, want Installed=%v and Selected=%v (a re-run must re-bootstrap anything unhealthy)",
 					d.Installed, d.Selected, tc.wantInstalled, !tc.wantInstalled)
+			}
+		})
+	}
+}
+
+func TestResolveMacServerFormula_PicksLowestSupportedMajorFromPgvector(t *testing.T) {
+	cases := []struct {
+		name string
+		raw  string
+		err  error
+		want string
+	}{
+		{
+			name: "deps 18 and 19 picks 18",
+			raw:  `{"formulae":[{"dependencies":["postgresql@19","postgresql@18"]}]}`,
+			want: "postgresql@18",
+		},
+		{
+			name: "build_dependencies 19 and 20 picks 19",
+			raw:  `{"formulae":[{"dependencies":[],"build_dependencies":["postgresql@20","postgresql@19"]}]}`,
+			want: "postgresql@19",
+		},
+		{
+			name: "error falls back to 18",
+			err:  errors.New("brew unavailable"),
+			want: "postgresql@18",
+		},
+		{
+			name: "empty formulae falls back to 18",
+			raw:  `{"formulae":[]}`,
+			want: "postgresql@18",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			withBrewPgvectorInfo(t, func() (string, error) { return tc.raw, tc.err })
+			if got := resolveMacServerFormula(); got != tc.want {
+				t.Fatalf("resolveMacServerFormula() = %q, want %q", got, tc.want)
 			}
 		})
 	}

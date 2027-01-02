@@ -183,7 +183,7 @@ var ptBR = map[Key]string{
 
 	KeyPgvectorMissingTemplate:      "o pgvector não está disponível no servidor PostgreSQL (versão %s)\nDiretório de extensões verificado: %s\nCorreção: %s",
 	KeyPgvectorEnableFailedTemplate: "não foi possível habilitar o pgvector no banco %s: %s\nVersão do PostgreSQL: %s\nDiretório de extensões verificado: %s\nCorreção: %s",
-	KeyPgvectorFixMacOS:             "brew install postgresql@17 pgvector e depois brew services start postgresql@17 (pare antes qualquer outro PostgreSQL na porta 5432)",
+	KeyPgvectorFixMacOS:             "brew install postgresql@18 pgvector e depois brew services start postgresql@18 (pare antes qualquer outro PostgreSQL na porta 5432)",
 	KeyPgvectorFixAptTemplate:       "sudo apt install postgresql-%s-pgvector",
 	KeyPgvectorFixDnfTemplate:       "sudo dnf install pgvector_%s (requer o repositório PGDG)",
 	KeyPgvectorFixPacman:            "sudo pacman -S pgvector (precisa ser compilado para a versão maior do seu PostgreSQL)",

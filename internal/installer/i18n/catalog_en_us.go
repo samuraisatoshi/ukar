@@ -183,7 +183,7 @@ var enUS = map[Key]string{
 
 	KeyPgvectorMissingTemplate:      "pgvector is not available on the PostgreSQL server (version %s)\nExtension directory checked: %s\nFix: %s",
 	KeyPgvectorEnableFailedTemplate: "cannot enable pgvector in database %s: %s\nPostgreSQL version: %s\nExtension directory checked: %s\nFix: %s",
-	KeyPgvectorFixMacOS:             "brew install postgresql@17 pgvector, then brew services start postgresql@17 (stop any other PostgreSQL on port 5432 first)",
+	KeyPgvectorFixMacOS:             "brew install postgresql@18 pgvector, then brew services start postgresql@18 (stop any other PostgreSQL on port 5432 first)",
 	KeyPgvectorFixAptTemplate:       "sudo apt install postgresql-%s-pgvector",
 	KeyPgvectorFixDnfTemplate:       "sudo dnf install pgvector_%s (needs the PGDG repository)",
 	KeyPgvectorFixPacman:            "sudo pacman -S pgvector (it must be built for your PostgreSQL major version)",
