@@ -32,6 +32,7 @@ What Ukar needs to run:
 1. **Install binaries:**
    ```bash
    brew tap samuraisatoshi/tap
+   brew trust samuraisatoshi/tap/ukar   # Homebrew 6+
    brew install samuraisatoshi/tap/ukar
    ukar-install
    ```
@@ -173,6 +174,7 @@ Open **Mission Control** at `http://127.0.0.1:6583/web/` (see [docs/Mission-Cont
 | **Windows** | PowerShell blocks script execution | Run in a user shell: `Set-ExecutionPolicy -Scope CurrentUser RemoteSigned`. |
 | **Windows** | Conda bundle location / path errors | Conda installs Ukar under `%PREFIX%\Library\libexec\ukar` and binaries under `%PREFIX%\Library\bin`. Never delete the Conda environment during upgrades. |
 | **Windows** | Legacy `ukar-install` warns about missing Node/npm | Run `node --version`. Install Node.js 20+ if you plan to run `register-all.js` or stdio fallback wrappers. |
+| **macOS / Linux** | `Warning: The following taps are not trusted: samuraisatoshi/tap` / `Skipping samuraisatoshi/tap/ukar because it is not trusted` | Homebrew 6+ requires explicit tap trust: run `brew trust samuraisatoshi/tap/ukar` (or `brew trust samuraisatoshi/tap` if also installing `tipiti`, `parabok`, or `tlc-rs`). Verify with `brew tap-info samuraisatoshi/tap`. |
 
 ---
 

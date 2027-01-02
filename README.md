@@ -49,6 +49,7 @@ No `git clone` required. Choose your preferred channel:
 ### macOS & Linux — Homebrew (Recommended)
 ```bash
 brew tap samuraisatoshi/tap
+brew trust samuraisatoshi/tap/ukar   # Homebrew 6+ (or: brew trust samuraisatoshi/tap for the whole tap)
 brew install samuraisatoshi/tap/ukar
 ukar-install
 ```
