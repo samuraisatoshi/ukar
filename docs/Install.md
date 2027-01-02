@@ -126,10 +126,12 @@ Step order (both interactive and `--yes` modes):
 1. Relocate the bundle to `~/.ukar/install`.
 2. Check prerequisites.
 3. Remove any legacy UKAR installation entries.
-4. Install missing dependencies (Git, PostgreSQL+pgvector, Node.js, selected CLIs, AI provider or Ollama when hardware permits, `jq`, optional `tlc-rs`, background service).
+4. Install missing dependencies (Git, PostgreSQL+pgvector, Node.js, AI provider or Ollama when hardware permits, `jq`, optional `tlc-rs`, background service).
 5. Configure `~/.ukar/env`.
 6. Register MCP servers and governance hooks for the selected `--cli` targets.
 7. Run the final verification check.
+
+> **Harnesses are prerequisites:** Ukar does **not** install AI coding harnesses (`claude`, `opencode`, `agy`, `codex`, `cursor`, `grok`). Install your preferred harness separately before registering MCP servers and hooks.
 
 #### Permanent installation directory
 

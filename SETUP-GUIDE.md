@@ -19,6 +19,7 @@ ukar-install --doctor
 ```
 
 What Ukar needs to run:
+- **AI coding harness (installed by you):** Ukar never installs `claude`, `opencode`, `agy`, `codex`, `cursor`, or `grok`. Install your preferred harness first — Ukar only connects MCP servers, hooks, and skills to it.
 - **Database:** PostgreSQL 16 with `pgvector` (local **or** bring-your-own remote Postgres).
 - **AI Providers:** Any combination of Harness CLIs (`agy`, `opencode`, `grok`, `claude`), API-key providers (`ollama-cloud`, `opencode-api`, `grok-bot`, `gemini-api`, `openrouter`), or local **Ollama** / **Magnitude**. Local GPU is **not** required.
 - **Port:** `127.0.0.1:6583` (configurable via `UKAR_ADDR`).

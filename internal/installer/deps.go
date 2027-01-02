@@ -60,20 +60,8 @@ func BuildPlan(cfg Config, r Runner) []Dependency {
 				})
 			},
 		},
-		{
-			Key:       DepClaudeCLI,
-			Name:      "Claude Code CLI",
-			Detail:    i18n.T(i18n.KeyDepClaudeCLIDetail),
-			Installed: r.LookPath("claude"),
-			Install:   func(r Runner) (string, error) { return npmInstallGlobal(r, "@anthropic-ai/claude-code") },
-		},
-		{
-			Key:       DepOpencodeCLI,
-			Name:      "opencode CLI",
-			Detail:    i18n.T(i18n.KeyDepOpencodeCLIDetail),
-			Installed: r.LookPath("opencode"),
-			Install:   func(r Runner) (string, error) { return npmInstallGlobal(r, "opencode-ai") },
-		},
+		// AI coding harnesses (Claude Code, OpenCode, Cursor, Codex, Grok, Antigravity)
+		// are user prerequisites — Ukar never installs them, only registers MCP/hooks.
 		{
 			Key:       DepOllama,
 			Name:      "Ollama",
@@ -202,15 +190,11 @@ func TargetIncludesCursor(t string) bool {
 	return t == "cursor" || t == "all"
 }
 
-// FilterByCLITarget drops the CLI dependencies (and jq, statusline-only) that
-// don't apply to the chosen CLI target.
+// FilterByCLITarget drops optional Claude-only extras (jq for statusline).
+// Harnesses themselves are user prerequisites and are never installed by Ukar.
 func FilterByCLITarget(deps []Dependency, target string) []Dependency {
 	if !TargetIncludesClaude(target) {
-		deps = removeDep(deps, DepClaudeCLI)
 		deps = removeDep(deps, DepJq)
-	}
-	if !TargetIncludesOpencode(target) {
-		deps = removeDep(deps, DepOpencodeCLI)
 	}
 	return deps
 }
@@ -223,29 +207,6 @@ func removeDep(deps []Dependency, key DepKey) []Dependency {
 		}
 	}
 	return out
-}
-
-// npmInstallGlobal installs a CLI via npm -g. On Windows a node installed
-// earlier in this same run isn't on the process PATH yet, so the standard
-// install location is used as fallback.
-func npmInstallGlobal(r Runner, pkg string) (string, error) {
-	npm := "npm"
-	if !r.LookPath("npm") {
-		fallback := `C:\Program Files\nodejs\npm.cmd`
-		if DetectOS() == OSWindows {
-			if _, err := os.Stat(fallback); err == nil {
-				npm = fallback
-			}
-		}
-		if npm == "npm" {
-			return "", errors.New(i18n.T(i18n.KeyNpmUnavailable))
-		}
-	}
-	out, err := r.Run(npm, "install", "-g", pkg)
-	if err != nil {
-		return out, fmt.Errorf("npm install -g %s: %w", pkg, err)
-	}
-	return fmt.Sprintf(i18n.T(i18n.KeyPkgInstalledTemplate), pkg), nil
 }
 
 func hasAllCanonicalModels(installed []string) bool {

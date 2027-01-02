@@ -148,8 +148,7 @@ const (
 	DepOllama      DepKey = "ollama"
 	DepModels      DepKey = "models"
 	DepNode        DepKey = "node"
-	DepClaudeCLI   DepKey = "claude-cli"
-	DepOpencodeCLI DepKey = "opencode-cli"
+
 	DepJq          DepKey = "jq"
 	DepTLCRS       DepKey = "tlc-rs"
 	DepService     DepKey = "service"
