@@ -24,6 +24,7 @@ export {
   shortSha,
   buildDecisionTrailFilename,
   previewTsvLines,
+  summarizeLandingGates,
 } from './governance'
 export type {
   ApiKeyRecord,
@@ -38,6 +39,11 @@ export type {
   CompactResumePacket,
   RecordFailedAttemptRequest,
   AttemptRecordResult,
+  CardClaimRecord,
+  CardClaimListResponse,
+  LandingGateSummary,
+  LandingRequestRecord,
+  LandingStatusResponse,
 } from './governance'
 export type { CardTaskSummary, TaskContract, CardTaskStatus, UnitType } from './cardtasks'
 export { subscribeSwarmEvents, subscribeAgentMessages, createEventStream } from './sse'

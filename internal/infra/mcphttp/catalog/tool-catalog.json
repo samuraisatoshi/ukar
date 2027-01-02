@@ -1822,6 +1822,7 @@
       "sidetask-get",
       "sidetask-list",
       "swarm.claim",
+      "swarm.claims-list",
       "swarm.complete",
       "swarm.fail",
       "swarm.land-claim",
@@ -20424,6 +20425,24 @@
         "type": "object"
       },
       "name": "swarm.claim"
+    },
+    "swarm.claims-list": {
+      "description": "List active unexpired card claims for a workspace.",
+      "dispatch": {
+        "endpoint": "swarm.claims-list",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "swarm.claims-list"
     },
     "swarm.complete": {
       "description": "Mark a swarm worker as completed. runId must match the one passed to swarm.start for this worker.",

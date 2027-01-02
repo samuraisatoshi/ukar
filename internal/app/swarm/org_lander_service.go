@@ -235,6 +235,11 @@ func (s *OrgLanderService) ListLandings(ctx context.Context, wsID, targetBranch,
 	return s.queue.List(ctx, strings.TrimSpace(wsID), strings.TrimSpace(targetBranch), strings.TrimSpace(status))
 }
 
+// ListClaims returns all unexpired card claims for wsID.
+func (s *OrgLanderService) ListClaims(ctx context.Context, wsID string) ([]swarm.CardClaim, error) {
+	return s.claims.ListActive(ctx, strings.TrimSpace(wsID), s.clock.Now())
+}
+
 func newLandingID() string {
 	var b [6]byte
 	_, _ = rand.Read(b[:])

@@ -15,6 +15,7 @@ type Deps struct {
 	Parser     PolicyParser
 	SecSurface SecSurfaceChecker
 	Stack      StackVerifier
+	Lander     LanderVerifier
 	Receipts   ReceiptStore
 	Pusher     GitPusher
 	GitHub     GitHubClient
@@ -152,6 +153,21 @@ func (s *Service) Preflight(ctx context.Context, req PreflightRequest) (releaseg
 				in.StackRan = true
 				in.StackAllVerified = sum.AllVerified
 				in.StackCeilingSHA = sum.CeilingSHA
+			}
+		}
+	}
+
+	if policy.RequireLander {
+		if s.d.Lander == nil {
+			in.LanderErr = "lander verifier is unavailable"
+		} else {
+			sum, lErr := s.d.Lander.CheckBranchLanding(ctx, req.WorkspaceID, branch)
+			if lErr != nil {
+				in.LanderErr = lErr.Error()
+			} else {
+				in.LanderChecked = true
+				in.LanderVerified = sum.Verified
+				in.LanderID = sum.LanderID
 			}
 		}
 	}

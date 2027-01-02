@@ -54,6 +54,18 @@ func (r *memClaimRepo) Get(_ context.Context, wsID, cardID string) (swarm.CardCl
 	return c, ok, nil
 }
 
+func (r *memClaimRepo) ListActive(_ context.Context, wsID string, now time.Time) ([]swarm.CardClaim, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	out := make([]swarm.CardClaim, 0)
+	for _, c := range r.rows {
+		if c.WorkspaceID == wsID && !c.IsExpired(now) {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
 type memLandingRepo struct {
 	mu    sync.Mutex
 	order []string

@@ -35,7 +35,7 @@ curl -sf http://127.0.0.1:6583/healthz && echo "OK"
 | **Explorer** | `/web/explorer` | Hierarchical `Release → Epic → Card → Task` browser |
 | **Codebase** | `/web/codebase` | Architecture graph and DomainMap symbols |
 | **Ontology** | `/web/ontology` | Live ontology graph, rules, invariants, and drift status |
-| **Governance** | `/web/governance` | Scoped API keys, `Author != Judge` stack verify, TSV decision trail, and anti-loop resume |
+| **Governance** | `/web/governance` | Scoped API keys, `Author != Judge` stack verify, TSV decision trail, anti-loop resume, and Org-Chart claims / Lander queue |
 | **Workers & Factories** | `/web/providers` | Native, Grok, Gemini, and CLI provider routing, keyring auth, and status |
 
 ### Workspaces

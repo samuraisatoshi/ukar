@@ -39,6 +39,8 @@ func (h *OrgLanderHandlers) Register(mux *http.ServeMux) {
 	mux.HandleFunc("POST /tools/swarm.land-finish", h.handleLandFinish)
 	mux.HandleFunc("POST /tools/swarm.land-status", h.handleLandStatus)
 	mux.HandleFunc("GET /tools/swarm.land-status", h.handleLandStatus)
+	mux.HandleFunc("POST /tools/swarm.claims-list", h.handleClaimsList)
+	mux.HandleFunc("GET /tools/swarm.claims-list", h.handleClaimsList)
 }
 
 func (h *OrgLanderHandlers) resolveActor(r *http.Request, fallback string) (string, bool) {
@@ -254,6 +256,32 @@ func (h *OrgLanderHandlers) handleLandStatus(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	items, err := h.svc.ListLandings(r.Context(), wsID, target, status)
+	if err != nil {
+		httputil.WriteError(w, orgLanderErrStatus(err), err.Error())
+		return
+	}
+	httputil.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "count": len(items)})
+}
+
+func (h *OrgLanderHandlers) handleClaimsList(w http.ResponseWriter, r *http.Request) {
+	var bodyWS string
+	if r.Method == http.MethodPost {
+		var req struct {
+			WorkspaceID string `json:"workspace_id"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			httputil.WriteError(w, http.StatusBadRequest, "invalid JSON body")
+			return
+		}
+		bodyWS = req.WorkspaceID
+	} else {
+		bodyWS = r.URL.Query().Get("workspace_id")
+	}
+	wsID, ok := resolveLanderWS(w, r, bodyWS)
+	if !ok {
+		return
+	}
+	items, err := h.svc.ListClaims(r.Context(), wsID)
 	if err != nil {
 		httputil.WriteError(w, orgLanderErrStatus(err), err.Error())
 		return

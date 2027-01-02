@@ -38,6 +38,12 @@ All 6 tools live under profile **`ukar-kanban`** (`POST /tools/swarm.*`):
    - `action: "reject"` requires a non-empty `reason` and frees the single-writer slot immediately.
 6. **`swarm.land-status`** `{ workspace_id?, target_branch?, status? }`
    - Lists landing queue entries in chronological order.
+7. **`swarm.claims-list`** `{ workspace_id? }`
+   - Lists active unexpired card claims for a workspace.
+
+Mission Control displays both active claims and the serialized Lander queue under **`/web/governance`**.
+
+Set `require_lander: true` in `.ukar/release-policy.yaml` to require a `verifying` or `landed` Lander entry on the target branch during `release.preflight` / `release.push`.
 
 Pass optional `orgRole` to **`swarm.start`** (`backlog`, `research`, `formalizer`, `executor`, `perf_demon`, `lander`) to stamp `orgRole`, `orgTrack`, and role contract guidance into the worker brief.
 

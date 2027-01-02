@@ -8,6 +8,7 @@ import {
   previewTsvLines,
   resolveScopedWorkspaces,
   shortSha,
+  summarizeLandingGates,
   type ApiKeyRecord,
 } from './governance-model.ts'
 
@@ -73,4 +74,26 @@ test('previewTsvLines limits output and reports truncation', () => {
   assert.equal(preview.lines[0], 'row-0')
   assert.equal(preview.lines[14], 'row-14')
   assert.equal(preview.truncated, true)
+})
+
+test('summarizeLandingGates lists passing flags or pending', () => {
+  assert.equal(
+    summarizeLandingGates({
+      integrated: true,
+      review_pass: true,
+      edges_clean: true,
+      formal_clean: true,
+      measured_benchmark: true,
+    }),
+    'integrated · review · edges · formal · bench',
+  )
+  assert.equal(
+    summarizeLandingGates({
+      integrated: false,
+      review_pass: false,
+      edges_clean: false,
+      formal_clean: false,
+    }),
+    'pending',
+  )
 })

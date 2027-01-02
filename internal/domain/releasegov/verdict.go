@@ -29,6 +29,8 @@ type PreflightReceipt struct {
 	SecSurfaceRef     string        `json:"secsurface_ref,omitempty"`
 	StackVerifyStatus string        `json:"stack_verify_status"`
 	StackCeilingSHA   string        `json:"stack_ceiling_sha,omitempty"`
+	LanderStatus      string        `json:"lander_status,omitempty"`
+	LanderID          string        `json:"lander_id,omitempty"`
 	CommitCount       int           `json:"commit_count"`
 	Findings          []Finding     `json:"findings,omitempty"`
 	CheckedAt         time.Time     `json:"checked_at"`
@@ -55,6 +57,10 @@ type PreflightInput struct {
 	StackAllVerified   bool
 	StackCeilingSHA    string
 	StackErr           string
+	LanderChecked      bool
+	LanderVerified     bool
+	LanderID           string
+	LanderErr          string
 	CommitCount        int
 	Findings           []Finding
 	CheckedAt          time.Time
@@ -144,6 +150,30 @@ func EvaluatePreflight(in PreflightInput) PreflightReceipt {
 		}
 	}
 
+	landerStatus := "skipped"
+	if in.Policy.RequireLander {
+		switch {
+		case in.LanderErr != "":
+			landerStatus = "error"
+			findings = append(findings, Finding{
+				Check:    "lander",
+				Severity: SeverityCritical,
+				Rule:     "lander_unavailable",
+				Message:  in.LanderErr,
+			})
+		case !in.LanderVerified:
+			landerStatus = "fail"
+			findings = append(findings, Finding{
+				Check:    "lander",
+				Severity: SeverityCritical,
+				Rule:     "lander_required",
+				Message:  "target branch has no verifying or landed Lander record",
+			})
+		default:
+			landerStatus = "pass"
+		}
+	}
+
 	verdict := VerdictPass
 	for _, f := range findings {
 		if f.Severity == SeverityCritical || f.Severity == SeverityHigh {
@@ -168,6 +198,8 @@ func EvaluatePreflight(in PreflightInput) PreflightReceipt {
 		SecSurfaceRef:     in.SecSurfaceRef,
 		StackVerifyStatus: stackStatus,
 		StackCeilingSHA:   in.StackCeilingSHA,
+		LanderStatus:      landerStatus,
+		LanderID:          in.LanderID,
 		CommitCount:       in.CommitCount,
 		Findings:          findings,
 		CheckedAt:         in.CheckedAt,

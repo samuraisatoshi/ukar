@@ -41,6 +41,50 @@ func (f fakeStack) Verify(_ context.Context, _, _, _, _ string) (StackVerifySumm
 	return f.sum, f.err
 }
 
+type fakeLander struct{ sum LanderSummary; err error }
+
+func (f fakeLander) CheckBranchLanding(_ context.Context, _, _ string) (LanderSummary, error) {
+	return f.sum, f.err
+}
+
+func TestServicePreflight_RequireLander(t *testing.T) {
+	cleanInsp := GitInspection{Branch: "main", HeadSHA: "deadbeef1234", CleanTree: true}
+	pol := releasegov.DefaultPolicy()
+	pol.RequireLander = true
+
+	// nil LanderVerifier fails closed.
+	svcNil, _ := NewService(Deps{
+		Inspector:  fakeInspector{insp: cleanInsp, found: true},
+		Parser:     fakeParser{p: pol},
+		SecSurface: fakeSec{sum: SecSurfaceSummary{Clean: true}},
+	})
+	if r, err := svcNil.Preflight(context.Background(), PreflightRequest{WorkspaceID: "ukar"}); err != nil || r.Verdict != releasegov.VerdictBlocked || r.LanderStatus != "error" {
+		t.Fatalf("nil lander must fail closed, got %+v err=%v", r, err)
+	}
+
+	// Unverified branch blocks.
+	svcNo, _ := NewService(Deps{
+		Inspector:  fakeInspector{insp: cleanInsp, found: true},
+		Parser:     fakeParser{p: pol},
+		SecSurface: fakeSec{sum: SecSurfaceSummary{Clean: true}},
+		Lander:     fakeLander{sum: LanderSummary{Verified: false}},
+	})
+	if r, err := svcNo.Preflight(context.Background(), PreflightRequest{WorkspaceID: "ukar"}); err != nil || r.Verdict != releasegov.VerdictBlocked || r.LanderStatus != "fail" {
+		t.Fatalf("unverified lander must block, got %+v err=%v", r, err)
+	}
+
+	// Verified branch passes.
+	svcOK, _ := NewService(Deps{
+		Inspector:  fakeInspector{insp: cleanInsp, found: true},
+		Parser:     fakeParser{p: pol},
+		SecSurface: fakeSec{sum: SecSurfaceSummary{Clean: true}},
+		Lander:     fakeLander{sum: LanderSummary{Verified: true, LanderID: "lander-1", LandingID: "LND-1"}},
+	})
+	if r, err := svcOK.Preflight(context.Background(), PreflightRequest{WorkspaceID: "ukar"}); err != nil || r.Verdict != releasegov.VerdictPass || r.LanderStatus != "pass" || r.LanderID != "lander-1" {
+		t.Fatalf("verified lander must pass, got %+v err=%v", r, err)
+	}
+}
+
 type memReceipts struct{ saved int }
 
 func (m *memReceipts) Save(_ releasegov.PreflightReceipt) { m.saved++ }

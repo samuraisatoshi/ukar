@@ -35,14 +35,17 @@ func registerReleaseGov(deps coreDeps, mux *http.ServeMux, secSvc *secsurfaceapp
 		secChecker = secSurfaceAdapter{svc: secSvc}
 	}
 	var stackVerifier releasegovapp.StackVerifier
+	var landerVerifier releasegovapp.LanderVerifier
 	if deps.pool != nil {
 		stackVerifier = stackVerdictAdapter{svc: kbapp.NewStackVerdictService(postgres.NewPgStackVerdictRepo(deps.pool), nil)}
+		landerVerifier = landerVerifierAdapter{repo: postgres.NewPgOrgLanderRepo(deps.pool)}
 	}
 	svc, err := releasegovapp.NewService(releasegovapp.Deps{
 		Inspector:  releasegovinfra.NewGitInspector(resolveRoot),
 		Parser:     releasegovinfra.YAMLPolicyParser{},
 		SecSurface: secChecker,
 		Stack:      stackVerifier,
+		Lander:     landerVerifier,
 		Receipts:   receipts,
 		Pusher:     releasegovinfra.GitPusher{},
 		GitHub:     releasegovinfra.GHClient{},
@@ -101,4 +104,23 @@ func (a stackVerdictAdapter) Verify(ctx context.Context, workspaceID, repoRoot, 
 		CeilingSHA:      ev.CeilingSHA,
 		UnverifiedCount: ev.TotalCommits - ev.VerifiedContiguous,
 	}, nil
+}
+
+type landerVerifierAdapter struct{ repo *postgres.PgOrgLanderRepo }
+
+func (a landerVerifierAdapter) CheckBranchLanding(ctx context.Context, workspaceID, targetBranch string) (releasegovapp.LanderSummary, error) {
+	items, err := a.repo.List(ctx, workspaceID, targetBranch, "")
+	if err != nil {
+		return releasegovapp.LanderSummary{}, err
+	}
+	for _, it := range items {
+		if (it.Status == "verifying" || it.Status == "landed") && strings.TrimSpace(it.LanderID) != "" {
+			return releasegovapp.LanderSummary{
+				Verified:  true,
+				LanderID:  it.LanderID,
+				LandingID: it.ID,
+			}, nil
+		}
+	}
+	return releasegovapp.LanderSummary{Verified: false}, nil
 }

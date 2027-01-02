@@ -113,6 +113,7 @@ type ClaimRepository interface {
 	Claim(ctx context.Context, claim CardClaim, now time.Time) (CardClaim, error)
 	Release(ctx context.Context, wsID, cardID, actor string, force bool) error
 	Get(ctx context.Context, wsID, cardID string) (CardClaim, bool, error)
+	ListActive(ctx context.Context, wsID string, now time.Time) ([]CardClaim, error)
 }
 
 // LandingQueueRepository persists the serialized landing queue with a single-writer verifying lock.

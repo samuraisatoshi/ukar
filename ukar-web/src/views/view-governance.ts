@@ -1,6 +1,7 @@
 import { LitElement, html, css, type TemplateResult } from 'lit'
 import { customElement, state } from 'lit/decorators.js'
 import { sharedStyles } from '../styles/shared'
+import '../components/kb-lander-panel'
 import {
   ApiError,
   GovernanceAPI,
@@ -720,6 +721,7 @@ export class ViewGovernance extends LitElement {
         ${this._renderStackVerifyPanel()}
         ${this._renderDecisionTrailPanel()}
         ${this._renderAntiLoopPanel()}
+        <kb-lander-panel .workspaceId=${this._workspaceId}></kb-lander-panel>
       </div>
     `
   }
