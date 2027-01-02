@@ -1,6 +1,6 @@
 # Roadmap
 
-Current release: **Ukar v1.22.1 — Multi-Protocol AI Providers, BYO Remote PostgreSQL, and Optional MANS Sidecar** (`v1.22.1`).
+Current release: **Ukar v1.24.3 — DDR Review Policy, Trace-First Spec Conformance, Conda & Zero-Clone Packaging, and Dynamic macOS pgvector** (`v1.24.3`).
 
 ## Epics
 
@@ -36,7 +36,11 @@ Current release: **Ukar v1.22.1 — Multi-Protocol AI Providers, BYO Remote Post
 | **EP-WS-PORTABILITY-01** | `v1.19` | Portable workspace export and zero-extract NFSv3 import via Tipiti | ✅ done — `.tipiti` streaming export, pure-Go NFSv3 client, LLM-agent install guide, fresh-DB Issue #17 fixes (`v1.19.3`). |
 | **EP-REMOTE-DB-01** | `v1.21` | BYO remote PostgreSQL (Neon, Supabase, Aiven, Railway, Custom), host path bindings, and Split DB | ✅ done — Shipped in `v1.21.0`; Gemini `gemini-embedding-001` fix in `v1.21.1`. |
 | **EP-MANS-SIDECAR-EVAL-01** | `v1.22` | Optional MANS episodic memory sidecar (`mans.ukar.memory.v1`) | ✅ done — Boot recall + bounded FIFO async hooks shipped in `v1.22.0`; `RetryInfo` backoff and `422` parity in `v1.22.1`. |
-| **EP-ORG-CHART-LANDER-01** | `v1.23` | Org-Chart swarm roles (Researcher, EM, Perf Demon, Lander), claim-first gate, and single-writer `main` landing | 🗓️ planned — Formalizes Strategy vs. Delivery tracks, claim-first gating, and serialized single-writer Lander onto `main`. |
+| **EP-MANS-SWARM-MEMORY-01** | `v1.23` | MANS contract fixes, compaction re-anchor, and collective swarm memory; ontology edge retargeting and unlink | ✅ done — Shipped in `v1.23.0` and `v1.23.1`. |
+| **EP-DECISION-REVIEW-01** | `v1.24` | DDR review lifecycle and PostgreSQL review policy (Issue `#36`) | ✅ done — `proposed → approved → live → superseded\|rejected`, TOCTOU hash guard, ontology and MANS terminal hooks. |
+| **EP-FORMAL-PROPTEST-01** | `v1.24` | Trace-validation-first spec conformance (Issue `#35`) | ✅ done — `formal-spec.proptest-scaffold`, `conformance-verify`, SHA-256 attestation. |
+| **EP-DIST-CONDA-UX-01** | `v1.24.0–v1.24.3` | Zero-clone Homebrew/Conda packaging, functional docs, Mission Control, `brew trust`, no-harness-install, and dynamic macOS `pgvector` | ✅ done — Shipped across `v1.24.0–v1.24.3` (`prefix.dev/samuraisatoshi/tap`, `embed_hash` decoupling, `resolveMacServerFormula`). |
+| **EP-ORG-CHART-LANDER-01** | `v1.25` | Org-Chart swarm roles (Researcher, EM, Perf Demon, Lander), claim-first gate, and single-writer `main` landing | 🗓️ next — Formalizes Strategy vs. Delivery tracks, claim-first gating, and serialized single-writer Lander onto `main`. |
 
 ## Foundation Phases (`v1.0`) ✅
 
