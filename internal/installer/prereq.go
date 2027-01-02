@@ -21,24 +21,6 @@ var requiredTools = []struct {
 		hint: "https://git-scm.com",
 	},
 	{
-		name: "Claude Code CLI",
-		cmd:  "claude",
-		version: func() string {
-			v, _ := commandOutput("claude", "--version")
-			return v
-		},
-		hint: "npm install -g @anthropic-ai/claude-code",
-	},
-	{
-		name: "opencode CLI",
-		cmd:  "opencode",
-		version: func() string {
-			v, _ := commandOutput("opencode", "--version")
-			return v
-		},
-		hint: "npm install -g opencode-ai",
-	},
-	{
 		name: "Node.js",
 		cmd:  "node",
 		version: func() string {
@@ -90,6 +72,8 @@ var requiredTools = []struct {
 	},
 }
 
+var harnessBinaries = []string{"claude", "opencode", "agy", "codex", "cursor", "grok"}
+
 func CheckPrereqs() (PrereqSummary, error) {
 	summary := PrereqSummary{AllGood: true}
 
@@ -109,6 +93,23 @@ func CheckPrereqs() (PrereqSummary, error) {
 		}
 		summary.Items = append(summary.Items, item)
 	}
+
+	// Informational only: AI coding harnesses are user prerequisites, never installed by Ukar.
+	var detected []string
+	for _, bin := range harnessBinaries {
+		if commandExists(bin) {
+			detected = append(detected, bin)
+		}
+	}
+	harnessInfo := "none — install your preferred AI coding harness separately before connecting MCP"
+	if len(detected) > 0 {
+		harnessInfo = strings.Join(detected, ", ")
+	}
+	summary.Items = append(summary.Items, PrereqItem{
+		Name:      "Harnesses detected",
+		Available: true,
+		Version:   harnessInfo,
+	})
 
 	return summary, nil
 }

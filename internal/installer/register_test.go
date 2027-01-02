@@ -272,14 +272,20 @@ func TestBuildPlanPreselectsOnlyMissingNonOptional(t *testing.T) {
 	if !byKey[DepService].Selected {
 		t.Fatalf("%s está ausente e deveria vir pré-selecionado por padrão", DepService)
 	}
-	// The full plan must cover every runtime dependency, including the CLIs.
-	for _, required := range []DepKey{DepGit, DepClaudeCLI, DepOpencodeCLI, DepNode, DepPostgres, DepOllama, DepModels} {
+	// The full plan covers runtime dependencies and NEVER installs AI coding harnesses.
+	for _, required := range []DepKey{DepGit, DepNode, DepPostgres, DepOllama, DepModels} {
 		if _, ok := byKey[required]; !ok {
 			t.Fatalf("plano não cobre dependência %s", required)
 		}
 	}
-	if byKey[DepClaudeCLI].Selected != true || byKey[DepGit].Selected != true {
-		t.Fatalf("git e claude-cli ausentes deveriam vir pré-selecionados")
+	for _, d := range plan {
+		low := strings.ToLower(d.Name)
+		if d.Key == "claude-cli" || d.Key == "opencode-cli" || strings.Contains(low, "claude") || strings.Contains(low, "opencode") {
+			t.Fatalf("BuildPlan must never install AI coding harness %q (%s)", d.Name, d.Key)
+		}
+	}
+	if byKey[DepGit].Selected != true {
+		t.Fatalf("git ausente deveria vir pré-selecionado")
 	}
 }
 
@@ -324,22 +330,24 @@ func TestFilterByCLITarget(t *testing.T) {
 		return false
 	}
 
-	claudeOnly := FilterByCLITarget(append([]Dependency(nil), plan...), "claude")
-	if !has(claudeOnly, DepClaudeCLI) || has(claudeOnly, DepOpencodeCLI) {
-		t.Fatalf("target claude: esperava só o CLI do Claude Code")
+	for _, target := range []string{"claude", "both", "all"} {
+		filtered := FilterByCLITarget(append([]Dependency(nil), plan...), target)
+		if has(filtered, "claude-cli") || has(filtered, "opencode-cli") {
+			t.Fatalf("target %s: must never include harness CLI installs", target)
+		}
+		if DetectOS() != OSWindows && !has(filtered, DepJq) {
+			t.Fatalf("target %s: expected jq (Claude statusline)", target)
+		}
 	}
 
-	opencodeOnly := FilterByCLITarget(append([]Dependency(nil), plan...), "opencode")
-	if has(opencodeOnly, DepClaudeCLI) || !has(opencodeOnly, DepOpencodeCLI) {
-		t.Fatalf("target opencode: esperava só o CLI do opencode")
-	}
-	if has(opencodeOnly, DepJq) {
-		t.Fatalf("target opencode: jq (statusline do Claude) não deveria aparecer")
-	}
-
-	both := FilterByCLITarget(append([]Dependency(nil), plan...), "both")
-	if !has(both, DepClaudeCLI) || !has(both, DepOpencodeCLI) {
-		t.Fatalf("target both: esperava os dois CLIs")
+	for _, target := range []string{"opencode", "cursor"} {
+		filtered := FilterByCLITarget(append([]Dependency(nil), plan...), target)
+		if has(filtered, "claude-cli") || has(filtered, "opencode-cli") {
+			t.Fatalf("target %s: must never include harness CLI installs", target)
+		}
+		if has(filtered, DepJq) {
+			t.Fatalf("target %s: jq (Claude statusline) should be removed", target)
+		}
 	}
 
 	// Empty target defaults to claude (flag default).

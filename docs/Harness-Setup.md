@@ -2,6 +2,8 @@
 
 This guide shows how to connect **Ukar** to every supported AI coding harness, when to configure MCP **globally** versus **per project**, and how to prevent cross-workspace leaks.
 
+> **Prerequisite:** Install your chosen AI coding harness (`claude`, `opencode`, `agy`, `codex`, `cursor`, or `grok`) yourself first. Ukar never installs harnesses — it only registers MCP servers, hooks, and skills into harnesses you already have.
+
 ---
 
 ## Automatic Setup (Recommended)
