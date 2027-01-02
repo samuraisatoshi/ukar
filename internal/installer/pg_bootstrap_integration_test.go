@@ -97,7 +97,7 @@ func TestIntegration_PlainPostgresFailsTheProbeAndNothingIsCreated(t *testing.T)
 	}
 
 	mac := probeServerPgvector(ExecRunner{}, target, macPlatform)
-	if mac == nil || !strings.Contains(mac.Error(), "brew install postgresql@17 pgvector") {
+	if mac == nil || !strings.Contains(mac.Error(), "brew install postgresql@18 pgvector") {
 		t.Fatalf("the same server on a macOS platform must print the brew fix, got: %v", mac)
 	}
 }

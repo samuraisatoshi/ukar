@@ -168,3 +168,39 @@ func TestRunMigrationsStatus_UsesTheSharedDSNOnlyForTheCall(t *testing.T) {
 		t.Fatalf("UKAR_PG_DSN after status = %q, want the prior value restored", got)
 	}
 }
+
+func TestCheckMigrationHealth_PreservesMultilinePgxError(t *testing.T) {
+	dir := stubMigrateUKARDir(t)
+	r := &fakeRunner{
+		runErr: errors.New("failed to connect to `user=ukar database=ukar`:\n  127.0.0.1:5432: dial error: connection refused\n  extra line"),
+	}
+	_, problem := checkMigrationHealth(Config{UKARDir: dir}, r)
+	if !strings.Contains(problem, "connection refused") {
+		t.Fatalf("problem truncated pgx cause: %q", problem)
+	}
+}
+
+func TestCheckMigrationHealth_HonorsBYORemoteAndSkipLocal(t *testing.T) {
+	dir := stubMigrateUKARDir(t)
+	var seenDSN string
+	r := &fakeRunner{
+		runOut: "version=174 dirty=false latest=174 known=true",
+		onRun: func(string, []string) {
+			seenDSN = os.Getenv("UKAR_PG_DSN")
+		},
+	}
+	const remoteDSN = "postgres://remote:secret@db.example:5432/ukar?sslmode=require"
+	ok, problem := checkMigrationHealth(Config{UKARDir: dir, RemotePGDSN: remoteDSN, SkipLocalPostgres: true}, r)
+	if problem != "" || ok == "" {
+		t.Fatalf("expected healthy remote check, got ok=%q problem=%q", ok, problem)
+	}
+	if seenDSN != remoteDSN {
+		t.Fatalf("checkMigrationHealth used DSN %q, want %q", seenDSN, remoteDSN)
+	}
+
+	rSkip := &fakeRunner{}
+	ok, problem = checkMigrationHealth(Config{UKARDir: dir, SkipLocalPostgres: true}, rSkip)
+	if problem != "" || ok == "" || len(rSkip.runs) != 0 {
+		t.Fatalf("SkipLocalPostgres without DSN should skip local probe; ok=%q problem=%q runs=%v", ok, problem, rSkip.runs)
+	}
+}

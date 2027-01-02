@@ -42,7 +42,7 @@ var requiredTools = []struct {
 			}
 			return ""
 		},
-		hint: "brew install postgresql@17 pgvector (macOS) / apt-get install postgresql (Linux)",
+		hint: "brew install postgresql@18 pgvector (macOS) / apt-get install postgresql (Linux)",
 	},
 	{
 		name: "Ollama",

@@ -1,19 +1,22 @@
 package installer
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/samuraisatoshi/ukar/internal/installer/i18n"
 )
 
-// macServerFormula is the Homebrew server the installer provisions: pgvector's bottle supports only postgresql@17 and @18.
-const macServerFormula = "postgresql@17"
+// macDefaultServerFormula is the fallback Homebrew server when pgvector metadata cannot be read.
+const macDefaultServerFormula = "postgresql@18"
 
 // macClientMajors lists the majors whose Homebrew client may be reused, newest first.
-var macClientMajors = []int{17, 18, 16, 15, 14, 13}
+var macClientMajors = []int{19, 18, 17, 16, 15, 14, 13}
 
 // Test seams: how many readiness checks to make and how long to wait between them.
 var (
@@ -24,6 +27,52 @@ var (
 // brewPrefix resolves `brew --prefix <formula>`. A package-level var so tests can stub it past the Runner seam.
 var brewPrefix = func(formula string) (string, error) {
 	return commandOutput("brew", "--prefix", formula)
+}
+
+// brewPgvectorInfoJSON returns `brew info --json=v2 pgvector`. A package-level var so tests stay offline.
+var brewPgvectorInfoJSON = func() (string, error) {
+	return commandOutput("brew", "info", "--json=v2", "pgvector")
+}
+
+// resolveMacServerFormula inspects Homebrew's pgvector metadata and picks the lowest supported postgresql@<N> (>= 16).
+// Falls back to macDefaultServerFormula on any error or empty match.
+func resolveMacServerFormula() string {
+	raw, err := brewPgvectorInfoJSON()
+	if err != nil || strings.TrimSpace(raw) == "" {
+		return macDefaultServerFormula
+	}
+	var doc struct {
+		Formulae []struct {
+			Dependencies      []string `json:"dependencies"`
+			BuildDependencies []string `json:"build_dependencies"`
+		} `json:"formulae"`
+	}
+	if err := json.Unmarshal([]byte(raw), &doc); err != nil || len(doc.Formulae) == 0 {
+		return macDefaultServerFormula
+	}
+	pick := func(deps []string) int {
+		best := 0
+		for _, dep := range deps {
+			if !strings.HasPrefix(dep, "postgresql@") {
+				continue
+			}
+			major, err := strconv.Atoi(strings.TrimPrefix(dep, "postgresql@"))
+			if err != nil || major < 16 {
+				continue
+			}
+			if best == 0 || major < best {
+				best = major
+			}
+		}
+		return best
+	}
+	if best := pick(doc.Formulae[0].Dependencies); best > 0 {
+		return fmt.Sprintf("postgresql@%d", best)
+	}
+	if best := pick(doc.Formulae[0].BuildDependencies); best > 0 {
+		return fmt.Sprintf("postgresql@%d", best)
+	}
+	return macDefaultServerFormula
 }
 
 // prepareServer makes a PostgreSQL server available for this OS and returns the target the bootstrap should use.
@@ -87,7 +136,7 @@ func macClientBinDir(r Runner) (string, bool) {
 }
 
 // prepareMacServer reuses a listening server that already has pgvector, refuses to install beside one that lacks it,
-// and otherwise installs and starts postgresql@17 with pgvector.
+// and otherwise installs and starts a postgresql major supported by Homebrew pgvector.
 func prepareMacServer(r Runner, pm PkgManager, p pgPlatform) (PgTarget, []string, error) {
 	target := PgTarget{Host: pgDefaultHost, Port: pgDefaultPort}
 	if bin, ok := macClientBinDir(r); ok {
@@ -124,20 +173,21 @@ func installMacServer(r Runner, pm PkgManager, target PgTarget) (PgTarget, []str
 	if pm != PkgBrew {
 		return target, nil, errors.New(i18n.T(i18n.KeyNoPkgManagerAvailable))
 	}
-	if _, err := r.Run("brew", "install", macServerFormula, "pgvector"); err != nil {
+	formula := resolveMacServerFormula()
+	if _, err := r.Run("brew", "install", formula, "pgvector"); err != nil {
 		return target, nil, fmt.Errorf(i18n.T(i18n.KeyPgInstallErrTemplate), err)
 	}
-	prefix, err := brewPrefix(macServerFormula)
+	prefix, err := brewPrefix(formula)
 	if err != nil {
-		return target, nil, fmt.Errorf(i18n.T(i18n.KeyBrewPrefixErrTemplate), macServerFormula, err)
+		return target, nil, fmt.Errorf(i18n.T(i18n.KeyBrewPrefixErrTemplate), formula, err)
 	}
 	if prefix == "" {
-		return target, nil, fmt.Errorf(i18n.T(i18n.KeyBrewPrefixEmptyTemplate), macServerFormula)
+		return target, nil, fmt.Errorf(i18n.T(i18n.KeyBrewPrefixEmptyTemplate), formula)
 	}
 	target.BinDir = filepath.Join(prefix, "bin")
 
-	if _, err := r.Run("brew", "services", "start", macServerFormula); err != nil {
-		return target, nil, fmt.Errorf(i18n.T(i18n.KeyPgServicesStartErrTemplate), macServerFormula, err)
+	if _, err := r.Run("brew", "services", "start", formula); err != nil {
+		return target, nil, fmt.Errorf(i18n.T(i18n.KeyPgServicesStartErrTemplate), formula, err)
 	}
 	if err := target.waitReady(r); err != nil {
 		return target, nil, err

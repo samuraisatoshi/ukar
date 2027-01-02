@@ -101,6 +101,15 @@ func (s MigrationState) CurrentLabel() string {
 // checkMigrationHealth runs the read-only status probe; it returns the verify line when healthy,
 // otherwise the problem that must fail verification (including a probe that could not run).
 func checkMigrationHealth(cfg Config, r Runner) (ok, problem string) {
+	if dsn := strings.TrimSpace(cfg.RemotePGDirectDSN); dsn != "" {
+		return checkMigrationHealthDSN(cfg, r, dsn)
+	}
+	if dsn := strings.TrimSpace(cfg.RemotePGDSN); dsn != "" {
+		return checkMigrationHealthDSN(cfg, r, dsn)
+	}
+	if cfg.SkipLocalPostgres || (cfg.DBProvider != "" && cfg.DBProvider != "local") {
+		return i18n.T(i18n.KeyPgOK), ""
+	}
 	return checkMigrationHealthDSN(cfg, r, defaultPgDSN)
 }
 
@@ -108,11 +117,11 @@ func checkMigrationHealthDSN(cfg Config, r Runner, dsn string) (ok, problem stri
 	prefix := i18n.T(i18n.KeyPgFatalPrefix)
 	out, err := runMigrationsStatusDSN(cfg, r, dsn)
 	if err != nil {
-		return "", prefix + redactPasswords(firstLine(err.Error()))
+		return "", prefix + redactPasswords(compactError(err.Error()))
 	}
 	state, err := ParseMigrationStatus(out)
 	if err != nil {
-		return "", prefix + firstLine(err.Error())
+		return "", prefix + compactError(err.Error())
 	}
 	switch state.Health() {
 	case MigrationDirty:
@@ -123,4 +132,23 @@ func checkMigrationHealthDSN(cfg Config, r Runner, dsn string) (ok, problem stri
 		return "", prefix + fmt.Sprintf(i18n.T(i18n.KeyPgMigrationBehindWarnTemplate), state.CurrentLabel(), state.Latest)
 	}
 	return i18n.T(i18n.KeyPgOK), ""
+}
+
+// compactError joins up to 3 non-empty trimmed lines so multi-line pgx errors keep their dial/auth cause.
+func compactError(s string) string {
+	var parts []string
+	for _, line := range strings.Split(s, "\n") {
+		trimmed := strings.TrimSpace(line)
+		if trimmed == "" {
+			continue
+		}
+		parts = append(parts, trimmed)
+		if len(parts) == 3 {
+			break
+		}
+	}
+	if len(parts) == 0 {
+		return strings.TrimSpace(s)
+	}
+	return strings.Join(parts, " — ")
 }

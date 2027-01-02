@@ -71,7 +71,7 @@ func TestBootstrapDatabase_MissingPgvectorStopsBeforeAnyWriteWithAnActionableMes
 		platform pgPlatform
 		want     []string
 	}{
-		{"macOS", macPlatform, []string{"brew install postgresql@17 pgvector", "brew services start postgresql@17"}},
+		{"macOS", macPlatform, []string{"brew install postgresql@18 pgvector", "brew services start postgresql@18"}},
 		{"debian", pgPlatform{OS: OSLinux, PM: PkgApt}, []string{"sudo apt install postgresql-16-pgvector"}},
 		{"fedora", pgPlatform{OS: OSLinux, PM: PkgDnf}, []string{"sudo dnf install pgvector_16"}},
 		{"arch", pgPlatform{OS: OSLinux, PM: PkgPacman}, []string{"sudo pacman -S pgvector"}},
