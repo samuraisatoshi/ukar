@@ -105,8 +105,8 @@ func TestResourcesTemplatesPromptsAndBudget(t *testing.T) {
 	if len(cat.ResourceTemplates) < 2 {
 		t.Fatalf("resource_templates = %d, want >= 2", len(cat.ResourceTemplates))
 	}
-	if len(cat.Prompts) != 8 {
-		t.Fatalf("prompts = %d, want 8", len(cat.Prompts))
+	if len(cat.Prompts) != 10 {
+		t.Fatalf("prompts = %d, want 10", len(cat.Prompts))
 	}
 }
 

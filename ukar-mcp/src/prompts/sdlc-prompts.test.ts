@@ -53,7 +53,17 @@ describe("front-door instructions and SDLC prompts (CD-SWARM-04)", () => {
     });
     const prompts = spyPrompts({ callTool } as unknown as CoreClient);
     expect([...prompts.keys()]).toEqual([...SDLC_PROMPT_NAMES]);
-    expect(prompts.size).toBe(8);
+    expect(prompts.size).toBe(10);
+
+    const frameRes = await prompts.get("ukar-frame")!({ workspace_id: "ukar-mcp-go" });
+    const frameText = frameRes.messages[0].content.type === "text" ? frameRes.messages[0].content.text : "";
+    expect(frameText).toContain("ukar-frame");
+    expect(frameText).toContain("kanban_card-create");
+
+    const unslopRes = await prompts.get("ukar-unslop")!({ card_id: "CD-1", workspace_id: "ukar-mcp-go" });
+    const unslopText = unslopRes.messages[0].content.type === "text" ? unslopRes.messages[0].content.text : "";
+    expect(unslopText).toContain("ukar-unslop");
+    expect(unslopText).toContain("540 lines");
 
     const res = await prompts.get("ukar-bugfix")!({
       card_id: "CD-SWARM-04",

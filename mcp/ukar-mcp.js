@@ -48239,6 +48239,32 @@ var PROMPT_SPECS = [
       "Finish the session via context_session-finish so episodic memory consolidates.",
       "Label every claim as measured, inferred, or guess."
     ]
+  },
+  {
+    name: "ukar-frame",
+    title: "UKAR Frame Problem",
+    description: "Sharpen problem intent, domain vocabulary, and non-goals before creating or grooming a Kanban card.",
+    playbookType: "feature",
+    requireCard: false,
+    steps: [
+      "Restate the user intent, domain vocabulary, and non-goals before creating a Kanban card.",
+      "Search existing code and decisions with workspace_kb-search, ontology_brief, and domainmap_rag-search.",
+      "Identify affected bounded contexts, invariants, and whether a Spock spec is required.",
+      "Convert the framed scope into a card via kanban_card-create and follow ukar-groom."
+    ]
+  },
+  {
+    name: "ukar-unslop",
+    title: "UKAR Pre-Review Unslop",
+    description: "Clean the diff, check file size and boundary limits, and confirm measured proof before moving a card to review.",
+    playbookType: "refactoring",
+    requireCard: true,
+    steps: [
+      "Inspect the full diff and remove dead code, redundant comments, and speculative fallbacks.",
+      "Verify every touched Go file is at most 540 lines and respects hexagonal boundaries via archtest.",
+      "Confirm every claim carries measured test or build proof and mark criteria with kanban_card-criteria-meet.",
+      "Move the card to review only after clean tests and follow ukar-review-gate."
+    ]
   }
 ];
 async function fetchNextStepSummary(client, cardId, workspaceId) {

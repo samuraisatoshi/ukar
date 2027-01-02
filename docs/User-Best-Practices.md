@@ -98,3 +98,4 @@ You can write requests in **English, Portuguese, or any language your LLM unders
 - [Agent-Swarms-Guide.md](Agent-Swarms-Guide.md) — Running swarms across headless CLIs, Grok Bots, Ollama, and cloud APIs
 - [Dev-Best-Practices.md](Dev-Best-Practices.md) — Guardrail rules enforced inside Ukar-governed repositories
 - [Oracle.md](Oracle.md) — How Ukar resolves natural-language requests to tool guides
+- [oracle-guides/entry-exit-skills.md](oracle-guides/entry-exit-skills.md) — Lightweight `ukar-frame` (pre-grooming) and `ukar-unslop` (pre-review) prompts

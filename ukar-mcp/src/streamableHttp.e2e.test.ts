@@ -88,7 +88,7 @@ describe("Streamable HTTP MCP end-to-end (CD-MCP-05)", () => {
       expect(tpls.resourceTemplates.length).toBe(4);
 
       const prompts = await client.listPrompts();
-      expect(prompts.prompts.length).toBe(8);
+      expect(prompts.prompts.length).toBe(10);
 
       const startPrompt = await client.getPrompt({
         name: "ukar-start-card",
