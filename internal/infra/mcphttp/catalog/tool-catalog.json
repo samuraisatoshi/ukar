@@ -1821,8 +1821,14 @@
       "sidetask-create",
       "sidetask-get",
       "sidetask-list",
+      "swarm.claim",
       "swarm.complete",
       "swarm.fail",
+      "swarm.land-claim",
+      "swarm.land-finish",
+      "swarm.land-status",
+      "swarm.land-submit",
+      "swarm.release",
       "swarm.run-seal",
       "swarm.run-status",
       "swarm.run-teardown",
@@ -20372,6 +20378,53 @@
       },
       "name": "squad.status"
     },
+    "swarm.claim": {
+      "description": "Claim exclusive ownership of a card before editing code. Fails with HTTP 409 if another actor holds an active claim.",
+      "dispatch": {
+        "endpoint": "swarm.claim",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "description": "Claiming actor or worker identifier",
+            "type": "string"
+          },
+          "card_id": {
+            "description": "Kanban card identifier",
+            "type": "string"
+          },
+          "org_role": {
+            "description": "Org-chart role (default executor)",
+            "enum": [
+              "backlog",
+              "research",
+              "formalizer",
+              "executor",
+              "perf_demon",
+              "lander"
+            ],
+            "type": "string"
+          },
+          "ttl_minutes": {
+            "description": "Claim TTL in minutes (default 30, max 1440)",
+            "exclusiveMinimum": 0,
+            "maximum": 1440,
+            "type": "integer"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarm.claim"
+    },
     "swarm.complete": {
       "description": "Mark a swarm worker as completed. runId must match the one passed to swarm.start for this worker.",
       "dispatch": {
@@ -20427,6 +20480,244 @@
         "type": "object"
       },
       "name": "swarm.fail"
+    },
+    "swarm.land-claim": {
+      "description": "Acquire the oldest queued landing under the single-writer verifying lock. Only the lander role is permitted.",
+      "dispatch": {
+        "endpoint": "swarm.land-claim",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor_role": {
+            "description": "Caller org role (must be lander)",
+            "enum": [
+              "backlog",
+              "research",
+              "formalizer",
+              "executor",
+              "perf_demon",
+              "lander"
+            ],
+            "type": "string"
+          },
+          "lander_id": {
+            "description": "Lander worker identifier",
+            "type": "string"
+          },
+          "target_branch": {
+            "description": "Target branch (default main)",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "actor_role"
+        ],
+        "type": "object"
+      },
+      "name": "swarm.land-claim"
+    },
+    "swarm.land-finish": {
+      "description": "Mark a verifying landing as landed or rejected. Landing fails closed unless all gates pass and perf_demon includes measured_benchmark=true.",
+      "dispatch": {
+        "endpoint": "swarm.land-finish",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "description": "land or reject",
+            "enum": [
+              "land",
+              "reject"
+            ],
+            "type": "string"
+          },
+          "actor_role": {
+            "description": "Caller org role (must be lander)",
+            "enum": [
+              "backlog",
+              "research",
+              "formalizer",
+              "executor",
+              "perf_demon",
+              "lander"
+            ],
+            "type": "string"
+          },
+          "gates": {
+            "additionalProperties": false,
+            "description": "Automated gate verification summary",
+            "properties": {
+              "edges_clean": {
+                "type": "boolean"
+              },
+              "evidence_ref": {
+                "type": "string"
+              },
+              "formal_clean": {
+                "type": "boolean"
+              },
+              "integrated": {
+                "type": "boolean"
+              },
+              "measured_benchmark": {
+                "type": "boolean"
+              },
+              "review_pass": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "integrated",
+              "review_pass",
+              "edges_clean",
+              "formal_clean"
+            ],
+            "type": "object"
+          },
+          "lander_id": {
+            "description": "Lander worker identifier",
+            "type": "string"
+          },
+          "landing_id": {
+            "description": "Landing queue request identifier",
+            "type": "string"
+          },
+          "reason": {
+            "description": "Mandatory rationale when action=reject",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "landing_id",
+          "actor_role",
+          "action"
+        ],
+        "type": "object"
+      },
+      "name": "swarm.land-finish"
+    },
+    "swarm.land-status": {
+      "description": "List landing queue requests for a workspace with optional target_branch and status filters.",
+      "dispatch": {
+        "endpoint": "swarm.land-status",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "status": {
+            "description": "Filter by landing status",
+            "enum": [
+              "queued",
+              "verifying",
+              "landed",
+              "rejected"
+            ],
+            "type": "string"
+          },
+          "target_branch": {
+            "description": "Filter by target branch",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "name": "swarm.land-status"
+    },
+    "swarm.land-submit": {
+      "description": "Queue a card branch for serialized landing onto main by the Lander role.",
+      "dispatch": {
+        "endpoint": "swarm.land-submit",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "card_id": {
+            "description": "Kanban card identifier",
+            "type": "string"
+          },
+          "claimed_role": {
+            "description": "Role that produced the branch",
+            "enum": [
+              "backlog",
+              "research",
+              "formalizer",
+              "executor",
+              "perf_demon",
+              "lander"
+            ],
+            "type": "string"
+          },
+          "requested_by": {
+            "description": "Requesting actor identifier",
+            "type": "string"
+          },
+          "source_branch": {
+            "description": "Feature branch to land",
+            "type": "string"
+          },
+          "target_branch": {
+            "description": "Target branch (default main)",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id",
+          "source_branch"
+        ],
+        "type": "object"
+      },
+      "name": "swarm.land-submit"
+    },
+    "swarm.release": {
+      "description": "Release a card claim. Non-admin actors may only release their own claim.",
+      "dispatch": {
+        "endpoint": "swarm.release",
+        "kind": "post"
+      },
+      "input_schema": {
+        "additionalProperties": false,
+        "properties": {
+          "actor": {
+            "description": "Actor identifier",
+            "type": "string"
+          },
+          "card_id": {
+            "description": "Kanban card identifier",
+            "type": "string"
+          },
+          "workspace_id": {
+            "description": "Target workspace identifier",
+            "type": "string"
+          }
+        },
+        "required": [
+          "card_id"
+        ],
+        "type": "object"
+      },
+      "name": "swarm.release"
     },
     "swarm.run-seal": {
       "description": "Declare that runId's worker roster is final — no more swarm.start calls will be issued for this run. Required before the run can ever be detected as complete (CD-SWARM-RUN-AGGREGATE). Call this once after you start the LAST worker of a run. Otherwise the run appears complete as soon as its first worker finishes. Idempotent.",
@@ -20507,6 +20798,17 @@
           },
           "model": {
             "pattern": "^[^/\\s]+\\/\\S+$",
+            "type": "string"
+          },
+          "orgRole": {
+            "enum": [
+              "backlog",
+              "research",
+              "formalizer",
+              "executor",
+              "perf_demon",
+              "lander"
+            ],
             "type": "string"
           },
           "pool": {

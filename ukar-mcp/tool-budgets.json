@@ -2350,11 +2350,35 @@
       "class": "get",
       "tokens": 300
     },
+    "swarm_claim": {
+      "class": "other",
+      "tokens": 1500
+    },
     "swarm_complete": {
       "class": "other",
       "tokens": 1500
     },
     "swarm_fail": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "swarm_land-claim": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "swarm_land-finish": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "swarm_land-status": {
+      "class": "get",
+      "tokens": 300
+    },
+    "swarm_land-submit": {
+      "class": "other",
+      "tokens": 1500
+    },
+    "swarm_release": {
       "class": "other",
       "tokens": 1500
     },

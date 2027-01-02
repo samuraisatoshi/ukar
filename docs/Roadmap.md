@@ -1,6 +1,6 @@
 # Roadmap
 
-Current release: **Ukar v1.24.3 — DDR Review Policy, Trace-First Spec Conformance, Conda & Zero-Clone Packaging, and Dynamic macOS pgvector** (`v1.24.3`).
+Current release: **Ukar v1.25.0 — Org-Chart Swarm Roles, Claim-First Gate, and Single-Writer Lander** (`v1.25.0`).
 
 ## Epics
 
@@ -40,7 +40,7 @@ Current release: **Ukar v1.24.3 — DDR Review Policy, Trace-First Spec Conforma
 | **EP-DECISION-REVIEW-01** | `v1.24` | DDR review lifecycle and PostgreSQL review policy (Issue `#36`) | ✅ done — `proposed → approved → live → superseded\|rejected`, TOCTOU hash guard, ontology and MANS terminal hooks. |
 | **EP-FORMAL-PROPTEST-01** | `v1.24` | Trace-validation-first spec conformance (Issue `#35`) | ✅ done — `formal-spec.proptest-scaffold`, `conformance-verify`, SHA-256 attestation. |
 | **EP-DIST-CONDA-UX-01** | `v1.24.0–v1.24.3` | Zero-clone Homebrew/Conda packaging, functional docs, Mission Control, `brew trust`, no-harness-install, and dynamic macOS `pgvector` | ✅ done — Shipped across `v1.24.0–v1.24.3` (`prefix.dev/samuraisatoshi/tap`, `embed_hash` decoupling, `resolveMacServerFormula`). |
-| **EP-ORG-CHART-LANDER-01** | `v1.25` | Org-Chart swarm roles (Researcher, EM, Perf Demon, Lander), claim-first gate, and single-writer `main` landing | 🗓️ next — Formalizes Strategy vs. Delivery tracks, claim-first gating, and serialized single-writer Lander onto `main`. |
+| **EP-ORG-CHART-LANDER-01** | `v1.25` | Org-Chart swarm roles (Researcher, EM, Perf Demon, Lander), claim-first gate, and single-writer `main` landing | ✅ done — `OrgRole`, `kb_card_claims`, `swarm_landing_queue` (`uq_swarm_landing_verifying`), `spec/org_chart_lander.spock`, 6 `ukar-kanban` MCP tools. |
 
 ## Foundation Phases (`v1.0`) ✅
 

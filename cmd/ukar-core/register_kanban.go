@@ -510,6 +510,7 @@ func registerKanban(deps coreDeps, dd dataDeps, mux *http.ServeMux) *kbapp.Gover
 	kanbanIntelHandlers.Register(mux)
 	kbhttp.NewSideTaskHandler(postgres.NewPgSideTaskRepo(pool)).Register(mux)
 	_ = registerDDR(mux, deps)
+	registerOrgLander(mux, deps)
 	kbhttp.NewAntagonistHandlersWithService(buildAntagonistService()).
 		WithOntologyGate(newOntologySprint6Adapter(pool, deps.ontologySvc, deps.wsRepo)).
 		Register(mux)

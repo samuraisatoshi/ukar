@@ -108,7 +108,7 @@ Before any `CardTask` or `Card` moves to `done`, the server enforces:
 
 A mature autonomous software factory separates **Strategy and Specification** from **Delivery and Landing**, with human collaborators claiming work before acting.
 
-Here is how that two-pillar org chart maps to Ukar today and to the planned **`v1.25.0`** release (**`EP-ORG-CHART-LANDER-01`**):
+Here is how that two-pillar org chart maps to Ukar in **`v1.25.0`** (**`EP-ORG-CHART-LANDER-01`**):
 
 ```mermaid
 flowchart TD
@@ -116,25 +116,25 @@ flowchart TD
   H --> R["Researcher Track (Strategy and specifications)"]
   H --> EM["Engineering Manager Track (Builds, reviews, and landings)"]
 
-  R --> B["Backlog (Kanban FSM grooming to ready and claim-first gate)"]
+  R --> B["Backlog (Kanban FSM grooming to ready and swarm.claim)"]
   R --> RES["Research (Parabok hypothesis graphs and Pareto evals)"]
   R --> F["Formalizer (Domain Ontology TBox and Spock or TLA+ specs)"]
 
   EM --> EX["Executor (Isolated git worktrees via RuntimeRouter)"]
-  EM --> PD["Perf Demon (Specialist worker for measured performance targets)"]
-  EM --> L["Lander (Planned v1.25.0: only writer to main)"]
+  EM --> PD["Perf Demon (Specialist worker requiring measured_benchmark=true)"]
+  EM --> L["Lander (Single-writer lock: swarm.land-claim / land-finish)"]
 
   L --> MAIN["main branch"]
 ```
 
-| Role | Track | Responsibility | Ukar Mapping |
+| Role | Track | Responsibility | Ukar Mapping (`v1.25.0`) |
 | --- | --- | --- | --- |
-| **Backlog** | Strategy (`Researcher`) | Triage issues and gate claims before edits begin | Available now: Kanban FSM (`grooming → ready`) and `doing` card gate; claim-first enforcement expands in `v1.25.0` |
-| **Research** | Strategy (`Researcher`) | Run empirical evaluations and reject weak hypotheses | Available now: **Parabok** hypothesis graphs, Pareto frontier, and `measured` evidence labels |
-| **Formalizer** | Strategy (`Researcher`) | Turn intent into explicit, verifiable contracts | Available now: **Domain Ontology** (`TBox`) and mandatory `spec/*.spock` / TLA+ models |
-| **Executor** | Delivery (`Engineering Manager`) | Implement scoped tasks outside performance specialization | Available now: isolated `git worktree` workers across `native`, `cli`, `acp`, and `remote` runtimes |
-| **Perf Demon** | Delivery (`Engineering Manager`) | Optimize latency, throughput, and resource budgets | Scoped specialist worker profile backed by measured benchmarks (`v1.25.0` formal role taxonomy) |
-| **Lander** | Delivery (`Engineering Manager`) | **Only writer to `main`**; serialize integration safely | Planned in **`EP-ORG-CHART-LANDER-01` (`v1.25.0`)**: single-writer serialized gate combining `cardtask_integrate`, `Author != Judge`, `edges-verify`, and formal drift checks |
+| **Backlog** | Strategy (`Researcher`) | Triage issues and gate claims before edits begin | Kanban FSM (`grooming → ready`) + `swarm.claim` / `swarm.release` claim-first ownership |
+| **Research** | Strategy (`Researcher`) | Run empirical evaluations and reject weak hypotheses | **Parabok** hypothesis graphs, Pareto frontier, and `measured` evidence labels |
+| **Formalizer** | Strategy (`Researcher`) | Turn intent into explicit, verifiable contracts | **Domain Ontology** (`TBox`) and `spec/*.spock` / TLA+ models (`org_chart_lander.spock`) |
+| **Executor** | Delivery (`Engineering Manager`) | Implement scoped tasks outside performance specialization | Isolated `git worktree` workers (`swarm.start orgRole="executor"`) + `swarm.land-submit` |
+| **Perf Demon** | Delivery (`Engineering Manager`) | Optimize latency, throughput, and resource budgets | `swarm.start orgRole="perf_demon"` — landing fails closed unless `measured_benchmark=true` |
+| **Lander** | Delivery (`Engineering Manager`) | **Only writer to `main`**; serialize integration safely | `swarm.land-claim` / `swarm.land-finish` (`actor_role="lander"`) backed by partial unique index `uq_swarm_landing_verifying` |
 
 By restricting `main` writes exclusively to a serialized **Lander** gate, parallel Grok Bots, local models, and human collaborators can work at full speed without race conditions or broken landings.
 

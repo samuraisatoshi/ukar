@@ -28701,7 +28701,7 @@ var MUTATION_VERBS = words(`create add set update move delete remove assign star
   spawn subscribe unsubscribe announce iam broadcast message submit teardown bootstrap manage sync
   ingest scaffold snapshot ask answer decide think invoke logout auth trust feedback depends
   mark annotate comment commit tag label upload copy restore backup baseline reap drain open setup
-  retype reassign op groom track unset patch retire revoke`);
+  retype reassign op groom track unset patch retire revoke relocate waive`);
 var GET_VERBS = words(`get show inspect status info view brief context profile health where
   resolve report stats metrics history summary wip field schema coverage frontier why compare diff
   dashboard topology graph matrix parity latest blocking map order dependents impact implementors
@@ -28715,7 +28715,7 @@ var EXEC_VERBS = words(`bash run analyze exec execute compile build test validat
   engineer parse derive gen transpile
   lint plan assess detect eval consult route generate render export compress dedup reindex index
   backfill digest discover preflight drift gc reflexion verify spec federate conformance pty async
-  infra region container cloudrun shell batch serve tui web pack obsidian`);
+  infra region container cloudrun shell batch serve tui web pack obsidian harden mine`);
 var VERB_RULES = new Map([
   ...MUTATION_VERBS.map((v) => [v, "mutation"]),
   ...GET_VERBS.map((v) => [v, "get"]),
@@ -28772,10 +28772,14 @@ var RAW_TOOLS = /* @__PURE__ */ new Set([
   "system_bash-output",
   "system_bash",
   "rag_snippet",
-  "ref_read"
+  "ref_read",
+  "context_compact-resume",
+  "ontology_brief"
 ]);
 var RAW_PREFIXES = ["handoff_", "pty_"];
 var OVERRIDES = {
+  episodic_precheck: "get",
+  "episodic_quarantine-review": "exec",
   cardtask_get: "read",
   cardtask_list: "list",
   file_read: "read",
@@ -28787,6 +28791,7 @@ var OVERRIDES = {
   domainmap_query: "search",
   rag_search: "search",
   "vault_read-section": "read",
+  "context_failed-attempt-record": "get",
   "kanban_card-get": "get",
   "kanban_card-list": "list",
   "kanban_sprint-list": "list",
@@ -28803,7 +28808,11 @@ var OVERRIDES = {
   "oracle_stale-resolve": "other",
   "azure-comment-resolve": "other",
   "deploy_reconcile-graph": "other",
-  doc_summarize: "other"
+  doc_summarize: "other",
+  ddr_record: "other",
+  ddr_review: "other",
+  "formal-spec_proptest-scaffold": "other",
+  "formal-spec_conformance-verify": "other"
 };
 var IF_HASH_TOOLS = /* @__PURE__ */ new Set(["file_read", "file_read-section"]);
 function normalizeToolName(name) {
@@ -29419,11 +29428,16 @@ var LEAN_FORMAT = {
 var PROXY_ONLY = ["fresh"];
 var FORMAT_COMPATIBLE = /* @__PURE__ */ new Set(["kanban_card-get"]);
 var plain = (out, refFailed = false) => ({ out, deduped: false, truncated: false, refFailed });
+var DEFAULT_REANCHOR_TTL_MS = 30 * 60 * 1e3;
+var MAX_ANCHORED_SESSIONS = 200;
+var REANCHOR_TOOLS = /* @__PURE__ */ new Set(["kanban_next-step", "context_compact-resume"]);
 var ToolPolicy = class _ToolPolicy {
   #d;
   #store;
   #clock;
   #warn;
+  #anchored = /* @__PURE__ */ new Map();
+  #reanchor;
   #wireV1 = false;
   constructor(deps) {
     this.#d = deps;
@@ -29431,6 +29445,7 @@ var ToolPolicy = class _ToolPolicy {
     this.#clock = deps.clock ?? (() => Date.now());
     this.#warn = deps.warn ?? ((line) => process.stderr.write(`${line}
 `));
+    this.#reanchor = deps.reanchor;
   }
   /** Policy from UKAR_TOOL_PROFILE / UKAR_TOOL_POLICY / UKAR_POLICY_HOME / UKAR_EPOCH_DIR. */
   static fromEnv() {
@@ -29441,6 +29456,10 @@ var ToolPolicy = class _ToolPolicy {
       epochs: new EpochReader(epochDir(home)),
       telemetry: new FileTelemetry(home)
     });
+  }
+  /** Attaches a fail-open re-anchor provider invoked once per context epoch or TTL window. */
+  setReanchor(fn) {
+    this.#reanchor = fn;
   }
   get setting() {
     return this.#d.profile;
@@ -29470,6 +29489,7 @@ var ToolPolicy = class _ToolPolicy {
     let done;
     try {
       done = await this.#finish(plan, raw, putRef);
+      done = await this.#maybeReanchor(plan, done);
     } catch (err) {
       this.#failOpen("finish", endpoint, err);
       done = plain(raw);
@@ -29482,7 +29502,9 @@ var ToolPolicy = class _ToolPolicy {
     if (ctx.callNo === void 0) ctx.callNo = this.#d.counter.next(sid) ?? -1;
     const callNo = ctx.callNo >= 0 ? ctx.callNo : void 0;
     const profile = this.effectiveProfile();
-    const plan = { tool, cls: classify(tool), sid, callNo, profile, body, full: false, epoch: 0 };
+    const cls = classify(tool);
+    const epoch = cls !== "raw" && sid !== "" ? this.#d.epochs.read(sid) : 0;
+    const plan = { tool, cls, sid, callNo, profile, body, full: false, epoch };
     if (profile !== "lean" || !isPlainObject2(body)) return plan;
     const b = { ...body };
     for (const [k, v] of Object.entries(ctx.params)) if (b[k] === void 0) b[k] = v;
@@ -29497,7 +29519,6 @@ var ToolPolicy = class _ToolPolicy {
     if (fmt !== void 0 && b.format === void 0 && b.full !== true && !ownsFormat) b.format = fmt;
     if (!supportsIfHash(tool) || plan.cls === "raw" || sid === "" || callNo === void 0) return plan;
     plan.key = dedupeKey(tool, b);
-    plan.epoch = this.#d.epochs.read(sid);
     if (fresh) return plan;
     const prev = this.#store.get(sid, plan.key);
     if (prev === void 0 || prev.epoch !== plan.epoch || prev.hash === void 0) return plan;
@@ -29507,6 +29528,32 @@ var ToolPolicy = class _ToolPolicy {
       plan.verify = prev;
     }
     return plan;
+  }
+  async #maybeReanchor(plan, done) {
+    const isAnchorTool = REANCHOR_TOOLS.has(plan.tool);
+    if (this.#reanchor === void 0 || plan.cls === "raw" && !isAnchorTool || plan.sid === "") return done;
+    if (isMcpToolError(done.out) || !isPlainObject2(done.out)) return done;
+    const now = this.#clock();
+    const ttl = this.#d.reanchorTtlMs ?? DEFAULT_REANCHOR_TTL_MS;
+    const prev = this.#anchored.get(plan.sid);
+    const epochChanged = plan.epoch > 0 && prev?.epoch !== plan.epoch;
+    const hooklessDue = isAnchorTool && (prev === void 0 || now - prev.at >= ttl);
+    if (!epochChanged && !hooklessDue) return done;
+    let payload;
+    try {
+      payload = await this.#reanchor(plan.sid, plan.epoch);
+    } catch (err) {
+      this.#failOpen("reanchor", plan.tool, err);
+      return done;
+    }
+    this.#anchored.delete(plan.sid);
+    this.#anchored.set(plan.sid, { epoch: plan.epoch, at: now });
+    if (this.#anchored.size > MAX_ANCHORED_SESSIONS) {
+      const oldest = this.#anchored.keys().next().value;
+      if (oldest !== void 0) this.#anchored.delete(oldest);
+    }
+    if (payload === void 0) return done;
+    return { ...done, out: { ...done.out, _reanchor: payload } };
   }
   async #finish(plan, raw, putRef) {
     if (plan.profile !== "lean" || plan.cls === "raw") return plain(raw);
@@ -29601,6 +29648,7 @@ var WORKSPACE_FREE_TOOLS = /* @__PURE__ */ new Set([
   "workspace.resolve",
   "workspace.resolve-path",
   "workspace.info",
+  "workspace.import",
   "agent.roster",
   "agent.roster-announce",
   "agent.roster-deregister",
@@ -29640,16 +29688,19 @@ var WORKSPACE_FREE_TOOLS = /* @__PURE__ */ new Set([
   "config.list",
   "config.set",
   "config.reset",
+  "ai-config.get",
+  "ai-config.set-role",
+  "ai-config.set-provider",
+  "ai-config.validate",
   "ref.put",
   "ref.read",
   "security.api-key-create",
   "security.api-key-list",
   "security.api-key-revoke",
-  "pty.session-close",
-  "pty.session-list",
-  "pty.session-read",
-  "pty.session-start",
-  "pty.session-write",
+  "provider.list",
+  "provider.configure",
+  "provider.test",
+  "provider.revoke",
   "terminal.capabilities",
   "terminal.session-close",
   "terminal.session-input",
@@ -29659,7 +29710,16 @@ var WORKSPACE_FREE_TOOLS = /* @__PURE__ */ new Set([
   "terminal.session-stream",
   "runbookforge.observe"
 ]);
-function extractExplicitWorkspace(body) {
+var IMPLICIT_WORKSPACE_FIELD = {
+  "workspace.update": "id",
+  "workspace.relocate": "id",
+  "workspace.delete": "id",
+  "workspace.set-env": "id",
+  "workspace.unset-env": "id",
+  "workspace.set-active-env": "id",
+  "workspace.rename": "oldId"
+};
+function extractExplicitWorkspace(body, toolName) {
   if (body === null || typeof body !== "object") return null;
   const b = body;
   for (const key of ["workspace_id", "workspaceId"]) {
@@ -29669,14 +29729,81 @@ function extractExplicitWorkspace(body) {
       if (trimmed !== "") return trimmed;
     }
   }
+  if (toolName) {
+    const field = IMPLICIT_WORKSPACE_FIELD[toolName];
+    if (field) {
+      const v = b[field];
+      if (typeof v === "string") {
+        const trimmed = v.trim();
+        if (trimmed !== "") return trimmed;
+      }
+    }
+  }
   return null;
 }
-function explicitWorkspace(body) {
-  return extractExplicitWorkspace(body) !== null;
+function explicitWorkspace(body, toolName) {
+  return extractExplicitWorkspace(body, toolName) !== null;
 }
 function needsResolvedWorkspace(name, body) {
   if (WORKSPACE_FREE_TOOLS.has(name)) return false;
-  return !explicitWorkspace(body);
+  return !explicitWorkspace(body, name);
+}
+function foldedStringValues(b, targetKey) {
+  const lowerTarget = targetKey.toLowerCase();
+  const seen = /* @__PURE__ */ new Set();
+  const out = [];
+  for (const [k, v] of Object.entries(b)) {
+    if (k.toLowerCase() !== lowerTarget || typeof v !== "string") continue;
+    const trimmed = v.trim();
+    if (!trimmed) continue;
+    const lk = trimmed.toLowerCase();
+    if (!seen.has(lk)) {
+      seen.add(lk);
+      out.push(trimmed);
+    }
+  }
+  return out;
+}
+function detectExplicitWorkspaceConflict(body, pinnedWorkspace, toolName) {
+  if (body === null || typeof body !== "object") return null;
+  const b = body;
+  const explicitList = [
+    ...foldedStringValues(b, "workspace_id"),
+    ...foldedStringValues(b, "workspaceId")
+  ];
+  const uniqueExplicit = [];
+  const seenExp = /* @__PURE__ */ new Set();
+  for (const v of explicitList) {
+    const lk = v.toLowerCase();
+    if (!seenExp.has(lk)) {
+      seenExp.add(lk);
+      uniqueExplicit.push(v);
+    }
+  }
+  if (uniqueExplicit.length > 1) {
+    return "workspace conflict: conflicting workspace_id values in arguments";
+  }
+  const explicit = uniqueExplicit[0] ?? null;
+  let impVal = null;
+  if (toolName) {
+    const field = IMPLICIT_WORKSPACE_FIELD[toolName];
+    if (field) {
+      const impVals = foldedStringValues(b, field);
+      if (impVals.length > 1) {
+        return `workspace conflict: conflicting ${field} values in arguments`;
+      }
+      impVal = impVals[0] ?? null;
+      if (explicit && impVal && explicit.toLowerCase() !== impVal.toLowerCase()) {
+        return `workspace conflict: target ${field} "${impVal}" does not match workspace "${explicit}"`;
+      }
+    }
+  }
+  const pinned = pinnedWorkspace?.trim() ?? "";
+  const target = explicit ?? impVal;
+  if (process.env.UKAR_STRICT_WORKSPACE === "1" && pinned !== "" && target !== null && pinned.toLowerCase() !== target.toLowerCase()) {
+    return `workspace conflict: pinned workspace "${pinned}" does not match argument workspace_id "${target}"`;
+  }
+  return null;
 }
 function unresolvedWorkspaceError(name, cwd) {
   const text = `workspace not resolved: the folder ${cwd} is not in a registered workspace, or ukar-core did not answer. The call ${name} is refused, so that it does not write to a different workspace. Register this folder with workspace_register, give workspace_id in the call, or set UKAR_WORKSPACE_ID for this session.`;
@@ -29712,10 +29839,45 @@ var CoreClient = class {
   #base;
   #sessionFiles;
   #policy;
-  constructor(base = UKAR_CORE_URL, sessionFiles = DEFAULT_SESSION_FILES, policy = ToolPolicy.fromEnv()) {
+  constructor(base = UKAR_CORE_URL, sessionFiles = DEFAULT_SESSION_FILES, policy) {
     this.#base = base;
     this.#sessionFiles = sessionFiles;
-    this.#policy = policy;
+    this.#policy = policy ?? ToolPolicy.fromEnv();
+    if (policy === void 0) {
+      this.#policy.setReanchor((sid) => this.#fetchReanchor(sid));
+    }
+  }
+  async #fetchReanchor(sessionId) {
+    try {
+      const ws = await this.#wsHeaders();
+      const wsId = ws["X-Ukar-Workspace"] ?? "";
+      if (wsId === "") return void 0;
+      const res = await fetch(`${this.#base}/tools/episodic.reanchor-brief`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders(), ...ws },
+        body: JSON.stringify({ workspace_id: wsId, session_id: sessionId }),
+        signal: AbortSignal.timeout(250)
+      });
+      if (!res.ok) return void 0;
+      const data = await res.json();
+      const out = {
+        live_cards: (data.live_cards ?? []).slice(0, 3).map((c) => `${c.id ?? ""}:${c.status ?? ""}`),
+        kanban_rule: "Verify live card status with kanban_card-get."
+      };
+      if (data.latest_checkpoint) out.latest_checkpoint = data.latest_checkpoint.slice(0, 140);
+      if (Array.isArray(data.active_antigens) && data.active_antigens.length > 0) {
+        out.active_antigens = data.active_antigens.slice(0, 2).map((a) => a.slice(0, 80));
+      }
+      if (Array.isArray(data.invariants) && data.invariants.length > 0) {
+        out.invariants = data.invariants.slice(0, 3).map((i) => i.slice(0, 70));
+      }
+      if (JSON.stringify(out).length > 480) {
+        delete out.invariants;
+      }
+      return out;
+    } catch {
+      return void 0;
+    }
   }
   /** Output policy of this client (CD-UKAR-RECEIPT-REFERENCE-CONTRACT). */
   get toolPolicy() {
@@ -29895,9 +30057,11 @@ var CoreClient = class {
     return ref;
   };
   async #post(name, body, extra) {
+    const conflict = detectExplicitWorkspaceConflict(body, UKAR_WS_ENV || null, name);
+    if (conflict) return { isError: true, content: [{ type: "text", text: conflict }] };
     let ws = await this.#wsHeaders();
     if (!ws["X-Ukar-Workspace"]) {
-      const explicit = extractExplicitWorkspace(body);
+      const explicit = extractExplicitWorkspace(body, name);
       if (explicit) {
         ws = { "X-Ukar-Workspace": explicit };
       } else if (needsResolvedWorkspace(name, body)) {
@@ -29921,9 +30085,11 @@ var CoreClient = class {
     }
   }
   async #get(name, params) {
+    const conflict = detectExplicitWorkspaceConflict(params, UKAR_WS_ENV || null, name);
+    if (conflict) return { isError: true, content: [{ type: "text", text: conflict }] };
     let ws = await this.#wsHeaders();
     if (!ws["X-Ukar-Workspace"]) {
-      const explicit = extractExplicitWorkspace(params);
+      const explicit = extractExplicitWorkspace(params, name);
       if (explicit) {
         ws = { "X-Ukar-Workspace": explicit };
       } else if (needsResolvedWorkspace(name, params)) {
@@ -30992,7 +31158,7 @@ function toResult6(r) {
     content: [{ type: "text", text: JSON.stringify(r) }]
   };
 }
-var FORMALSPEC_TOOL_COUNT = 7;
+var FORMALSPEC_TOOL_COUNT = 9;
 var formalSpecSchema = {
   id: external_exports.string().describe("Unique identifier for the formal specification"),
   title: external_exports.string().min(1).describe("Human-readable title of the specification"),
@@ -31056,6 +31222,42 @@ function registerFormalSpecTools(server, client) {
       workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
       spec_id: external_exports.string().optional().describe("Single verification spec identifier to check"),
       card_id: external_exports.string().optional().describe("Kanban card ID to check all linked specs")
+    }
+  );
+  tool(
+    "formal-spec.proptest-scaffold",
+    "Generate SpecTrace.tla, SpecTrace.cfg, an adapter contract, and a starter property test.",
+    {
+      workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+      id: external_exports.string().min(1).describe("Verification spec identifier"),
+      card_id: external_exports.string().optional().describe("Parent kanban card ID"),
+      title: external_exports.string().optional().describe("Short title"),
+      spec_module: external_exports.string().min(1).describe("Base TLA+ module name"),
+      language: external_exports.enum(["go", "ts", "rust"]).optional().describe("Workspace test language (default go)"),
+      actions: external_exports.array(external_exports.string()).optional().describe("Spec action names"),
+      invariants: external_exports.array(external_exports.string()).optional().describe("Spec invariant names"),
+      covered_files: external_exports.array(external_exports.string()).optional().describe("Relative source paths covered by conformance"),
+      persist: external_exports.boolean().optional().describe("Save initial tlc-conformance spec record")
+    }
+  );
+  tool(
+    "formal-spec.conformance-verify",
+    "Validate trace.jsonl against SpecTrace.tla with sandboxed tlc-rs. Checks a negative mutation, coverage, and spec weakening.",
+    {
+      workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+      spec_id: external_exports.string().min(1).describe("Verification spec identifier"),
+      card_id: external_exports.string().optional().describe("Parent kanban card ID"),
+      title: external_exports.string().optional().describe("Short title"),
+      spec_path: external_exports.string().min(1).describe("Path to base .tla spec inside workspace root"),
+      trace_spec_path: external_exports.string().min(1).describe("Path to SpecTrace.tla inside workspace root"),
+      trace_config_path: external_exports.string().optional().describe("Optional path to SpecTrace.cfg inside workspace root"),
+      trace_path: external_exports.string().min(1).describe("Path to trace.jsonl inside workspace root"),
+      coverage_path: external_exports.string().optional().describe("Path to Go coverprofile or JSON coverage map inside workspace root"),
+      coverage_pct_by_file: external_exports.record(external_exports.string(), external_exports.number()).optional().describe("Optional coverage percentage map by relative file path"),
+      covered_files: external_exports.array(external_exports.string()).optional().describe("Relative source paths that must have > 0% coverage"),
+      invariants: external_exports.array(external_exports.string()).optional().describe("Declared invariant names"),
+      prev_spec_tla: external_exports.string().optional().describe("Optional previous TLA+ text for spec-weakening diff guard"),
+      timeout_seconds: external_exports.number().int().positive().optional().describe("Max seconds per tlc-rs run (default 60)")
     }
   );
 }
@@ -31825,7 +32027,7 @@ function registerKanbanTools(server, client) {
   server.registerTool(
     "kanban.gate-skip",
     {
-      description: "Skip a gate with a written justification (evidence field).",
+      description: "Skip a gate with a written justification (evidence field). Server enforces Author != Judge.",
       inputSchema: {
         card_id: external_exports.string(),
         phase: external_exports.string(),
@@ -31835,6 +32037,18 @@ function registerKanbanTools(server, client) {
       }
     },
     fwd("kanban.gate-skip")
+  );
+  server.registerTool(
+    "kanban.card-waive-formal-drift",
+    {
+      description: "Waive formal drift on a card as an independent judge or human actor (Author != Judge enforced server-side).",
+      inputSchema: {
+        card_id: external_exports.string(),
+        reason: external_exports.string().min(1),
+        workspace_id: external_exports.string().optional()
+      }
+    },
+    fwd("kanban.card-waive-formal-drift")
   );
   server.registerTool(
     "kanban.gate-list",
@@ -31892,7 +32106,8 @@ function registerKanbanTools(server, client) {
         runtime: external_exports.enum(["opencode", "acp", "cli", "remote"]).optional(),
         pool: external_exports.enum(["cloud", "local"]).optional(),
         sandbox: external_exports.string().min(1).optional(),
-        maxTurns: external_exports.number().int().positive().optional()
+        maxTurns: external_exports.number().int().positive().optional(),
+        orgRole: external_exports.enum(["backlog", "research", "formalizer", "executor", "perf_demon", "lander"]).optional()
       }
     },
     fwd("swarm.start")
@@ -32376,8 +32591,186 @@ function registerCardtaskTools(server, client) {
   );
 }
 
-// src/tools/system.ts
+// src/tools/ddr.ts
 function toResult13(r) {
+  if (isMcpToolError(r)) {
+    return { isError: true, content: r.content };
+  }
+  return { content: [{ type: "text", text: JSON.stringify(r) }] };
+}
+var DDR_TOOL_COUNT = 4;
+var REVERSIBILITY = ["reversible", "one_way_door"];
+var BLAST_RADIUS = ["local", "module", "cross_domain", "infra"];
+var REVIEW_ACTIONS = ["approve", "activate", "reject", "supersede"];
+var DDR_STATUSES = ["proposed", "approved", "live", "superseded", "rejected"];
+function registerDDRTools(server, client) {
+  const fwd = (tool) => async (input2) => toResult13(await client.callTool(tool, input2 ?? {}));
+  server.registerTool(
+    "ddr.record",
+    {
+      description: "Create or update a Design Decision Record (DDR). Editing an approved or live DDR reverts it to proposed for re-review. Forced overrides always require human review.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        id: external_exports.string().describe("DDR identifier (for example DDR-001)"),
+        card_id: external_exports.string().optional().describe("Linked kanban card identifier"),
+        title: external_exports.string().describe("Short decision title"),
+        decision: external_exports.string().describe("Chosen decision statement"),
+        alternatives_rejected: external_exports.array(external_exports.string()).optional().describe("Rejected alternatives"),
+        rationale: external_exports.string().optional().describe("Why this decision was chosen"),
+        confidence: external_exports.number().min(0).max(1).optional().describe("Confidence score in [0, 1]"),
+        reversibility: external_exports.enum(REVERSIBILITY).optional().describe("reversible or one_way_door"),
+        blast_radius: external_exports.enum(BLAST_RADIUS).optional().describe("local, module, cross_domain, or infra"),
+        evidence_ref: external_exports.string().optional().describe("Optional external evidence reference (for example Parabok export id)"),
+        forced_override: external_exports.boolean().optional().describe("Set true when overriding a gate or Pareto recommendation (always escalates to human_required)")
+      }
+    },
+    fwd("ddr.record")
+  );
+  server.registerTool(
+    "ddr.review",
+    {
+      description: "Apply a lifecycle transition to a DDR: approve, activate, reject, or supersede. Author cannot approve own DDR; content hash must match reviewed hash on activation.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        id: external_exports.string().describe("DDR identifier"),
+        action: external_exports.enum(REVIEW_ACTIONS).describe("Lifecycle action: approve, activate, reject, or supersede"),
+        note: external_exports.string().optional().describe("Optional review rationale or rejection reason"),
+        superseded_by: external_exports.string().optional().describe("Replacement DDR identifier when action=supersede")
+      }
+    },
+    fwd("ddr.review")
+  );
+  server.registerTool(
+    "ddr.get",
+    {
+      description: "Retrieve a Design Decision Record (DDR) by id within a workspace.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        id: external_exports.string().describe("DDR identifier")
+      }
+    },
+    fwd("ddr.get")
+  );
+  server.registerTool(
+    "ddr.list",
+    {
+      description: "List Design Decision Records (DDRs) with optional card_id and status filters.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        card_id: external_exports.string().optional().describe("Filter by linked kanban card identifier"),
+        status: external_exports.enum(DDR_STATUSES).optional().describe("Filter by lifecycle status")
+      }
+    },
+    fwd("ddr.list")
+  );
+}
+
+// src/tools/org_lander.ts
+function toResult14(r) {
+  if (isMcpToolError(r)) {
+    return { isError: true, content: r.content };
+  }
+  return { content: [{ type: "text", text: JSON.stringify(r) }] };
+}
+var ORG_LANDER_TOOL_COUNT = 6;
+var ORG_ROLES = ["backlog", "research", "formalizer", "executor", "perf_demon", "lander"];
+var LAND_ACTIONS = ["land", "reject"];
+var LAND_STATUSES = ["queued", "verifying", "landed", "rejected"];
+function registerOrgLanderTools(server, client) {
+  const fwd = (tool) => async (input2) => toResult14(await client.callTool(tool, input2 ?? {}));
+  server.registerTool(
+    "swarm.claim",
+    {
+      description: "Claim exclusive ownership of a card before editing code. Fails with HTTP 409 if another actor holds an active claim.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        card_id: external_exports.string().describe("Kanban card identifier"),
+        actor: external_exports.string().optional().describe("Claiming actor or worker identifier"),
+        org_role: external_exports.enum(ORG_ROLES).optional().describe("Org-chart role (default executor)"),
+        ttl_minutes: external_exports.number().int().positive().max(1440).optional().describe("Claim TTL in minutes (default 30, max 1440)")
+      }
+    },
+    fwd("swarm.claim")
+  );
+  server.registerTool(
+    "swarm.release",
+    {
+      description: "Release a card claim. Non-admin actors may only release their own claim.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        card_id: external_exports.string().describe("Kanban card identifier"),
+        actor: external_exports.string().optional().describe("Actor identifier")
+      }
+    },
+    fwd("swarm.release")
+  );
+  server.registerTool(
+    "swarm.land-submit",
+    {
+      description: "Queue a card branch for serialized landing onto main by the Lander role.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        card_id: external_exports.string().describe("Kanban card identifier"),
+        source_branch: external_exports.string().describe("Feature branch to land"),
+        target_branch: external_exports.string().optional().describe("Target branch (default main)"),
+        requested_by: external_exports.string().optional().describe("Requesting actor identifier"),
+        claimed_role: external_exports.enum(ORG_ROLES).optional().describe("Role that produced the branch")
+      }
+    },
+    fwd("swarm.land-submit")
+  );
+  server.registerTool(
+    "swarm.land-claim",
+    {
+      description: "Acquire the oldest queued landing under the single-writer verifying lock. Only the lander role is permitted.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        target_branch: external_exports.string().optional().describe("Target branch (default main)"),
+        lander_id: external_exports.string().optional().describe("Lander worker identifier"),
+        actor_role: external_exports.enum(ORG_ROLES).describe("Caller org role (must be lander)")
+      }
+    },
+    fwd("swarm.land-claim")
+  );
+  server.registerTool(
+    "swarm.land-finish",
+    {
+      description: "Mark a verifying landing as landed or rejected. Landing fails closed unless all gates pass and perf_demon includes measured_benchmark=true.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        landing_id: external_exports.string().describe("Landing queue request identifier"),
+        lander_id: external_exports.string().optional().describe("Lander worker identifier"),
+        actor_role: external_exports.enum(ORG_ROLES).describe("Caller org role (must be lander)"),
+        action: external_exports.enum(LAND_ACTIONS).describe("land or reject"),
+        gates: external_exports.object({
+          integrated: external_exports.boolean(),
+          review_pass: external_exports.boolean(),
+          edges_clean: external_exports.boolean(),
+          formal_clean: external_exports.boolean(),
+          measured_benchmark: external_exports.boolean().optional(),
+          evidence_ref: external_exports.string().optional()
+        }).optional().describe("Automated gate verification summary"),
+        reason: external_exports.string().optional().describe("Mandatory rationale when action=reject")
+      }
+    },
+    fwd("swarm.land-finish")
+  );
+  server.registerTool(
+    "swarm.land-status",
+    {
+      description: "List landing queue requests for a workspace with optional target_branch and status filters.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        target_branch: external_exports.string().optional().describe("Filter by target branch"),
+        status: external_exports.enum(LAND_STATUSES).optional().describe("Filter by landing status")
+      }
+    },
+    fwd("swarm.land-status")
+  );
+}
+
+// src/tools/system.ts
+function toResult15(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -32387,7 +32780,7 @@ function toResult13(r) {
 }
 var SYSTEM_TOOL_COUNT = 5;
 function registerSystemTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult13(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult15(await client.callTool(tool, input2));
   server.registerTool(
     "system.bash",
     {
@@ -32426,7 +32819,7 @@ function registerSystemTools(server, client) {
       description: "Check UKAR system health: PostgreSQL connectivity, Ollama availability, MCP config path, and broker port. Returns {status: healthy|degraded|unhealthy, components: {pg, ollama, mcp, broker}, checked_at}. Always returns HTTP 200 \u2014 use status field to assess health.",
       inputSchema: {}
     },
-    async (_input) => toResult13(await client.callToolGet("healthcheck"))
+    async (_input) => toResult15(await client.callToolGet("healthcheck"))
   );
   server.registerTool(
     "bootstrap",
@@ -32434,12 +32827,12 @@ function registerSystemTools(server, client) {
       description: "One-time (idempotent) UKAR bootstrap: detects runtime environment, validates DATABASE_URL, checks PG schema migrations, and ensures default workspace configuration. Requires DATABASE_URL env var. Returns {status, steps:[{name,ok,detail}], warnings, app_env}.",
       inputSchema: {}
     },
-    async (_input) => toResult13(await client.callTool("bootstrap", {}))
+    async (_input) => toResult15(await client.callTool("bootstrap", {}))
   );
 }
 
 // src/tools/reflexion.ts
-function toResult14(r) {
+function toResult16(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -32449,7 +32842,7 @@ function toResult14(r) {
 }
 var REFLEXION_TOOL_COUNT = 1;
 function registerReflexionTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult14(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult16(await client.callTool(tool, input2));
   server.registerTool(
     "reflexion",
     {
@@ -32466,7 +32859,7 @@ function registerReflexionTools(server, client) {
 }
 
 // src/tools/rag.ts
-function toResult15(r) {
+function toResult17(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -32489,7 +32882,7 @@ function registerRagTools(server, client) {
         documents: external_exports.array(documentSchema)
       }
     },
-    async (input2) => toResult15(await client.callTool("rag.index", input2))
+    async (input2) => toResult17(await client.callTool("rag.index", input2))
   );
   server.registerTool(
     "rag.search",
@@ -32503,7 +32896,7 @@ function registerRagTools(server, client) {
         )
       }
     },
-    async (input2) => toResult15(await client.callTool("rag.search", input2))
+    async (input2) => toResult17(await client.callTool("rag.search", input2))
   );
   server.registerTool(
     "rag.vault-search",
@@ -32517,7 +32910,7 @@ function registerRagTools(server, client) {
         )
       }
     },
-    async (input2) => toResult15(await client.callTool("rag.vault-search", input2))
+    async (input2) => toResult17(await client.callTool("rag.vault-search", input2))
   );
   server.registerTool(
     "rag.vault-reindex",
@@ -32527,7 +32920,7 @@ function registerRagTools(server, client) {
         files: external_exports.array(external_exports.string()).optional().describe("Vault-relative paths for delta reindex (omit for full walk)")
       }
     },
-    async (input2) => toResult15(await client.callTool("rag.vault-reindex", input2))
+    async (input2) => toResult17(await client.callTool("rag.vault-reindex", input2))
   );
   server.registerTool(
     "rag.vault-reindex-status",
@@ -32537,13 +32930,13 @@ function registerRagTools(server, client) {
         job_id: external_exports.string().describe("Job ID returned by rag.vault-reindex's full-walk (async) mode.")
       }
     },
-    async (input2) => toResult15(await client.callTool("rag.vault-reindex-status", input2))
+    async (input2) => toResult17(await client.callTool("rag.vault-reindex-status", input2))
   );
 }
 var RAG_TOOL_COUNT = 5;
 
 // src/tools/security.ts
-function toResult16(r) {
+function toResult18(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -32553,7 +32946,7 @@ function toResult16(r) {
 }
 var SECURITY_TOOL_COUNT = 7;
 function registerSecurityTools(server, client) {
-  const fwd = (tool2) => async (input2) => toResult16(await client.callTool(tool2, input2 ?? {}));
+  const fwd = (tool2) => async (input2) => toResult18(await client.callTool(tool2, input2 ?? {}));
   const tool = (name, description, inputSchema) => {
     server.registerTool(name, { description, inputSchema }, fwd(name));
   };
@@ -32605,7 +32998,7 @@ function registerSecurityTools(server, client) {
 }
 
 // src/tools/sdd.ts
-function toResult17(r) {
+function toResult19(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -32615,7 +33008,7 @@ function toResult17(r) {
 }
 var SDD_TOOL_COUNT = 3;
 function registerSddTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult17(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult19(await client.callTool(tool, input2 ?? {}));
   const sddInputSchema = {
     title: external_exports.string().min(1).describe("Human-readable name of the domain or feature"),
     components: external_exports.string().optional().describe("Component descriptions, one per line (e.g. 'CreateOrder\\nCancelOrder')"),
@@ -32649,7 +33042,7 @@ function registerSddTools(server, client) {
 }
 
 // src/tools/vault.ts
-function toResult18(r) {
+function toResult20(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -32659,7 +33052,7 @@ function toResult18(r) {
 }
 var VAULT_TOOL_COUNT = 10;
 function registerVaultTools(server, client) {
-  const fwd = (tool2) => async (input2) => toResult18(await client.callTool(tool2, input2 ?? {}));
+  const fwd = (tool2) => async (input2) => toResult20(await client.callTool(tool2, input2 ?? {}));
   const tool = (name, description, inputSchema) => {
     server.registerTool(
       name,
@@ -32766,7 +33159,7 @@ function registerVaultTools(server, client) {
 }
 
 // src/tools/tokenmetrics.ts
-function toResult19(r) {
+function toResult21(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -32776,7 +33169,7 @@ function toResult19(r) {
 }
 var TOKEN_METRICS_TOOL_COUNT = 7;
 function registerTokenMetricsTools(server, client) {
-  const fwd = (tool2) => async (input2) => toResult19(await client.callTool(tool2, input2 ?? {}));
+  const fwd = (tool2) => async (input2) => toResult21(await client.callTool(tool2, input2 ?? {}));
   const tool = (name, description, inputSchema) => {
     server.registerTool(name, { description, inputSchema }, fwd(name));
   };
@@ -32840,7 +33233,7 @@ function registerTokenMetricsTools(server, client) {
 }
 
 // src/tools/sessionqa.ts
-function toResult20(r) {
+function toResult22(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -32850,7 +33243,7 @@ function toResult20(r) {
 }
 var SESSION_QA_TOOL_COUNT = 5;
 function registerSessionQaTools(server, client) {
-  const fwd = (tool2) => async (input2) => toResult20(await client.callTool(tool2, input2 ?? {}));
+  const fwd = (tool2) => async (input2) => toResult22(await client.callTool(tool2, input2 ?? {}));
   const tool = (name, description, inputSchema) => {
     server.registerTool(name, { description, inputSchema }, fwd(name));
   };
@@ -32907,7 +33300,7 @@ function registerSessionQaTools(server, client) {
 }
 
 // src/tools/terraform_hcl.ts
-function toResult21(r) {
+function toResult23(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -32917,7 +33310,7 @@ function toResult21(r) {
 }
 var TERRAFORM_HCL_TOOL_COUNT = 7;
 function registerTerraformHCLTools(server, client) {
-  const fwd = (tool2) => async (input2) => toResult21(await client.callTool(tool2, input2 ?? {}));
+  const fwd = (tool2) => async (input2) => toResult23(await client.callTool(tool2, input2 ?? {}));
   const tool = (name, description, inputSchema) => {
     server.registerTool(name, { description, inputSchema }, fwd(name));
   };
@@ -32982,7 +33375,7 @@ function registerTerraformHCLTools(server, client) {
 }
 
 // src/tools/fileformat_jyt.ts
-function toResult22(r) {
+function toResult24(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -32992,7 +33385,7 @@ function toResult22(r) {
 }
 var FILEFORMAT_JYT_TOOL_COUNT = 15;
 function registerFileFormatJYTTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult22(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult24(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "json.array-push",
     {
@@ -33158,7 +33551,7 @@ function registerFileFormatJYTTools(server, client) {
 }
 
 // src/tools/fileformat_xp.ts
-function toResult23(r) {
+function toResult25(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -33168,7 +33561,7 @@ function toResult23(r) {
 }
 var FILEFORMAT_XP_TOOL_COUNT = 12;
 function registerFileFormatXPTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult23(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult25(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "xml.get",
     {
@@ -33302,7 +33695,7 @@ function registerFileFormatXPTools(server, client) {
 }
 
 // src/tools/handoff.ts
-function toResult24(r) {
+function toResult26(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -33312,7 +33705,7 @@ function toResult24(r) {
 }
 var HANDOFF_TOOL_COUNT = 3;
 function registerHandoffTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult24(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult26(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "handoff.generate",
     {
@@ -33321,7 +33714,8 @@ function registerHandoffTools(server, client) {
         session_id: external_exports.string().min(1).describe("Identifier of the current session"),
         content: external_exports.string().min(1).describe("Markdown content summarising the session state, decisions, and next steps"),
         collect_state: external_exports.boolean().optional().describe("When true, auto-collects git log and appends to content"),
-        workspace_root: external_exports.string().optional().describe("Workspace root for git log collection (required when collect_state=true)")
+        workspace_root: external_exports.string().optional().describe("Workspace root for git log collection (required when collect_state=true)"),
+        workspace_id: external_exports.string().optional().describe("Target workspace ID")
       }
     },
     fwd("handoff.generate")
@@ -33331,7 +33725,8 @@ function registerHandoffTools(server, client) {
     {
       description: "Resume from an existing handoff document. Returns the full content of the handoff so the agent can restore context from a previous session.",
       inputSchema: {
-        id: external_exports.string().min(1).describe("Handoff document ID returned by handoff.generate")
+        id: external_exports.string().min(1).describe("Handoff document ID returned by handoff.generate"),
+        workspace_id: external_exports.string().optional().describe("Target workspace ID")
       }
     },
     fwd("handoff.resume")
@@ -33349,7 +33744,7 @@ function registerHandoffTools(server, client) {
 }
 
 // src/tools/lsp.ts
-function toResult25(r) {
+function toResult27(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -33359,7 +33754,7 @@ function toResult25(r) {
 }
 var LSP_TOOL_COUNT = 4;
 function registerLspTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult25(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult27(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "lsp.document-symbols",
     {
@@ -33410,7 +33805,7 @@ function registerLspTools(server, client) {
 }
 
 // src/tools/agentops.ts
-function toResult26(r) {
+function toResult28(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -33420,7 +33815,7 @@ function toResult26(r) {
 }
 var AGENTOPS_TOOL_COUNT = 3;
 function registerAgentopsTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult26(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult28(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "agent.think",
     {
@@ -33452,7 +33847,7 @@ function registerAgentopsTools(server, client) {
 }
 
 // src/tools/agentregistry.ts
-function toResult27(r) {
+function toResult29(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -33460,8 +33855,8 @@ function toResult27(r) {
 }
 var AGENTREGISTRY_TOOL_COUNT = 6;
 function registerAgentRegistryTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult27(await client.callTool(tool, input2 ?? {}));
-  const fwdGet = (tool, pick2) => async (input2) => toResult27(await client.callToolGet(tool, pick2(input2 ?? {})));
+  const fwd = (tool) => async (input2) => toResult29(await client.callTool(tool, input2 ?? {}));
+  const fwdGet = (tool, pick2) => async (input2) => toResult29(await client.callToolGet(tool, pick2(input2 ?? {})));
   server.registerTool(
     "agent.register",
     {
@@ -33547,7 +33942,7 @@ function registerAgentRegistryTools(server, client) {
 }
 
 // src/tools/agentsession.ts
-function toResult28(r) {
+function toResult30(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -33555,8 +33950,8 @@ function toResult28(r) {
 }
 var AGENTSESSION_TOOL_COUNT = 17;
 function registerAgentSessionTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult28(await client.callTool(tool, input2 ?? {}));
-  const fwdGet = (tool, pick2) => async (input2) => toResult28(await client.callToolGet(tool, pick2(input2 ?? {})));
+  const fwd = (tool) => async (input2) => toResult30(await client.callTool(tool, input2 ?? {}));
+  const fwdGet = (tool, pick2) => async (input2) => toResult30(await client.callToolGet(tool, pick2(input2 ?? {})));
   server.registerTool(
     "agent.spawn",
     {
@@ -33570,11 +33965,21 @@ function registerAgentSessionTools(server, client) {
   server.registerTool(
     "agent.send",
     {
-      description: "Send a message to an agent. Provide either agent_id (auto-spawns) or routing_token (from agent.route). Circuit breaker blocks if 3 consecutive failures occur.",
+      description: "Send a message to an agent. Provide either agent_id (auto-spawns) or routing_token (from agent.route), and either message or compact (UAP/1 TSV body stamped server-side). Circuit breaker blocks if 3 consecutive failures occur.",
       inputSchema: {
-        agent_id: external_exports.string().optional().describe("Agent profile ID (auto-spawns instance)"),
+        agent_id: external_exports.string().optional().describe("Agent profile ID, alias, or session_id"),
         routing_token: external_exports.string().optional().describe("Single-use routing token from agent.route"),
-        message: external_exports.string().min(1).describe("Message payload to deliver")
+        message: external_exports.string().min(1).optional().describe("Message payload to deliver"),
+        workspace_id: external_exports.string().optional().describe("Sender workspace_id for attribution and scoped API-key checks"),
+        from_alias: external_exports.string().optional().describe("Sender alias (verified against API-key binding or identity credential)"),
+        sender_session: external_exports.string().optional().describe("Announced A2A session_id of the sender (takes precedence over X-Ukar-Session-ID under HMAC enforcement)"),
+        compact: external_exports.object({
+          type: external_exports.enum(["ACK", "READY", "BLOCK", "HANDOFF", "VERDICT", "STATUS"]),
+          ref: external_exports.string().optional(),
+          ev: external_exports.string().optional(),
+          blk: external_exports.string().optional(),
+          next: external_exports.string().optional()
+        }).optional().describe("Structured UAP/1 coordination body (ADR-017); server stamps ws, id, from, and v=0")
       }
     },
     fwd("agent.send")
@@ -33636,7 +34041,7 @@ function registerAgentSessionTools(server, client) {
       const i = input2 ?? {};
       const instanceID = typeof i.instance_id === "string" ? i.instance_id : "";
       const body = { load: i.load, registration_token: i.registration_token };
-      return toResult28(
+      return toResult30(
         await client.callToolWithHeaders("agent.health", body, {
           "X-Agent-Instance-ID": instanceID
         })
@@ -33723,12 +34128,13 @@ function registerAgentSessionTools(server, client) {
     instance_id: external_exports.string().optional().describe("Agent instance ID to address directly"),
     agent_id: external_exports.string().optional().describe("Stable profile name / session_id \u2014 the instance ID is derived from it"),
     workspace_id: external_exports.string().optional().describe("Durable identity inbox: workspace_id (pair with alias)"),
-    alias: external_exports.string().optional().describe("Durable identity inbox: alias (pair with workspace_id)")
+    alias: external_exports.string().optional().describe("Durable identity inbox: alias (pair with workspace_id)"),
+    format: external_exports.enum(["compact"]).optional().describe("Set 'compact' to return UAP/1 TSV lines in compact_lines and omit verbose messages")
   };
   server.registerTool(
     "agent.inbox-drain",
     {
-      description: "Drain YOUR OWN session's pending durable A2A inbox \u2014 destructive: returned messages are marked acked and never redelivered. Address with agent_id (your own session_id) or instance_id. The instance is derived deterministically. Providing agent_id for a fixed resident session additively drains its durable identity inbox too. workspace_id+alias addresses a durable identity inbox directly, with NO authorization check on this endpoint today. Only pass it for your own established (workspace, alias) identity. Never pass it to inspect another agent's inbox. If you just called agent.send/agent.iam, a2a-receive.js may already have drained and surfaced new messages via additionalContext before this tool ran. An empty result here does not mean nothing arrived. Check your context first. Returns {instance_id, messages, count} merged in delivery order.",
+      description: "Drain YOUR OWN session's pending durable A2A inbox \u2014 destructive: returned messages are marked acked and never redelivered. Scoped remote mcp_api_keys must pass workspace_id and may drain only aliases, sessions, and instances they own. Returns {instance_id, messages, count}, or {instance_id, format:'compact', compact_lines, count} when format='compact'.",
       inputSchema: inboxAddressSchema
     },
     fwd("agent.inbox-drain")
@@ -33763,7 +34169,7 @@ function registerAgentSessionTools(server, client) {
 }
 
 // src/tools/agentspawnadk.ts
-function toResult29(r) {
+function toResult31(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -33772,7 +34178,7 @@ function toResult29(r) {
 var MODEL_OVERRIDE_DESC = "Optional model override. Allowlist: anthropic/claude-sonnet-4-6, anthropic/claude-opus-4-8, anthropic/claude-haiku-4-5";
 var AGENTSPAWNADK_TOOL_COUNT = 2;
 function registerAgentSpawnADKTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult29(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult31(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "agent.spawn-adk",
     {
@@ -33798,7 +34204,7 @@ function registerAgentSpawnADKTools(server, client) {
 }
 
 // src/tools/squad.ts
-function toResult30(r) {
+function toResult32(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -33811,8 +34217,8 @@ var squadMemberSchema = external_exports.object({
 });
 var SQUAD_TOOL_COUNT = 3;
 function registerSquadTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult30(await client.callTool(tool, input2 ?? {}));
-  const fwdGet = (tool, pick2) => async (input2) => toResult30(await client.callToolGet(tool, pick2(input2 ?? {})));
+  const fwd = (tool) => async (input2) => toResult32(await client.callTool(tool, input2 ?? {}));
+  const fwdGet = (tool, pick2) => async (input2) => toResult32(await client.callToolGet(tool, pick2(input2 ?? {})));
   server.registerTool(
     "squad.create",
     {
@@ -33852,7 +34258,7 @@ function registerSquadTools(server, client) {
 }
 
 // src/tools/pipeline.ts
-function toResult31(r) {
+function toResult33(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -33862,7 +34268,7 @@ function toResult31(r) {
 }
 var PIPELINE_TOOL_COUNT = 6;
 function registerPipelineTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult31(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult33(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "pipeline.activate",
     {
@@ -33934,7 +34340,7 @@ function registerPipelineTools(server, client) {
 }
 
 // src/tools/gradle.ts
-function toResult32(r) {
+function toResult34(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -33944,7 +34350,7 @@ function toResult32(r) {
 }
 var GRADLE_TOOL_COUNT = 5;
 function registerGradleTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult32(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult34(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "gradle.get",
     {
@@ -34002,7 +34408,7 @@ function registerGradleTools(server, client) {
 }
 
 // src/tools/filemanager_create.ts
-function toResult33(r) {
+function toResult35(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34012,7 +34418,7 @@ function toResult33(r) {
 }
 var FILEMANAGER_CREATE_TOOL_COUNT = 1;
 function registerFileManagerCreateTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult33(
+  const fwd = (tool) => async (input2) => toResult35(
     await client.callTool(tool, input2 ?? {})
   );
   server.registerTool(
@@ -34032,7 +34438,7 @@ function registerFileManagerCreateTools(server, client) {
 }
 
 // src/tools/filemanager_read.ts
-function toResult34(r) {
+function toResult36(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34042,7 +34448,7 @@ function toResult34(r) {
 }
 var FILEMANAGER_READ_TOOL_COUNT = 4;
 function registerFileManagerReadTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult34(
+  const fwd = (tool) => async (input2) => toResult36(
     await client.callTool(tool, input2 ?? {})
   );
   server.registerTool(
@@ -34097,7 +34503,7 @@ function registerFileManagerReadTools(server, client) {
 }
 
 // src/tools/filemanager_write.ts
-function toResult35(r) {
+function toResult37(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34107,7 +34513,7 @@ function toResult35(r) {
 }
 var FILEMANAGER_WRITE_TOOL_COUNT = 6;
 function registerFileManagerWriteTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult35(
+  const fwd = (tool) => async (input2) => toResult37(
     await client.callTool(tool, input2 ?? {})
   );
   server.registerTool(
@@ -34201,7 +34607,7 @@ function registerFileManagerWriteTools(server, client) {
 }
 
 // src/tools/filemanager_delete.ts
-function toResult36(r) {
+function toResult38(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34211,7 +34617,7 @@ function toResult36(r) {
 }
 var FILEMANAGER_DELETE_TOOL_COUNT = 1;
 function registerFileManagerDeleteTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult36(
+  const fwd = (tool) => async (input2) => toResult38(
     await client.callTool(tool, input2 ?? {})
   );
   server.registerTool(
@@ -34229,7 +34635,7 @@ function registerFileManagerDeleteTools(server, client) {
 }
 
 // src/tools/filemanager_move.ts
-function toResult37(r) {
+function toResult39(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34239,7 +34645,7 @@ function toResult37(r) {
 }
 var FILEMANAGER_MOVE_TOOL_COUNT = 1;
 function registerFileManagerMoveTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult37(
+  const fwd = (tool) => async (input2) => toResult39(
     await client.callTool(tool, input2 ?? {})
   );
   server.registerTool(
@@ -34258,7 +34664,7 @@ function registerFileManagerMoveTools(server, client) {
 }
 
 // src/tools/worktree.ts
-function toResult38(r) {
+function toResult40(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34279,7 +34685,7 @@ function registerWorktreeTools(server, client) {
         session_id: external_exports.string().optional().describe("Session ID \u2014 used for future session-context resolution.")
       })
     },
-    async (input2) => toResult38(
+    async (input2) => toResult40(
       await client.callTool(
         "worktree.manage",
         input2 ?? {}
@@ -34289,7 +34695,7 @@ function registerWorktreeTools(server, client) {
 }
 
 // src/tools/environment.ts
-function toResult39(r) {
+function toResult41(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34311,7 +34717,7 @@ function registerEnvironmentTools(server, client) {
         reconcile: external_exports.boolean().optional().describe("Reconcile against the live runtime before listing (default true).")
       })
     },
-    async (input2) => toResult39(await client.callTool("environment.registry-list", input2 ?? {}))
+    async (input2) => toResult41(await client.callTool("environment.registry-list", input2 ?? {}))
   );
   server.registerTool(
     "environment.registry-reap",
@@ -34323,7 +34729,7 @@ function registerEnvironmentTools(server, client) {
         older_than_minutes: external_exports.number().optional().describe("Only reap rows untouched for at least this many minutes.")
       })
     },
-    async (input2) => toResult39(await client.callTool("environment.registry-reap", input2 ?? {}))
+    async (input2) => toResult41(await client.callTool("environment.registry-reap", input2 ?? {}))
   );
   server.registerTool(
     "environment.registry-claim",
@@ -34335,7 +34741,7 @@ function registerEnvironmentTools(server, client) {
         owner_kind: external_exports.string().optional().describe("Owner kind (dispatch|swarm|manual).")
       })
     },
-    async (input2) => toResult39(await client.callTool("environment.registry-claim", input2 ?? {}))
+    async (input2) => toResult41(await client.callTool("environment.registry-claim", input2 ?? {}))
   );
   server.registerTool(
     "environment.registry-release",
@@ -34345,12 +34751,12 @@ function registerEnvironmentTools(server, client) {
         env_id: external_exports.string().describe("Environment id to release from the registry.")
       })
     },
-    async (input2) => toResult39(await client.callTool("environment.registry-release", input2 ?? {}))
+    async (input2) => toResult41(await client.callTool("environment.registry-release", input2 ?? {}))
   );
 }
 
 // src/tools/context_ownership.ts
-function toResult40(r) {
+function toResult42(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34371,7 +34777,7 @@ function registerContextOwnershipTools(server, client) {
         force: external_exports.boolean().optional().describe("If true, take over an existing claim.")
       })
     },
-    async (input2) => toResult40(await client.callTool("context.ownership-claim", input2 ?? {}))
+    async (input2) => toResult42(await client.callTool("context.ownership-claim", input2 ?? {}))
   );
   server.registerTool(
     "context.ownership-release",
@@ -34382,7 +34788,7 @@ function registerContextOwnershipTools(server, client) {
         agent_name: external_exports.string().describe("Agent releasing the context (must be the current owner).")
       })
     },
-    async (input2) => toResult40(await client.callTool("context.ownership-release", input2 ?? {}))
+    async (input2) => toResult42(await client.callTool("context.ownership-release", input2 ?? {}))
   );
   server.registerTool(
     "context.ownership-list",
@@ -34390,12 +34796,12 @@ function registerContextOwnershipTools(server, client) {
       description: "List all current context ownership records.",
       inputSchema: external_exports.object({})
     },
-    async (input2) => toResult40(await client.callTool("context.ownership-list", input2 ?? {}))
+    async (input2) => toResult42(await client.callTool("context.ownership-list", input2 ?? {}))
   );
 }
 
 // src/tools/context_rag.ts
-function toResult41(r) {
+function toResult43(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34419,7 +34825,7 @@ function registerContextRagTools(server, client) {
         to_date: external_exports.string().optional().describe("ISO date upper bound.")
       })
     },
-    async (input2) => toResult41(await client.callTool("context.rag-search", input2 ?? {}))
+    async (input2) => toResult43(await client.callTool("context.rag-search", input2 ?? {}))
   );
   server.registerTool(
     "context.rag-reindex",
@@ -34427,12 +34833,12 @@ function registerContextRagTools(server, client) {
       description: "Trigger reindex of all context-namespace documents (notes, sessions, checkpoints) in the vector store.",
       inputSchema: external_exports.object({})
     },
-    async (input2) => toResult41(await client.callTool("context.rag-reindex", input2 ?? {}))
+    async (input2) => toResult43(await client.callTool("context.rag-reindex", input2 ?? {}))
   );
 }
 
 // src/tools/rag_oracle.ts
-function toResult42(r) {
+function toResult44(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34452,7 +34858,7 @@ function registerRagOracleTools(server, client) {
         domain: external_exports.enum(["tools", "governance", "workflows", "patterns", "quick_reference"]).optional().describe("Filter by Oracle domain.")
       })
     },
-    async (input2) => toResult42(await client.callTool("rag.oracle-search", input2 ?? {}))
+    async (input2) => toResult44(await client.callTool("rag.oracle-search", input2 ?? {}))
   );
   server.registerTool(
     "oracle.search-tools",
@@ -34464,7 +34870,7 @@ function registerRagOracleTools(server, client) {
         limit: external_exports.number().int().min(1).max(50).optional().describe("Max number of distinct tools to return (default 10).")
       })
     },
-    async (input2) => toResult42(await client.callTool("oracle.search-tools", input2 ?? {}))
+    async (input2) => toResult44(await client.callTool("oracle.search-tools", input2 ?? {}))
   );
   server.registerTool(
     "rag.oracle-index",
@@ -34481,7 +34887,7 @@ function registerRagOracleTools(server, client) {
         ).min(1).describe("Documents to index into the Oracle namespace.")
       })
     },
-    async (input2) => toResult42(await client.callTool("rag.oracle-index", input2 ?? {}))
+    async (input2) => toResult44(await client.callTool("rag.oracle-index", input2 ?? {}))
   );
   server.registerTool(
     "oracle.reindex",
@@ -34489,7 +34895,7 @@ function registerRagOracleTools(server, client) {
       description: "Full rebuild of the Oracle RAG namespace from docs/oracle-guides/*.md on disk. It audits each guide. It removes chunks for guides deleted from disk. It upserts current content for the rest. Use after editing an EXISTING oracle guide. The boot-time auto-index only runs once, and it skips whenever the namespace already has content. So the auto-index never picks up edits automatically. Runs asynchronously (returns immediately) \u2014 poll oracle.reindex-status for completion and the result summary.",
       inputSchema: external_exports.object({})
     },
-    async (input2) => toResult42(await client.callTool("oracle.reindex", input2 ?? {}))
+    async (input2) => toResult44(await client.callTool("oracle.reindex", input2 ?? {}))
   );
   server.registerTool(
     "oracle.reindex-status",
@@ -34497,7 +34903,7 @@ function registerRagOracleTools(server, client) {
       description: "Poll the outcome of the last oracle.reindex run: {running, last_finished?, last_error?, last_result?: {indexed_files, chunks_created, chunks_removed, violations_skipped}}.",
       inputSchema: external_exports.object({})
     },
-    async (input2) => toResult42(await client.callTool("oracle.reindex-status", input2 ?? {}))
+    async (input2) => toResult44(await client.callTool("oracle.reindex-status", input2 ?? {}))
   );
   server.registerTool(
     "oracle.coverage-audit",
@@ -34505,7 +34911,7 @@ function registerRagOracleTools(server, client) {
       description: "Set-diff between MCP tools actually exposed (ukar-mcp registerTool call sites) and tools documented in indexed oracle guides (related_tools frontmatter). Returns tools_total, tools_documentadas, cobertura_pct, tools_sem_guide[] (real tools no guide references), related_tools_mortos{guide\u2192names} (stale/renamed references), and guides_fora_do_rag[] (guides excluded from the index by schema violations).",
       inputSchema: external_exports.object({})
     },
-    async (input2) => toResult42(await client.callTool("oracle.coverage-audit", input2 ?? {}))
+    async (input2) => toResult44(await client.callTool("oracle.coverage-audit", input2 ?? {}))
   );
   server.registerTool(
     "oracle.gaps-report",
@@ -34513,7 +34919,7 @@ function registerRagOracleTools(server, client) {
       description: "Cluster oracle-search misses by embedding similarity into a prioritized documentation-gap queue. A miss is a query whose best score fell below threshold, or that returned nothing. The tool rag.oracle-search logs each miss into oracle_misses. Returns total_misses, total_clusters, and clusters[] ({representative_query, queries[], count, avg_best_score}) sorted by count descending \u2014 the top cluster is the question the oracle answers worst, most often.",
       inputSchema: external_exports.object({})
     },
-    async (input2) => toResult42(await client.callTool("oracle.gaps-report", input2 ?? {}))
+    async (input2) => toResult44(await client.callTool("oracle.gaps-report", input2 ?? {}))
   );
   server.registerTool(
     "oracle.consult",
@@ -34524,7 +34930,7 @@ function registerRagOracleTools(server, client) {
         workspace_id: external_exports.string().optional().describe("Workspace ID \u2014 enables workspace KB/tip enrichment (optional).")
       })
     },
-    async (input2) => toResult42(await client.callTool("oracle.consult", input2 ?? {}))
+    async (input2) => toResult44(await client.callTool("oracle.consult", input2 ?? {}))
   );
   server.registerTool(
     "oracle.stale-report",
@@ -34532,7 +34938,7 @@ function registerRagOracleTools(server, client) {
       description: "Needs_review queue of oracle guides possibly stale after a commit changed one of their documented tools' Go handlers (EP-106 Wave 4). Returns {entries: [{tool_name, guide_doc_ids[], last_commit_sha, last_commit_files[], marked_at}], total_needs_review} sorted most-recently-marked first. Marking itself is automatic (a git commit hook + scripts/oracle-stale-mark, out of scope for MCP) \u2014 this tool is read-only.",
       inputSchema: external_exports.object({})
     },
-    async () => toResult42(await client.callToolGet("oracle.stale-report", {}))
+    async () => toResult44(await client.callToolGet("oracle.stale-report", {}))
   );
   server.registerTool(
     "oracle.stale-resolve",
@@ -34542,7 +34948,7 @@ function registerRagOracleTools(server, client) {
         tool_name: external_exports.string().describe("Tool name to mark ok (as it appears in oracle.stale-report entries).")
       })
     },
-    async (input2) => toResult42(await client.callTool("oracle.stale-resolve", input2 ?? {}))
+    async (input2) => toResult44(await client.callTool("oracle.stale-resolve", input2 ?? {}))
   );
   server.registerTool(
     "oracle.tool-error-report",
@@ -34550,12 +34956,12 @@ function registerRagOracleTools(server, client) {
       description: "Aggregates recorded tool-execution errors (from the ToolErrorMiddleware) by tool_name/status_code \u2014 a prioritized-by-frequency failing-tools queue, paralleling oracle.gaps-report's role for search misses (CD-ORACLE-ERROR-CONSULT). Returns {total_errors, groups: [{tool_name, status_code, count}]} sorted most-frequent first.",
       inputSchema: external_exports.object({})
     },
-    async () => toResult42(await client.callTool("oracle.tool-error-report", {}))
+    async () => toResult44(await client.callTool("oracle.tool-error-report", {}))
   );
 }
 
 // src/tools/rag_oracle_guidefactory.ts
-function toResult43(r) {
+function toResult45(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34573,7 +34979,7 @@ function registerOracleGuideFactoryTools(server, client) {
         tool_name: external_exports.string().describe('Canonical MCP tool name to draft a guide for (e.g. "tool-advisor").')
       })
     },
-    async (input2) => toResult43(await client.callTool("oracle.guide-factory-run", input2 ?? {}))
+    async (input2) => toResult45(await client.callTool("oracle.guide-factory-run", input2 ?? {}))
   );
   server.registerTool(
     "oracle.guide-factory-batch",
@@ -34583,7 +34989,7 @@ function registerOracleGuideFactoryTools(server, client) {
         tool_names: external_exports.array(external_exports.string()).min(1).describe("Tool names to draft guides for, processed in order.")
       })
     },
-    async (input2) => toResult43(await client.callTool("oracle.guide-factory-batch", input2 ?? {}))
+    async (input2) => toResult45(await client.callTool("oracle.guide-factory-batch", input2 ?? {}))
   );
   server.registerTool(
     "oracle.guide-factory-approve",
@@ -34593,7 +34999,7 @@ function registerOracleGuideFactoryTools(server, client) {
         id: external_exports.string().describe("Review item id (as returned by oracle.guide-factory-run/-batch/-list).")
       })
     },
-    async (input2) => toResult43(await client.callTool("oracle.guide-factory-approve", input2 ?? {}))
+    async (input2) => toResult45(await client.callTool("oracle.guide-factory-approve", input2 ?? {}))
   );
   server.registerTool(
     "oracle.guide-factory-reject",
@@ -34604,7 +35010,7 @@ function registerOracleGuideFactoryTools(server, client) {
         reason: external_exports.string().optional().describe("Why the draft was rejected.")
       })
     },
-    async (input2) => toResult43(await client.callTool("oracle.guide-factory-reject", input2 ?? {}))
+    async (input2) => toResult45(await client.callTool("oracle.guide-factory-reject", input2 ?? {}))
   );
   server.registerTool(
     "oracle.guide-factory-list",
@@ -34618,13 +35024,13 @@ function registerOracleGuideFactoryTools(server, client) {
       const { status } = input2 ?? {};
       const params = {};
       if (status !== void 0) params.status = status;
-      return toResult43(await client.callToolGet("oracle.guide-factory-list", params));
+      return toResult45(await client.callToolGet("oracle.guide-factory-list", params));
     }
   );
 }
 
 // src/tools/rag_oracle_digest.ts
-function toResult44(r) {
+function toResult46(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34643,7 +35049,7 @@ function registerOracleDigestTools(server, client) {
         section_slug: external_exports.string().describe('H2 section slug within the guide, e.g. "antagonist-gate-outcomes".')
       })
     },
-    async (input2) => toResult44(await client.callTool("oracle.digest-generate", input2 ?? {}))
+    async (input2) => toResult46(await client.callTool("oracle.digest-generate", input2 ?? {}))
   );
   server.registerTool(
     "oracle.digest-backfill",
@@ -34653,12 +35059,12 @@ function registerOracleDigestTools(server, client) {
         guide_slugs: external_exports.array(external_exports.string()).min(1).describe('Oracle guide slugs to backfill, e.g. ["antagonist-gate", "skillforge-candidates"].')
       })
     },
-    async (input2) => toResult44(await client.callTool("oracle.digest-backfill", input2 ?? {}))
+    async (input2) => toResult46(await client.callTool("oracle.digest-backfill", input2 ?? {}))
   );
 }
 
 // src/tools/rag_contract.ts
-function toResult45(r) {
+function toResult47(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34679,7 +35085,7 @@ function registerRagContractTools(server, client) {
         contract_id: external_exports.string().optional().describe("Narrow the search to a single contract's chunks.")
       })
     },
-    async (input2) => toResult45(await client.callTool("rag.contract-search", input2 ?? {}))
+    async (input2) => toResult47(await client.callTool("rag.contract-search", input2 ?? {}))
   );
   server.registerTool(
     "rag.contract-index",
@@ -34697,12 +35103,12 @@ function registerRagContractTools(server, client) {
         ).min(1).describe("Documents to index into the contracts namespace.")
       })
     },
-    async (input2) => toResult45(await client.callTool("rag.contract-index", input2 ?? {}))
+    async (input2) => toResult47(await client.callTool("rag.contract-index", input2 ?? {}))
   );
 }
 
 // src/tools/rag_lifecycle.ts
-function toResult46(r) {
+function toResult48(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34721,7 +35127,7 @@ function registerRagLifecycleTools(server, client) {
         namespace: external_exports.string().optional().describe("Optional namespace filter (context, oracle, or general).")
       })
     },
-    async (input2) => toResult46(await client.callTool("rag.delete", input2 ?? {}))
+    async (input2) => toResult48(await client.callTool("rag.delete", input2 ?? {}))
   );
   server.registerTool(
     "rag.update",
@@ -34736,7 +35142,7 @@ function registerRagLifecycleTools(server, client) {
         })
       })
     },
-    async (input2) => toResult46(await client.callTool("rag.update", input2 ?? {}))
+    async (input2) => toResult48(await client.callTool("rag.update", input2 ?? {}))
   );
   server.registerTool(
     "rag.status",
@@ -34744,12 +35150,12 @@ function registerRagLifecycleTools(server, client) {
       description: "Show RAG vector store status (store type, health).",
       inputSchema: external_exports.object({})
     },
-    async (input2) => toResult46(await client.callTool("rag.status", input2 ?? {}))
+    async (input2) => toResult48(await client.callTool("rag.status", input2 ?? {}))
   );
 }
 
 // src/tools/kanban_intel.ts
-function toResult47(r) {
+function toResult49(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34771,7 +35177,7 @@ function registerKanbanIntelTools(server, client) {
         workspace_id: external_exports.string().optional()
       })
     },
-    async (input2) => toResult47(await client.callTool("kanban.auto-groom", input2 ?? {}))
+    async (input2) => toResult49(await client.callTool("kanban.auto-groom", input2 ?? {}))
   );
   server.registerTool(
     "kanban.fast-track",
@@ -34785,7 +35191,7 @@ function registerKanbanIntelTools(server, client) {
         workspace_id: external_exports.string().optional()
       })
     },
-    async (input2) => toResult47(await client.callTool("kanban.fast-track", input2 ?? {}))
+    async (input2) => toResult49(await client.callTool("kanban.fast-track", input2 ?? {}))
   );
   server.registerTool(
     "kanban.board-gc",
@@ -34797,7 +35203,7 @@ function registerKanbanIntelTools(server, client) {
         workspace_id: external_exports.string().optional()
       })
     },
-    async (input2) => toResult47(await client.callTool("kanban.board-gc", input2 ?? {}))
+    async (input2) => toResult49(await client.callTool("kanban.board-gc", input2 ?? {}))
   );
   server.registerTool(
     "kanban.grooming-validate",
@@ -34808,12 +35214,12 @@ function registerKanbanIntelTools(server, client) {
         workspace_id: external_exports.string().optional()
       })
     },
-    async (input2) => toResult47(await client.callTool("kanban.grooming-validate", input2 ?? {}))
+    async (input2) => toResult49(await client.callTool("kanban.grooming-validate", input2 ?? {}))
   );
 }
 
 // src/tools/kanban_agent_context.ts
-function toResult48(r) {
+function toResult50(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34823,7 +35229,7 @@ function toResult48(r) {
 }
 var KANBAN_AGENT_CONTEXT_TOOL_COUNT = 7;
 function registerKanbanAgentContextTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult48(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult50(await client.callTool(tool, input2));
   server.registerTool(
     "kanban.agent-profile-epic-set",
     {
@@ -34915,7 +35321,7 @@ function registerKanbanAgentContextTools(server, client) {
 }
 
 // src/tools/kanban_stack.ts
-function toResult49(r) {
+function toResult51(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34925,7 +35331,7 @@ function toResult49(r) {
 }
 var KANBAN_STACK_TOOL_COUNT = 2;
 function registerKanbanStackTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult49(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult51(await client.callTool(tool, input2));
   server.registerTool(
     "kanban.patch-verdict-record",
     {
@@ -34962,7 +35368,7 @@ function registerKanbanStackTools(server, client) {
 }
 
 // src/tools/vault_navigation.ts
-function toResult50(r) {
+function toResult52(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -34981,7 +35387,7 @@ function registerVaultNavigationTools(server, client) {
         workspace_id: wsField
       })
     },
-    async (input2) => toResult50(await client.callTool("vault.inspect", input2 ?? {}))
+    async (input2) => toResult52(await client.callTool("vault.inspect", input2 ?? {}))
   );
   server.registerTool(
     "vault.manage",
@@ -34995,7 +35401,7 @@ function registerVaultNavigationTools(server, client) {
         workspace_id: wsField
       })
     },
-    async (input2) => toResult50(await client.callTool("vault.manage", input2 ?? {}))
+    async (input2) => toResult52(await client.callTool("vault.manage", input2 ?? {}))
   );
   server.registerTool(
     "vault.compress-folder",
@@ -35008,7 +35414,7 @@ function registerVaultNavigationTools(server, client) {
         workspace_id: wsField
       })
     },
-    async (input2) => toResult50(await client.callTool("vault.compress-folder", input2 ?? {}))
+    async (input2) => toResult52(await client.callTool("vault.compress-folder", input2 ?? {}))
   );
   server.registerTool(
     "vault.compress-async",
@@ -35019,7 +35425,7 @@ function registerVaultNavigationTools(server, client) {
         workspace_id: wsField
       })
     },
-    async (input2) => toResult50(await client.callTool("vault.compress-async", input2 ?? {}))
+    async (input2) => toResult52(await client.callTool("vault.compress-async", input2 ?? {}))
   );
   server.registerTool(
     "vault.compress-async-status",
@@ -35031,7 +35437,7 @@ function registerVaultNavigationTools(server, client) {
         workspace_id: wsField
       })
     },
-    async (input2) => toResult50(await client.callTool("vault.compress-async-status", input2 ?? {}))
+    async (input2) => toResult52(await client.callTool("vault.compress-async-status", input2 ?? {}))
   );
   server.registerTool(
     "vault.compress-apply",
@@ -35043,7 +35449,7 @@ function registerVaultNavigationTools(server, client) {
         workspace_id: wsField
       })
     },
-    async (input2) => toResult50(await client.callTool("vault.compress-apply", input2 ?? {}))
+    async (input2) => toResult52(await client.callTool("vault.compress-apply", input2 ?? {}))
   );
   server.registerTool(
     "vault.dedup-async",
@@ -35056,7 +35462,7 @@ function registerVaultNavigationTools(server, client) {
         )
       })
     },
-    async (input2) => toResult50(await client.callTool("vault.dedup-async", input2 ?? {}))
+    async (input2) => toResult52(await client.callTool("vault.dedup-async", input2 ?? {}))
   );
   server.registerTool(
     "vault.dedup-status",
@@ -35067,7 +35473,7 @@ function registerVaultNavigationTools(server, client) {
         workspace_id: external_exports.string().optional().describe("Workspace ID (alternative lookup key to job_id).")
       })
     },
-    async (input2) => toResult50(await client.callTool("vault.dedup-status", input2 ?? {}))
+    async (input2) => toResult52(await client.callTool("vault.dedup-status", input2 ?? {}))
   );
   server.registerTool(
     "vault.dedup-apply",
@@ -35079,7 +35485,7 @@ function registerVaultNavigationTools(server, client) {
         workspace_id: wsField
       })
     },
-    async (input2) => toResult50(await client.callTool("vault.dedup-apply", input2 ?? {}))
+    async (input2) => toResult52(await client.callTool("vault.dedup-apply", input2 ?? {}))
   );
   server.registerTool(
     "vault.dedup-cancel",
@@ -35090,12 +35496,12 @@ function registerVaultNavigationTools(server, client) {
         workspace_id: wsField
       })
     },
-    async (input2) => toResult50(await client.callTool("vault.dedup-cancel", input2 ?? {}))
+    async (input2) => toResult52(await client.callTool("vault.dedup-cancel", input2 ?? {}))
   );
 }
 
 // src/tools/context_todo.ts
-function toResult51(r) {
+function toResult53(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35117,7 +35523,7 @@ function registerContextTodoTools(server, client) {
         tags: external_exports.array(external_exports.string()).optional().describe("Optional tags.")
       })
     },
-    async (input2) => toResult51(await client.callTool("context.todo-add", input2 ?? {}))
+    async (input2) => toResult53(await client.callTool("context.todo-add", input2 ?? {}))
   );
   server.registerTool(
     "context.todo-complete",
@@ -35127,7 +35533,7 @@ function registerContextTodoTools(server, client) {
         id: external_exports.string().describe("Todo ID to mark as done.")
       })
     },
-    async (input2) => toResult51(await client.callTool("context.todo-complete", input2 ?? {}))
+    async (input2) => toResult53(await client.callTool("context.todo-complete", input2 ?? {}))
   );
   server.registerTool(
     "context.todo-list",
@@ -35138,12 +35544,12 @@ function registerContextTodoTools(server, client) {
         status: external_exports.enum(["open", "done"]).optional().describe("Filter by status (omit for all).")
       })
     },
-    async (input2) => toResult51(await client.callTool("context.todo-list", input2 ?? {}))
+    async (input2) => toResult53(await client.callTool("context.todo-list", input2 ?? {}))
   );
 }
 
 // src/tools/rag_extended.ts
-function toResult52(r) {
+function toResult54(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35164,7 +35570,7 @@ function registerRagExtendedTools(server, client) {
         context_lines: external_exports.number().int().min(0).optional().describe("Extra lines of context on each side (default 0).")
       })
     },
-    async (input2) => toResult52(await client.callTool("rag.snippet", input2 ?? {}))
+    async (input2) => toResult54(await client.callTool("rag.snippet", input2 ?? {}))
   );
   server.registerTool(
     "rag.metadata-search",
@@ -35176,7 +35582,7 @@ function registerRagExtendedTools(server, client) {
         filters: external_exports.record(external_exports.string(), external_exports.string()).optional().describe("Metadata key\u2192value pairs to filter by (all must match).")
       })
     },
-    async (input2) => toResult52(await client.callTool("rag.metadata-search", input2 ?? {}))
+    async (input2) => toResult54(await client.callTool("rag.metadata-search", input2 ?? {}))
   );
   server.registerTool(
     "rag.infra-topology-index",
@@ -35186,12 +35592,12 @@ function registerRagExtendedTools(server, client) {
         workspace_root: external_exports.string().describe("Absolute workspace root path to walk for infra files.")
       })
     },
-    async (input2) => toResult52(await client.callTool("rag.infra-topology-index", input2 ?? {}))
+    async (input2) => toResult54(await client.callTool("rag.infra-topology-index", input2 ?? {}))
   );
 }
 
 // src/tools/gate.ts
-function toResult53(r) {
+function toResult55(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35201,7 +35607,7 @@ function toResult53(r) {
 }
 var GATE_TOOL_COUNT = 4;
 function registerGateTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult53(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult55(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "gate.run",
     {
@@ -35251,7 +35657,7 @@ function registerGateTools(server, client) {
 }
 
 // src/tools/tool_advisor.ts
-function toResult54(r) {
+function toResult56(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35261,7 +35667,7 @@ function toResult54(r) {
 }
 var TOOL_ADVISOR_TOOL_COUNT = 1;
 function registerToolAdvisorTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult54(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult56(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "tool-advisor",
     {
@@ -35277,7 +35683,7 @@ function registerToolAdvisorTools(server, client) {
 }
 
 // src/tools/data_csv.ts
-function toResult55(r) {
+function toResult57(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35287,7 +35693,7 @@ function toResult55(r) {
 }
 var DATA_CSV_TOOL_COUNT = 1;
 function registerDataCsvTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult55(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult57(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "data.csv-query",
     {
@@ -35309,7 +35715,7 @@ function registerDataCsvTools(server, client) {
 }
 
 // src/tools/data_yaml_json.ts
-function toResult56(r) {
+function toResult58(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35319,7 +35725,7 @@ function toResult56(r) {
 }
 var DATA_YAML_JSON_TOOL_COUNT = 4;
 function registerDataYAMLJSONTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult56(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult58(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "data-yaml-get",
     {
@@ -35373,7 +35779,7 @@ function registerDataYAMLJSONTools(server, client) {
 }
 
 // src/tools/workspace_reset.ts
-function toResult57(r) {
+function toResult59(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35383,7 +35789,7 @@ function toResult57(r) {
 }
 var WORKSPACE_RESET_TOOL_COUNT = 2;
 function registerWorkspaceResetTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult57(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult59(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "workspace.reset-with-backup",
     {
@@ -35410,7 +35816,7 @@ function registerWorkspaceResetTools(server, client) {
 }
 
 // src/tools/recovery_mode.ts
-function toResult58(r) {
+function toResult60(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35420,7 +35826,7 @@ function toResult58(r) {
 }
 var RECOVERY_MODE_TOOL_COUNT = 3;
 function registerRecoveryModeTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult58(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult60(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "recovery-mode.activate",
     {
@@ -35446,12 +35852,12 @@ function registerRecoveryModeTools(server, client) {
       description: "Check current recovery mode state. Auto-reports expired entries as inactive. Returns {active, expires_at?, justification?}.",
       inputSchema: {}
     },
-    async () => toResult58(await client.callToolGet("recovery-mode.status"))
+    async () => toResult60(await client.callToolGet("recovery-mode.status"))
   );
 }
 
 // src/tools/envsnap.ts
-function toResult59(r) {
+function toResult61(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35461,7 +35867,7 @@ function toResult59(r) {
 }
 var ENVSNAP_TOOL_COUNT = 8;
 function registerEnvSnapTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult59(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult61(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "envset-create",
     {
@@ -35572,12 +35978,12 @@ function registerEnvSnapTools(server, client) {
 }
 
 // src/tools/pty.ts
-function toResult60(r) {
+function toResult62(r) {
   return { content: [{ type: "text", text: JSON.stringify(r) }] };
 }
 var PTY_TOOL_COUNT = 5;
 function registerPtyTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult60(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult62(await client.callTool(tool, input2));
   server.registerTool(
     "pty.session-start",
     {
@@ -35633,12 +36039,19 @@ function registerPtyTools(server, client) {
 }
 
 // src/tools/ukarconfig.ts
-function toResult61(r) {
+function toResult63(r) {
   return { content: [{ type: "text", text: JSON.stringify(r) }] };
 }
-var UKARCONFIG_TOOL_COUNT = 4;
+var UKARCONFIG_TOOL_COUNT = 8;
+var rolePatchSchema = external_exports.object({
+  role: external_exports.string().optional(),
+  provider: external_exports.string(),
+  model: external_exports.string(),
+  think: external_exports.boolean().optional(),
+  num_ctx: external_exports.number().int().min(0).optional()
+});
 function registerUkarConfigTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult61(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult63(await client.callTool(tool, input2));
   server.registerTool(
     "config.get",
     {
@@ -35671,10 +36084,74 @@ function registerUkarConfigTools(server, client) {
     },
     fwd("config.reset")
   );
+  server.registerTool(
+    "ai-config.get",
+    {
+      description: "Inspect the active declarative AI provider config (ai-providers.yaml): providers, wire protocols, all 9 canonical roles, and live readiness (never exposes secrets).",
+      inputSchema: { config_path: external_exports.string().optional() }
+    },
+    fwd("ai-config.get")
+  );
+  server.registerTool(
+    "ai-config.set-role",
+    {
+      description: "Assign heterogeneous per-role (provider, model) routing in ai-providers.yaml. Supports a single role (role+provider+model) or a batch map (roles) so different tasks use different providers and models simultaneously.",
+      inputSchema: {
+        config_path: external_exports.string().optional(),
+        default_provider: external_exports.string().optional(),
+        role: external_exports.string().optional(),
+        provider: external_exports.string().optional(),
+        model: external_exports.string().optional(),
+        think: external_exports.boolean().optional(),
+        num_ctx: external_exports.number().int().min(0).optional(),
+        roles: external_exports.record(external_exports.string(), rolePatchSchema).optional()
+      }
+    },
+    fwd("ai-config.set-role")
+  );
+  server.registerTool(
+    "ai-config.set-provider",
+    {
+      description: "Add or update a provider backend in ai-providers.yaml (kinds: ollama, ollama_cloud, openai_compat, xai_responses, opencode_zen, gemini_api, cli_headless). Never pass inline api_key \u2014 use api_key_env and store secrets in ~/.ukar/env (0600).",
+      inputSchema: {
+        config_path: external_exports.string().optional(),
+        name: external_exports.string(),
+        kind: external_exports.enum([
+          "ollama",
+          "ollama_cloud",
+          "openai_compat",
+          "xai_responses",
+          "opencode_zen",
+          "gemini_api",
+          "cli_headless"
+        ]),
+        base_url: external_exports.string().optional(),
+        api_key_env: external_exports.string().optional(),
+        protocol: external_exports.string().optional(),
+        command: external_exports.string().optional(),
+        args: external_exports.array(external_exports.string()).optional(),
+        model_flag: external_exports.string().optional(),
+        system_flag: external_exports.string().optional(),
+        prompt_mode: external_exports.enum(["stdin", "arg"]).optional(),
+        default_model: external_exports.string().optional(),
+        keep_alive: external_exports.string().optional(),
+        timeout_sec: external_exports.number().int().min(1).optional()
+      }
+    },
+    fwd("ai-config.set-provider")
+  );
+  server.registerTool(
+    "ai-config.validate",
+    {
+      description: "Validate ai-providers.yaml schema, check all 9 canonical roles resolve cleanly, and probe every referenced provider without exposing secrets or making paid API calls.",
+      inputSchema: { config_path: external_exports.string().optional() }
+    },
+    fwd("ai-config.validate")
+  );
 }
 
 // src/tools/azurecred.ts
-function toResult62(r) {
+function toResult64(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35683,7 +36160,7 @@ function toResult62(r) {
 var CRED_TYPE_DESC = "Credential type: pat | ssh | msal";
 var AZURECRED_TOOL_COUNT = 4;
 function registerAzureCredTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult62(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult64(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "credential.status",
     {
@@ -35728,7 +36205,7 @@ function registerAzureCredTools(server, client) {
 }
 
 // src/tools/azurepr.ts
-function toResult63(r) {
+function toResult65(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35744,7 +36221,7 @@ var wsCtx = {
   session_id: external_exports.string().optional().describe("Context session ID \u2014 used to look up session.git_workspace_id as a workspace resolution fallback")
 };
 function registerAzurePRTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult63(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult65(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "azure-pr-create",
     {
@@ -35890,7 +36367,7 @@ function registerAzurePRTools(server, client) {
 }
 
 // src/tools/gcptools.ts
-function toResult64(r) {
+function toResult66(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35900,7 +36377,7 @@ function toResult64(r) {
 }
 var GCP_TOOL_COUNT = 6;
 function registerGCPTools(server, client) {
-  const fwd = (tool2) => async (input2) => toResult64(await client.callTool(tool2, input2 ?? {}));
+  const fwd = (tool2) => async (input2) => toResult66(await client.callTool(tool2, input2 ?? {}));
   const tool = (name, description, inputSchema) => {
     server.registerTool(name, { description, inputSchema }, fwd(name));
   };
@@ -35979,7 +36456,7 @@ function registerGCPTools(server, client) {
 }
 
 // src/tools/adoops.ts
-function toResult65(r) {
+function toResult67(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -35988,7 +36465,7 @@ function toResult65(r) {
 var ADOOPS_TOOL_COUNT = 15;
 var TEST_RUN_STATES = ["notStarted", "inProgress", "completed", "aborted"];
 function registerADOOpsTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult65(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult67(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "azure-board-setup",
     {
@@ -36175,7 +36652,7 @@ function registerADOOpsTools(server, client) {
 }
 
 // src/tools/sidetask.ts
-function toResult66(r) {
+function toResult68(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -36185,7 +36662,7 @@ var SIDETASK_TOOL_COUNT = 4;
 var CATEGORIES = ["governance", "merge", "config", "debug", "memory", "operational"];
 var CLOSE_STATUSES = ["done", "abandoned", "failed"];
 function registerSideTaskTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult66(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult68(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "sidetask-create",
     {
@@ -36245,7 +36722,7 @@ function registerSideTaskTools(server, client) {
 }
 
 // src/tools/agenta2a.ts
-function toResult67(r) {
+function toResult69(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -36253,7 +36730,7 @@ function toResult67(r) {
 }
 var AGENT_A2A_TOOL_COUNT = 4;
 function registerAgentA2ATools(server, client) {
-  const fwd = (tool) => async (input2) => toResult67(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult69(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "task.submit",
     {
@@ -36300,7 +36777,7 @@ function registerAgentA2ATools(server, client) {
 }
 
 // src/tools/workspace_bash_async.ts
-function toResult68(r) {
+function toResult70(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -36308,7 +36785,7 @@ function toResult68(r) {
 }
 var WORKSPACE_BASH_ASYNC_TOOL_COUNT = 5;
 function registerWorkspaceBashAsyncTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult68(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult70(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "system.bash-async",
     {
@@ -36370,7 +36847,7 @@ function registerWorkspaceBashAsyncTools(server, client) {
 }
 
 // src/tools/runbook.ts
-function toResult69(r) {
+function toResult71(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -36399,7 +36876,7 @@ var chainLinkSchema = external_exports.object({
   when: external_exports.enum(["on_success", "on_failure", "always"]).describe("Condition on the current runbook's outcome that triggers this link")
 });
 function registerRunbookTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult69(await client.callTool(tool, input2 ?? {}));
+  const fwd = (tool) => async (input2) => toResult71(await client.callTool(tool, input2 ?? {}));
   server.registerTool(
     "runbook.register",
     {
@@ -36524,7 +37001,7 @@ function registerRunbookTools(server, client) {
 }
 
 // src/tools/icg.ts
-function toResult70(r) {
+function toResult72(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -36534,7 +37011,7 @@ function toResult70(r) {
 }
 var ICG_TOOL_COUNT = 47;
 function registerICGTools(server, client) {
-  const fwd = (tool2) => async (input2) => toResult70(await client.callTool(tool2, input2 ?? {}));
+  const fwd = (tool2) => async (input2) => toResult72(await client.callTool(tool2, input2 ?? {}));
   const tool = (name, description, inputSchema) => {
     server.registerTool(name, { description, inputSchema }, fwd(name));
   };
@@ -36835,7 +37312,7 @@ function registerICGTools(server, client) {
 }
 
 // src/tools/workspace_git_context.ts
-function toResult71(r) {
+function toResult73(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -36852,7 +37329,7 @@ function registerWorkspaceGitContextTools(server, client) {
       }
     },
     async ({ session_id, workspace_id }) => {
-      return toResult71(
+      return toResult73(
         await client.callTool("workspace.set-git-context", { session_id, workspace_id: workspace_id ?? "" })
       );
     }
@@ -36866,7 +37343,7 @@ function registerWorkspaceGitContextTools(server, client) {
       }
     },
     async ({ session_id }) => {
-      return toResult71(
+      return toResult73(
         await client.callToolGet("workspace.get-git-context", { session_id })
       );
     }
@@ -36883,7 +37360,7 @@ function registerWorkspaceGitContextTools(server, client) {
       }
     },
     async ({ path, session_id, card_workspace_id, rag_hits }) => {
-      return toResult71(
+      return toResult73(
         await client.callTool("workspace.resolve-path", {
           path,
           session_id: session_id ?? "",
@@ -36898,7 +37375,7 @@ function registerWorkspaceGitContextTools(server, client) {
 // src/tools/workspace_tips.ts
 var WORKSPACE_TIPS_TOOL_COUNT = 7;
 var categoryEnum = external_exports.enum(["functional", "decisional", "operational"]).optional();
-function toResult72(r) {
+function toResult74(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -36907,7 +37384,7 @@ function toResult72(r) {
   };
 }
 function registerWorkspaceTipTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult72(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult74(await client.callTool(tool, input2));
   server.registerTool(
     "workspace.tip-add",
     {
@@ -36996,7 +37473,7 @@ function registerWorkspaceTipTools(server, client) {
 }
 
 // src/tools/workspace_kb.ts
-function toResult73(r) {
+function toResult75(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -37006,7 +37483,7 @@ function toResult73(r) {
 }
 var WORKSPACE_KB_TOOL_COUNT = 10;
 function registerWorkspaceKBTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult73(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult75(await client.callTool(tool, input2));
   server.registerTool(
     "workspace.kb-add",
     {
@@ -37134,7 +37611,7 @@ function registerWorkspaceKBTools(server, client) {
 }
 
 // src/tools/roadmap.ts
-function toResult74(r) {
+function toResult76(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -37144,7 +37621,7 @@ function toResult74(r) {
 }
 var ROADMAP_TOOL_COUNT = 13;
 function registerRoadmapTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult74(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult76(await client.callTool(tool, input2));
   server.registerTool(
     "roadmap.release-create",
     {
@@ -37275,7 +37752,7 @@ function registerRoadmapTools(server, client) {
 }
 
 // src/tools/workspace_core.ts
-function toResult75(r) {
+function toResult77(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -37283,15 +37760,15 @@ function toResult75(r) {
     content: [{ type: "text", text: JSON.stringify(r) }]
   };
 }
-var WORKSPACE_CORE_TOOL_COUNT = 15;
+var WORKSPACE_CORE_TOOL_COUNT = 17;
 function registerWorkspaceCoreTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult75(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult77(await client.callTool(tool, input2));
   const fwdGet = (tool) => async (input2) => {
     const params = {};
     for (const [k, v] of Object.entries(input2)) {
       if (v !== void 0) params[k] = v;
     }
-    return toResult75(await client.callToolGet(tool, params));
+    return toResult77(await client.callToolGet(tool, params));
   };
   server.registerTool(
     "workspace.list",
@@ -37346,10 +37823,16 @@ function registerWorkspaceCoreTools(server, client) {
   server.registerTool(
     "workspace.update",
     {
-      description: "Update metadata for an existing workspace.",
+      description: "Update metadata or relocate directory for an existing workspace.",
       inputSchema: {
         id: external_exports.string(),
+        name: external_exports.string().optional(),
+        directory: external_exports.string().optional(),
         description: external_exports.string().optional(),
+        primaryLanguage: external_exports.string().optional(),
+        techStack: external_exports.array(external_exports.string()).optional(),
+        deployTarget: external_exports.string().optional(),
+        repoType: external_exports.string().optional(),
         status: external_exports.string().optional(),
         addTech: external_exports.string().optional(),
         removeTech: external_exports.string().optional(),
@@ -37368,6 +37851,18 @@ function registerWorkspaceCoreTools(server, client) {
       }
     },
     fwd("workspace.update")
+  );
+  server.registerTool(
+    "workspace.relocate",
+    {
+      description: "Move a workspace root directory (and validate gitRoot) while preserving metadata, vaultRel, and language settings.",
+      inputSchema: {
+        id: external_exports.string(),
+        directory: external_exports.string(),
+        gitRoot: external_exports.string().optional()
+      }
+    },
+    fwd("workspace.relocate")
   );
   server.registerTool(
     "workspace.link",
@@ -37414,7 +37909,7 @@ function registerWorkspaceCoreTools(server, client) {
     },
     async (input2) => {
       const { workspace_id, ...rest } = input2;
-      return toResult75(await client.callTool("workspace.get-context", { id: workspace_id, ...rest }));
+      return toResult77(await client.callTool("workspace.get-context", { id: workspace_id, ...rest }));
     }
   );
   server.registerTool(
@@ -37425,7 +37920,7 @@ function registerWorkspaceCoreTools(server, client) {
     },
     async (input2) => {
       const { workspace_id, ...rest } = input2;
-      return toResult75(await client.callTool("workspace.set-context", { id: workspace_id, ...rest }));
+      return toResult77(await client.callTool("workspace.set-context", { id: workspace_id, ...rest }));
     }
   );
   server.registerTool(
@@ -37500,10 +37995,44 @@ function registerWorkspaceCoreTools(server, client) {
     },
     fwd("workspace.delete")
   );
+  server.registerTool(
+    "workspace.export",
+    {
+      description: "Export a workspace (PostgreSQL tables as NDJSON and vault files) into a verified Tipiti archive (.tipiti).",
+      inputSchema: {
+        workspace_id: external_exports.string(),
+        output_path: external_exports.string(),
+        profile: external_exports.enum(["fast", "balanced", "max-stream", "archival"]).optional(),
+        recipient: external_exports.string().optional(),
+        passphrase_file: external_exports.string().optional(),
+        include_secrets: external_exports.boolean().optional(),
+        include_embeddings: external_exports.boolean().optional()
+      }
+    },
+    fwd("workspace.export")
+  );
+  server.registerTool(
+    "workspace.import",
+    {
+      description: "Import a Tipiti workspace bundle directly over a read-only loopback NFSv3 mount with zero disk extraction.",
+      inputSchema: {
+        archive_path: external_exports.string(),
+        target_dir: external_exports.string(),
+        target_workspace_id: external_exports.string().optional(),
+        target_git_root: external_exports.string().optional(),
+        conflict_policy: external_exports.enum(["fail", "rename"]).optional(),
+        identity: external_exports.string().optional(),
+        passphrase_file: external_exports.string().optional(),
+        buffer_size: external_exports.string().optional(),
+        overwrite_vault: external_exports.boolean().optional()
+      }
+    },
+    fwd("workspace.import")
+  );
 }
 
 // src/tools/context_session.ts
-function toResult76(r) {
+function toResult78(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -37511,15 +38040,15 @@ function toResult76(r) {
     content: [{ type: "text", text: JSON.stringify(r) }]
   };
 }
-var CONTEXT_SESSION_TOOL_COUNT = 8;
+var CONTEXT_SESSION_TOOL_COUNT = 10;
 function registerContextSessionTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult76(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult78(await client.callTool(tool, input2));
   const fwdGet = (tool) => async (input2) => {
     const params = {};
     for (const [k, v] of Object.entries(input2)) {
       if (v !== void 0) params[k] = v;
     }
-    return toResult76(await client.callToolGet(tool, params));
+    return toResult78(await client.callToolGet(tool, params));
   };
   server.registerTool(
     "context.session-start",
@@ -37541,7 +38070,8 @@ function registerContextSessionTools(server, client) {
       description: "Finish and archive a context session.",
       inputSchema: {
         sessionId: external_exports.string(),
-        summary: external_exports.string().optional()
+        summary: external_exports.string().optional(),
+        workspace_id: external_exports.string().optional().describe("Target workspace ID")
       }
     },
     fwd("context.session-finish")
@@ -37552,7 +38082,7 @@ function registerContextSessionTools(server, client) {
       description: "List context sessions for a workspace.",
       inputSchema: { workspaceId: external_exports.string() }
     },
-    async (input2) => toResult76(await client.callToolGet("context.session-list", { workspaceId: input2.workspaceId }))
+    async (input2) => toResult78(await client.callToolGet("context.session-list", { workspaceId: input2.workspaceId }))
   );
   server.registerTool(
     "context.checkpoint",
@@ -37562,7 +38092,8 @@ function registerContextSessionTools(server, client) {
         sessionId: external_exports.string(),
         content: external_exports.string(),
         currentAction: external_exports.string().optional(),
-        planState: external_exports.string().optional()
+        planState: external_exports.string().optional(),
+        workspace_id: external_exports.string().optional().describe("Target workspace ID")
       }
     },
     fwd("context.checkpoint")
@@ -37572,7 +38103,8 @@ function registerContextSessionTools(server, client) {
     {
       description: "List checkpoints for a context session, ordered by sequence.",
       inputSchema: {
-        session_id: external_exports.string()
+        session_id: external_exports.string(),
+        workspace_id: external_exports.string().optional().describe("Target workspace ID")
       }
     },
     fwd("context.checkpoint-list")
@@ -37615,6 +38147,36 @@ function registerContextSessionTools(server, client) {
     },
     fwd("context.decision-trail-report")
   );
+  server.registerTool(
+    "context.failed-attempt-record",
+    {
+      description: "Record a failed attempt for a card or session and detect repeated failure loops.",
+      inputSchema: {
+        workspace_id: external_exports.string(),
+        approach: external_exports.string(),
+        error_summary: external_exports.string(),
+        session_id: external_exports.string().optional(),
+        card_id: external_exports.string().optional(),
+        task_id: external_exports.string().optional(),
+        premise_id: external_exports.string().optional()
+      }
+    },
+    fwd("context.failed-attempt-record")
+  );
+  server.registerTool(
+    "context.compact-resume",
+    {
+      description: "Build a compact post-compaction resume packet capped at 400 tokens with dead-end attempts.",
+      inputSchema: {
+        workspace_id: external_exports.string(),
+        session_id: external_exports.string().optional(),
+        card_id: external_exports.string().optional(),
+        task_id: external_exports.string().optional(),
+        max_tokens: external_exports.number().int().positive().max(400).optional()
+      }
+    },
+    fwd("context.compact-resume")
+  );
 }
 
 // src/tools/workspace_usermodel.ts
@@ -37625,7 +38187,7 @@ var observationTypeEnum = external_exports.enum([
   "confirmation",
   "expertise"
 ]);
-function toResult77(r) {
+function toResult79(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -37634,7 +38196,7 @@ function toResult77(r) {
   };
 }
 function registerWorkspaceUserModelTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult77(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult79(await client.callTool(tool, input2));
   server.registerTool(
     "workspace.user-model-observe",
     {
@@ -37699,7 +38261,7 @@ function registerWorkspaceUserModelTools(server, client) {
 }
 
 // src/tools/skilltelemetry.ts
-function toResult78(r) {
+function toResult80(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -37720,7 +38282,7 @@ function registerSkillTelemetryTools(server, client) {
         card_task_id: external_exports.string().optional().describe("Associated cardtask ID, if any.")
       })
     },
-    async (input2) => toResult78(await client.callTool("skilltelemetry.record-invocation", input2 ?? {}))
+    async (input2) => toResult80(await client.callTool("skilltelemetry.record-invocation", input2 ?? {}))
   );
   server.registerTool(
     "skilltelemetry.efficacy-report",
@@ -37735,14 +38297,14 @@ function registerSkillTelemetryTools(server, client) {
         )
       })
     },
-    async (input2) => toResult78(await client.callTool("skilltelemetry.efficacy-report", input2 ?? {}))
+    async (input2) => toResult80(await client.callTool("skilltelemetry.efficacy-report", input2 ?? {}))
   );
 }
 
 // src/tools/skillforge.ts
 var SKILLFORGE_TOOL_COUNT = 4;
 var candidateStatusEnum = external_exports.enum(["draft", "promoted", "rejected"]);
-function toResult79(r) {
+function toResult81(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -37751,7 +38313,7 @@ function toResult79(r) {
   };
 }
 function registerSkillforgeTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult79(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult81(await client.callTool(tool, input2));
   server.registerTool(
     "skillforge.candidate-list",
     {
@@ -37798,7 +38360,7 @@ function registerSkillforgeTools(server, client) {
 // src/tools/runbookforge.ts
 var RUNBOOKFORGE_TOOL_COUNT = 5;
 var candidateStatusEnum2 = external_exports.enum(["draft", "promoted", "rejected"]);
-function toResult80(r) {
+function toResult82(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -37807,7 +38369,7 @@ function toResult80(r) {
   };
 }
 function registerRunbookforgeTools(server, client) {
-  const fwd = (tool) => async (input2) => toResult80(await client.callTool(tool, input2));
+  const fwd = (tool) => async (input2) => toResult82(await client.callTool(tool, input2));
   server.registerTool(
     "runbookforge.candidate-list",
     {
@@ -37871,7 +38433,7 @@ function registerRunbookforgeTools(server, client) {
 var REF_READ_TOOL_COUNT = 1;
 var REF_READ_DEFAULT_LIMIT = 120;
 var REF_READ_MAX_LIMIT = 400;
-function toResult81(r) {
+function toResult83(r) {
   if (isMcpToolError(r)) return { isError: true, content: r.content };
   return { content: [{ type: "text", text: JSON.stringify(r) }] };
 }
@@ -37886,7 +38448,7 @@ function registerRefReadTools(server, client) {
         limit: external_exports.number().int().min(1).max(REF_READ_MAX_LIMIT).optional().describe("Lines to return (default 120, max 400)")
       }
     },
-    async (input2) => toResult81(
+    async (input2) => toResult83(
       await client.callTool("ref.read", {
         ref: input2.ref,
         offset: input2.offset ?? 0,
@@ -37899,7 +38461,7 @@ function registerRefReadTools(server, client) {
 // src/tools/doc_summarize.ts
 var DOC_SUMMARIZE_TOOL_COUNT = 1;
 var DOC_SUMMARIZE_TYPES = ["overview", "sections", "fit"];
-function toResult82(r) {
+function toResult84(r) {
   if (isMcpToolError(r)) return { isError: true, content: r.content };
   return { content: [{ type: "text", text: JSON.stringify(r) }] };
 }
@@ -37917,14 +38479,14 @@ function registerDocSummarizeTools(server, client) {
     async (input2) => {
       const body = { target: input2.target, type: input2.type };
       if (input2.need !== void 0 && input2.need.trim() !== "") body.need = input2.need;
-      return toResult82(await client.callTool("doc.summarize", body));
+      return toResult84(await client.callTool("doc.summarize", body));
     }
   );
 }
 
 // src/tools/secsurface.ts
 var SECSURFACE_TOOL_COUNT = 1;
-function toResult83(r) {
+function toResult85(r) {
   if (isMcpToolError(r)) return { isError: true, content: r.content };
   return { content: [{ type: "text", text: JSON.stringify(r) }] };
 }
@@ -37938,13 +38500,113 @@ function registerSecSurfaceTools(server, client) {
         sha: external_exports.string().min(1).describe("Commit SHA or revision in the workspace repository; it is resolved to the full commit id")
       }
     },
-    async (input2) => toResult83(await client.callTool("security.surface-check", input2))
+    async (input2) => toResult85(await client.callTool("security.surface-check", input2))
+  );
+}
+
+// src/tools/releasegov.ts
+var RELEASEGOV_TOOL_COUNT = 6;
+function toResult86(r) {
+  if (isMcpToolError(r)) return { isError: true, content: r.content };
+  return { content: [{ type: "text", text: JSON.stringify(r) }] };
+}
+function registerReleaseGovTools(server, client) {
+  const fwd = (tool) => async (input2) => toResult86(await client.callTool(tool, input2));
+  server.registerTool(
+    "release.preflight",
+    {
+      description: "Run deterministic leak, branch, security surface, and stack checks for a workspace commit range. Returns a PASS or BLOCKED receipt without secret values.",
+      inputSchema: {
+        workspace_id: external_exports.string().min(1).describe("Target workspace ID"),
+        branch: external_exports.string().optional().describe("Target branch name"),
+        base_ref: external_exports.string().optional().describe("Base commit or ref for range diff scan"),
+        head_ref: external_exports.string().optional().describe("Head commit or ref (default HEAD)"),
+        force_push: external_exports.boolean().optional().describe("True when checking a force push request"),
+        require_stack_verify: external_exports.boolean().optional().describe("Override policy requirement for stack verification")
+      }
+    },
+    fwd("release.preflight")
+  );
+  server.registerTool(
+    "release.policy-check",
+    {
+      description: "Read and check the workspace release policy file (.ukar/release-policy.yaml), or return the default policy if the file is absent.",
+      inputSchema: {
+        workspace_id: external_exports.string().min(1).describe("Target workspace ID")
+      }
+    },
+    fwd("release.policy-check")
+  );
+  server.registerTool(
+    "release.push",
+    {
+      description: "Run release preflight in ukar-core and push commits only when preflight returns PASS. Returns HTTP 422 with the receipt when blocked.",
+      inputSchema: {
+        workspace_id: external_exports.string().min(1).describe("Target workspace ID"),
+        remote: external_exports.string().optional().describe("Git remote name (default origin)"),
+        branch: external_exports.string().optional().describe("Target branch name"),
+        base_ref: external_exports.string().optional().describe("Base commit or ref for range diff scan"),
+        head_ref: external_exports.string().optional().describe("Head commit or ref (default HEAD)"),
+        tags: external_exports.boolean().optional().describe("Push annotated tags with --follow-tags"),
+        force_push: external_exports.boolean().optional().describe("Refused by default release policy"),
+        dry_run: external_exports.boolean().optional().describe("Simulate push without remote updates"),
+        require_stack_verify: external_exports.boolean().optional().describe("Override stack verification requirement")
+      }
+    },
+    fwd("release.push")
+  );
+  server.registerTool(
+    "github.pr-create",
+    {
+      description: "Run release preflight in ukar-core and open a GitHub pull request only when preflight returns PASS.",
+      inputSchema: {
+        workspace_id: external_exports.string().min(1).describe("Target workspace ID"),
+        title: external_exports.string().min(1).describe("Pull request title"),
+        body: external_exports.string().optional().describe("Pull request description"),
+        base_branch: external_exports.string().optional().describe("Target base branch (default main)"),
+        head_ref: external_exports.string().optional().describe("Head commit or ref (default HEAD)"),
+        draft: external_exports.boolean().optional().describe("Open as a draft pull request"),
+        dry_run: external_exports.boolean().optional().describe("Return planned command without calling GitHub"),
+        require_stack_verify: external_exports.boolean().optional().describe("Override stack verification requirement")
+      }
+    },
+    fwd("github.pr-create")
+  );
+  server.registerTool(
+    "github.pr-merge",
+    {
+      description: "Run release preflight in ukar-core and merge a GitHub pull request only when preflight returns PASS.",
+      inputSchema: {
+        workspace_id: external_exports.string().min(1).describe("Target workspace ID"),
+        number: external_exports.number().int().positive().describe("Pull request number"),
+        strategy: external_exports.enum(["merge", "squash", "rebase"]).optional().describe("Merge method (default merge)"),
+        base_branch: external_exports.string().optional().describe("Base ref for range scan"),
+        head_ref: external_exports.string().optional().describe("Head commit or ref (default HEAD)"),
+        delete_branch: external_exports.boolean().optional().describe("Delete head branch after merge"),
+        dry_run: external_exports.boolean().optional().describe("Return planned command without calling GitHub"),
+        require_stack_verify: external_exports.boolean().optional().describe("Override stack verification requirement")
+      }
+    },
+    fwd("github.pr-merge")
+  );
+  server.registerTool(
+    "github.repo-harden",
+    {
+      description: "Check or apply GitHub branch rulesets and local pre-push hook setup without changing repository visibility.",
+      inputSchema: {
+        workspace_id: external_exports.string().min(1).describe("Target workspace ID"),
+        mode: external_exports.enum(["audit", "apply"]).optional().describe("Mode: audit (default) or apply"),
+        required_checks: external_exports.array(external_exports.string()).optional().describe("Required status check names"),
+        install_hook: external_exports.boolean().optional().describe("Install or activate local pre-push hook in apply mode")
+      }
+    },
+    fwd("github.repo-harden")
   );
 }
 
 // src/tools/memory.ts
 var MEMORY_TOOL_COUNT = 2;
-function toResult84(r) {
+function toResult87(r) {
   if (isMcpToolError(r)) return { isError: true, content: r.content };
   return { content: [{ type: "text", text: JSON.stringify(r) }] };
 }
@@ -37962,7 +38624,7 @@ function registerMemoryTools(server, client) {
         verify: external_exports.boolean().optional().describe("Measure how often an index line finds its memory again. It needs the local embedding model. The default is false.")
       }
     },
-    async (input2) => toResult84(await client.callTool("memory.audit", bodyOf(input2, AUDIT_INPUTS)))
+    async (input2) => toResult87(await client.callTool("memory.audit", bodyOf(input2, AUDIT_INPUTS)))
   );
   server.registerTool(
     "memory.index-rebuild",
@@ -37974,13 +38636,46 @@ function registerMemoryTools(server, client) {
         max_drop: external_exports.number().min(0).max(1).optional().describe("The largest fall of that share, compared with the index now. The default is no limit.")
       }
     },
-    async (input2) => toResult84(await client.callTool("memory.index-rebuild", bodyOf(input2, REBUILD_INPUTS)))
+    async (input2) => toResult87(await client.callTool("memory.index-rebuild", bodyOf(input2, REBUILD_INPUTS)))
+  );
+}
+
+// src/tools/episodic_memory.ts
+var EPISODIC_MEMORY_TOOL_COUNT = 2;
+function toResult88(r) {
+  if (isMcpToolError(r)) return { isError: true, content: r.content };
+  return { content: [{ type: "text", text: JSON.stringify(r) }] };
+}
+function registerEpisodicMemoryTools(server, client) {
+  server.registerTool(
+    "episodic.precheck",
+    {
+      description: "Check risk priors and active antigens before you edit a subsystem. The tool changes no file. It returns ALLOW, CAUTION, or BLOCK with a risk score and matching antigens. If the optional MANS sidecar is off, the tool returns ALLOW with enabled false.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier."),
+        topic: external_exports.string().optional().describe("Canonical low-entropy topic slug."),
+        action: external_exports.string().optional().describe("Planned change or command summary.")
+      }
+    },
+    async (input2) => toResult88(await client.callTool("episodic.precheck", input2))
+  );
+  server.registerTool(
+    "episodic.quarantine-review",
+    {
+      description: "List, promote, or reject quarantined episodic claims. Promote moves a claim to observed facts only. Reject removes the claim. If the optional MANS sidecar is off, the tool returns an empty list with enabled false.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier."),
+        op: external_exports.enum(["list", "promote", "reject"]).describe("Action to run on quarantined claims."),
+        claim_id: external_exports.number().int().positive().optional().describe("Claim ID required for promote or reject.")
+      }
+    },
+    async (input2) => toResult88(await client.callTool("episodic.quarantine-review", input2))
   );
 }
 
 // src/tools/ontology.ts
-var ONTOLOGY_TOOL_COUNT = 8;
-function toResult85(r) {
+var ONTOLOGY_TOOL_COUNT = 12;
+function toResult89(r) {
   if (isMcpToolError(r)) return { isError: true, content: r.content };
   return { content: [{ type: "text", text: JSON.stringify(r) }] };
 }
@@ -38042,7 +38737,7 @@ function registerOntologyTools(server, client) {
         metadata: external_exports.record(external_exports.string(), external_exports.string()).optional().describe("Extra key-value annotations")
       }
     },
-    async (input2) => toResult85(await client.callTool("ontology.node-upsert", input2))
+    async (input2) => toResult89(await client.callTool("ontology.node-upsert", input2))
   );
   server.registerTool(
     "ontology.edge-link",
@@ -38064,7 +38759,7 @@ function registerOntologyTools(server, client) {
         metadata: external_exports.record(external_exports.string(), external_exports.string()).optional().describe("Extra key-value annotations")
       }
     },
-    async (input2) => toResult85(await client.callTool("ontology.edge-link", input2))
+    async (input2) => toResult89(await client.callTool("ontology.edge-link", input2))
   );
   server.registerTool(
     "ontology.lineage",
@@ -38078,7 +38773,7 @@ function registerOntologyTools(server, client) {
         max_depth: external_exports.number().int().min(1).max(8).optional().describe("Maximum hop depth between one and eight")
       }
     },
-    async (input2) => toResult85(await client.callTool("ontology.lineage", input2))
+    async (input2) => toResult89(await client.callTool("ontology.lineage", input2))
   );
   server.registerTool(
     "ontology.query",
@@ -38093,7 +38788,7 @@ function registerOntologyTools(server, client) {
         limit: external_exports.number().int().positive().optional().describe("Maximum number of nodes to return")
       }
     },
-    async (input2) => toResult85(await client.callTool("ontology.query", input2))
+    async (input2) => toResult89(await client.callTool("ontology.query", input2))
   );
   server.registerTool(
     "ontology.summary",
@@ -38103,7 +38798,7 @@ function registerOntologyTools(server, client) {
         workspace_id: external_exports.string().optional().describe("Target workspace identifier")
       }
     },
-    async (input2) => toResult85(await client.callTool("ontology.summary", input2))
+    async (input2) => toResult89(await client.callTool("ontology.summary", input2))
   );
   server.registerTool(
     "ontology.drift-list",
@@ -38113,7 +38808,7 @@ function registerOntologyTools(server, client) {
         workspace_id: external_exports.string().optional().describe("Target workspace identifier")
       }
     },
-    async (input2) => toResult85(await client.callTool("ontology.drift-list", input2))
+    async (input2) => toResult89(await client.callTool("ontology.drift-list", input2))
   );
   server.registerTool(
     "ontology.bootstrap",
@@ -38123,7 +38818,7 @@ function registerOntologyTools(server, client) {
         workspace_id: external_exports.string().optional().describe("Target workspace identifier")
       }
     },
-    async (input2) => toResult85(await client.callTool("ontology.bootstrap", input2))
+    async (input2) => toResult89(await client.callTool("ontology.bootstrap", input2))
   );
   server.registerTool(
     "ontology.quarantine-promote",
@@ -38138,12 +38833,61 @@ function registerOntologyTools(server, client) {
         reason: external_exports.string().optional().describe("Rejection reason")
       }
     },
-    async (input2) => toResult85(await client.callTool("ontology.quarantine-promote", input2))
+    async (input2) => toResult89(await client.callTool("ontology.quarantine-promote", input2))
+  );
+  server.registerTool(
+    "ontology.mine",
+    {
+      description: "Mine unmapped DomainMap modules with local inference and store proposals in quarantine.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        module: external_exports.string().optional().describe("Optional module filter substring"),
+        max_modules: external_exports.number().int().min(1).max(8).optional().describe("Maximum modules to scan")
+      }
+    },
+    async (input2) => toResult89(await client.callTool("ontology.mine", input2))
+  );
+  server.registerTool(
+    "ontology.brief",
+    {
+      description: "Return a compact ontology knowledge brief of rules, invariants, decisions, drift, and tests.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        target: external_exports.string().optional().describe("Symbol FQN, file path, module, card ID, or epic ID"),
+        target_kind: external_exports.enum(ENDPOINT_KINDS).optional().describe("Optional layer kind for target"),
+        max_tokens: external_exports.number().int().min(50).max(500).optional().describe("Maximum summary token budget")
+      }
+    },
+    async (input2) => toResult89(await client.callTool("ontology.brief", input2))
+  );
+  server.registerTool(
+    "ontology.edges-verify",
+    {
+      description: "Verify ontology edges deterministically against DomainMap content hashes, roles, and workspace file SHA-256.",
+      inputSchema: {
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
+        dry_run: external_exports.boolean().optional().describe("Report outcomes without mutating edges"),
+        include_implemented: external_exports.boolean().optional().describe("Also verify implemented edges in addition to proposed and verified"),
+        node_id: external_exports.string().optional().describe("Optional source ontology node ID to scope verification")
+      }
+    },
+    async (input2) => toResult89(await client.callTool("ontology.edges-verify", input2))
+  );
+  server.registerTool(
+    "ontology.edge-unlink",
+    {
+      description: "Delete an ontology edge by workspace_id and edge id. Returns 404 if the edge does not exist.",
+      inputSchema: {
+        id: external_exports.string().min(1).describe("Identifier of the ontology edge to delete"),
+        workspace_id: external_exports.string().optional().describe("Target workspace identifier")
+      }
+    },
+    async (input2) => toResult89(await client.callTool("ontology.edge-unlink", input2))
   );
 }
 
 // src/tools/knowledge.ts
-function toResult86(r) {
+function toResult90(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -38170,12 +38914,12 @@ function registerKnowledgeTools(server, client) {
         use_llm_rerank: external_exports.boolean().optional().describe("Enable optional local LLM rerank")
       }
     },
-    async (input2) => toResult86(await client.callTool("knowledge.search", input2 ?? {}))
+    async (input2) => toResult90(await client.callTool("knowledge.search", input2 ?? {}))
   );
 }
 
 // src/tools/context_pack.ts
-function toResult87(r) {
+function toResult91(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -38188,23 +38932,26 @@ function registerContextPackTools(server, client) {
   server.registerTool(
     "context.pack",
     {
-      description: "Assemble context for a card, symbol, problem, or query in one call. Returns objectives, problems, rules, decisions, code, blast radius, and KB lessons within max_tokens.",
+      description: "Assemble context for a card, symbol, problem, topic, or query in one call. Returns rules, decisions, code, blast radius, KB lessons, episodic memory, peer hits, and optional precheck within max_tokens.",
       inputSchema: {
         workspace_id: external_exports.string().optional().describe("Target workspace identifier"),
         card_id: external_exports.string().optional().describe("Target Kanban card ID"),
         symbol: external_exports.string().optional().describe("Target code entity FQN"),
         problem_id: external_exports.string().optional().describe("Target ontology problem ID"),
+        topic: external_exports.string().optional().describe("Canonical low-entropy topic slug for episodic recall"),
         query: external_exports.string().optional().describe("Optional search query text"),
+        consult: external_exports.array(external_exports.string()).max(4).optional().describe("Explicit read-only peer workspace slugs (max 4)"),
+        include_precheck: external_exports.boolean().optional().describe("Include optional episodic risk precheck verdict"),
         max_tokens: external_exports.number().int().positive().optional().describe("Maximum response token budget"),
         include_blast_radius: external_exports.boolean().optional().describe("Include dependent code entities")
       }
     },
-    async (input2) => toResult87(await client.callTool("context.pack", input2 ?? {}))
+    async (input2) => toResult91(await client.callTool("context.pack", input2 ?? {}))
   );
 }
 
 // src/tools/core_consolidated.ts
-function toResult88(r) {
+function toResult92(r) {
   if (isMcpToolError(r)) {
     return { isError: true, content: r.content };
   }
@@ -38234,17 +38981,24 @@ var KANBAN_ACTION_MAP = {
   "sprint-activate": "kanban.sprint-activate",
   "epic-list": "kanban.epic-list",
   "epic-start": "kanban.epic-start",
-  "epic-complete": "kanban.epic-complete"
+  "epic-complete": "kanban.epic-complete",
+  "ddr-record": "ddr.record",
+  "ddr-review": "ddr.review",
+  "ddr-get": "ddr.get",
+  "ddr-list": "ddr.list"
 };
 var ONTOLOGY_ACTION_MAP = {
   "node-upsert": "ontology.node-upsert",
   "edge-link": "ontology.edge-link",
+  "edge-unlink": "ontology.edge-unlink",
   lineage: "ontology.lineage",
   query: "ontology.query",
   summary: "ontology.summary",
   "drift-list": "ontology.drift-list",
   bootstrap: "ontology.bootstrap",
-  "quarantine-promote": "ontology.quarantine-promote"
+  "quarantine-promote": "ontology.quarantine-promote",
+  mine: "ontology.mine",
+  brief: "ontology.brief"
 };
 var CARDTASK_ACTION_MAP = {
   list: "cardtask.list",
@@ -38259,7 +39013,7 @@ var KANBAN_ACTIONS = Object.keys(KANBAN_ACTION_MAP);
 var ONTOLOGY_ACTIONS = Object.keys(ONTOLOGY_ACTION_MAP);
 var CARDTASK_ACTIONS = Object.keys(CARDTASK_ACTION_MAP);
 var CORE_CONSOLIDATED_TOOL_COUNT = 3;
-var CORE_DIRECT_TOOL_COUNT = 18;
+var CORE_DIRECT_TOOL_COUNT = 20;
 var CORE_LEAN_TOOL_COUNT = CORE_CONSOLIDATED_TOOL_COUNT + CORE_DIRECT_TOOL_COUNT;
 async function dispatchAction(client, family, actionMap, input2) {
   const target = actionMap[input2.action];
@@ -38270,7 +39024,7 @@ async function dispatchAction(client, family, actionMap, input2) {
   if (input2.workspace_id && body.workspace_id === void 0) {
     body.workspace_id = input2.workspace_id;
   }
-  return toResult88(await client.callTool(target, body));
+  return toResult92(await client.callTool(target, body));
 }
 function registerConsolidatedTools(server, client) {
   server.registerTool(
@@ -38328,7 +39082,9 @@ var CORE_FORWARDERS = [
   { name: "qa.ask", coreTool: "qa.ask", description: "Ask a blocking session question." },
   { name: "qa.decide", coreTool: "qa.decide", description: "Record a decision for a session question." },
   { name: "system.bash", coreTool: "workspace-bash", description: "Run a shell command through ukar-core." },
-  { name: "healthcheck", coreTool: "healthcheck", method: "GET", description: "Check live health of ukar-core components." }
+  { name: "healthcheck", coreTool: "healthcheck", method: "GET", description: "Check live health of ukar-core components." },
+  { name: "context.failed-attempt-record", coreTool: "context.failed-attempt-record", description: "Record a failed attempt for a card or session and detect repeated failure loops." },
+  { name: "context.compact-resume", coreTool: "context.compact-resume", description: "Build a compact post-compaction resume packet capped at 400 tokens with dead-end attempts." }
 ];
 function registerCoreDirectTools(server, client) {
   for (const spec of CORE_FORWARDERS) {
@@ -38343,13 +39099,13 @@ function registerCoreDirectTools(server, client) {
       },
       async (input2) => {
         if (spec.method === "GET") {
-          return toResult88(await client.callToolGet(spec.coreTool, {}));
+          return toResult92(await client.callToolGet(spec.coreTool, {}));
         }
         const body = { ...input2.args ?? {} };
         if (input2.workspace_id && body.workspace_id === void 0) {
           body.workspace_id = input2.workspace_id;
         }
-        return toResult88(await client.callTool(spec.coreTool, body));
+        return toResult92(await client.callTool(spec.coreTool, body));
       }
     );
   }
@@ -38460,13 +39216,19 @@ var PROFILE_TOOL_COUNTS = {
   // Bumped 427->428 (CD-ONTO-19): +1 for context.pack.
   // Bumped 428->430 (CD-SWARM-14): +2 for formal-spec.verify-scaffold/-drift.
   // Bumped 429->454 (CD-MCP-01): +25 from six missing code/infra groups.
-  all: 454,
-  kanban: KANBAN_TOOL_COUNT + KANBAN_CARD_TOOL_COUNT + CARDTASK_TOOL_COUNT + KANBAN_INTEL_TOOL_COUNT + SIDETASK_TOOL_COUNT + KANBAN_AGENT_CONTEXT_TOOL_COUNT + KANBAN_STACK_TOOL_COUNT,
+  // Bumped 454->456 (CD-ONTO-KNOW-03): +2 for ontology.mine and ontology.brief.
+  // Bumped 456->457 (CD-ONTO-EV-04): +1 for ontology.edges-verify.
+  // Bumped 457->461 (CD-AI-PROVIDER-MULTIPROTO-01): +4 for ai-config.get/-set-role/-set-provider/-validate.
+  // Bumped 461->462 (CD-ONTO-EDGE-UNLINK-01): +1 for ontology.edge-unlink.
+  // kanban-only tools (sidetask-*, ddr.*) live in PROFILE_TOOL_COUNTS.kanban, not 'all' (code+infra+data).
+  // Bumped 462->464 (CD-FORMAL-PROPTEST-01): +2 for formal-spec.proptest-scaffold/-conformance-verify.
+  all: 464,
+  kanban: KANBAN_TOOL_COUNT + KANBAN_CARD_TOOL_COUNT + CARDTASK_TOOL_COUNT + KANBAN_INTEL_TOOL_COUNT + SIDETASK_TOOL_COUNT + DDR_TOOL_COUNT + ORG_LANDER_TOOL_COUNT + KANBAN_AGENT_CONTEXT_TOOL_COUNT + KANBAN_STACK_TOOL_COUNT,
   // workspace = lifecycle/memory/session/metrics groups migrated out of kanban (EP-070 W1)
-  workspace: TOKEN_METRICS_TOOL_COUNT + SESSION_QA_TOOL_COUNT + CONTEXT_TODO_TOOL_COUNT + WORKSPACE_TIPS_TOOL_COUNT + WORKSPACE_KB_TOOL_COUNT + ROADMAP_TOOL_COUNT + WORKSPACE_CORE_TOOL_COUNT + CONTEXT_SESSION_TOOL_COUNT + REFLEXION_TOOL_COUNT + WORKSPACE_USERMODEL_TOOL_COUNT + SKILLTELEMETRY_TOOL_COUNT + SKILLFORGE_TOOL_COUNT + RUNBOOKFORGE_TOOL_COUNT + MEMORY_TOOL_COUNT,
+  workspace: TOKEN_METRICS_TOOL_COUNT + SESSION_QA_TOOL_COUNT + CONTEXT_TODO_TOOL_COUNT + WORKSPACE_TIPS_TOOL_COUNT + WORKSPACE_KB_TOOL_COUNT + ROADMAP_TOOL_COUNT + WORKSPACE_CORE_TOOL_COUNT + CONTEXT_SESSION_TOOL_COUNT + REFLEXION_TOOL_COUNT + WORKSPACE_USERMODEL_TOOL_COUNT + SKILLTELEMETRY_TOOL_COUNT + SKILLFORGE_TOOL_COUNT + RUNBOOKFORGE_TOOL_COUNT + MEMORY_TOOL_COUNT + EPISODIC_MEMORY_TOOL_COUNT,
   // system = execution/ops migrated out of kanban (EP-070 W3)
   system: PTY_TOOL_COUNT + WORKSPACE_BASH_ASYNC_TOOL_COUNT + SYSTEM_TOOL_COUNT + RUNBOOK_TOOL_COUNT,
-  security: SECURITY_TOOL_COUNT,
+  security: SECURITY_TOOL_COUNT + SECSURFACE_TOOL_COUNT + RELEASEGOV_TOOL_COUNT,
   core: CORE_LEAN_TOOL_COUNT + CONTEXT_PACK_TOOL_COUNT + KNOWLEDGE_TOOL_COUNT + REF_READ_TOOL_COUNT + DOC_SUMMARIZE_TOOL_COUNT
 };
 function registerProfile(server, client, profile) {
@@ -38603,6 +39365,8 @@ function registerProfile(server, client, profile) {
       registerCardtaskTools(server, client);
       registerKanbanIntelTools(server, client);
       registerSideTaskTools(server, client);
+      registerDDRTools(server, client);
+      registerOrgLanderTools(server, client);
       registerKanbanAgentContextTools(server, client);
       registerKanbanStackTools(server, client);
       break;
@@ -38627,9 +39391,12 @@ function registerProfile(server, client, profile) {
       registerSkillforgeTools(server, client);
       registerRunbookforgeTools(server, client);
       registerMemoryTools(server, client);
+      registerEpisodicMemoryTools(server, client);
       break;
     case "security":
       registerSecurityTools(server, client);
+      registerSecSurfaceTools(server, client);
+      registerReleaseGovTools(server, client);
       break;
     case "core":
       registerCoreLeanTools(server, client);
@@ -47006,6 +47773,12 @@ var AGENTS_DOC = [
   "Then run sidetask-create, do the work, and run sidetask-close with the actual outcome.",
   "Never load the full history at session start. Query by intent, when you need it.",
   "",
+  "## Collective episodic memory (optional MANS sidecar)",
+  "When MANS is enabled, follow the loop `context_pack` (with `include_precheck: true`) -> `episodic_precheck` -> act -> `context_failed-attempt-record` -> `episodic_quarantine-review`.",
+  "Start failed-attempt notes with exact symbols, flags, or error strings because MANS recall matches lexical tokens.",
+  "Stage unverified worker claims as quarantined; only measured, validated evidence promotes to observed facts.",
+  "Never put dynamic memory text into static system prompts. Keep it in tool outputs and initial task messages to protect KV caches.",
+  "",
   "## Stale manifests",
   "Retire a stale service with deploy_manifest-retire. Give a reason, and run dry_run first.",
   "Never remove only the graph entity of a stale service. The derivation makes it again while the manifest exists.",
@@ -47177,7 +47950,9 @@ var WORKER_CONTRACT_DOC = [
   "- Label every finding measured, inferred, or guess; only measured proves work done.",
   "- After two consecutive validation failures, stop and verify a new root premise before retrying.",
   "- Execute reversible work inside scope without asking the operator; stop only for irreversible actions (push, deploy, delete data, external messages).",
-  "- Verify behavior on the real binary, endpoint, or CLI; mocks alone never prove completion."
+  "- Verify behavior on the real binary, endpoint, or CLI; mocks alone never prove completion.",
+  "- Call context_pack before editing and honor active episodic antigens or BLOCK precheck verdicts; record failed attempts with exact technical tokens first.",
+  "- Stage unverified claims as quarantined; only measured, validated evidence promotes to observed facts."
 ].join("\n");
 
 // src/resources/ukar-mode-doc.ts
@@ -47199,8 +47974,10 @@ var UKAR_MODE_DOC = [
   "| `formal-spec` | `ukar://playbooks/formal-spec` | `encode-lessons-in-structure`, `prove-it-works` |",
   "| `shipping` | `ukar://playbooks/shipping` | `never-block-on-the-human`, `sequence-verifiable-units` |",
   "",
-  "4. Before commit or review, apply the pre-PR `unslop` and `no-comments` gate in `ukar://output-policy`.",
-  "5. Record an independent `Author != Judge` verdict (`kanban.patch-verdict-record`) and run `kanban.stack-verify` before landing."
+  "4. Call `context_pack` with `include_precheck: true` (or `episodic_precheck`) before risky edits; honor active antigens and `BLOCK` verdicts.",
+  "5. Before commit or review, apply the pre-PR `unslop` and `no-comments` gate in `ukar://output-policy`, and triage staged claims with `episodic_quarantine-review`.",
+  "6. Record an independent `Author != Judge` verdict (`kanban.patch-verdict-record`) and run `kanban.stack-verify` before landing.",
+  "7. After compaction, run `context.compact-resume`. Log failed approaches via `context.failed-attempt-record` with exact technical tokens first."
 ].join("\n");
 
 // src/resources/agent-context.ts
@@ -47249,11 +48026,12 @@ function registerAgentContextResources(server, client) {
 // src/resources/frontdoor-kernel.ts
 var FRONTDOOR_INSTRUCTIONS = [
   "UKAR SDLC Front Door (STE100):",
-  "1. Card gate: call kanban_next-step first; edit no file unless a card and cardtask are doing.",
-  "2. Search before read: use domainmap_rag-search, then file_read-section; prefer typed UKAR tools.",
-  "3. On-demand depth: read ukar://agents, ukar://playbooks/{type}, ukar://principles/{id}, ukar://output-policy.",
-  "4. Evidence: label claims measured, inferred, or guess; only measured proves work done.",
-  "5. Failures: after two consecutive failures, stop and test a new root premise before retrying."
+  "1. Gate: call kanban_next-step first; edit only with a card+cardtask doing.",
+  "2. Context: load workspace_kb/tip-session-load; search domainmap_rag-search, workspace_kb/tip-search, then file_read-section.",
+  "3. Think->plan->validate first: use Spock formal-spec_* for algorithms, FSMs, or concurrency before coding.",
+  "4. Depth: read ukar://agents, ukar://playbooks/{type}, ukar://principles/{id}, ukar://output-policy.",
+  "5. Evidence: tag claims measured, inferred, or guess; only measured proves done.",
+  "6. Failures: after two consecutive failures, test a new premise."
 ].join("\n");
 
 // src/resources/playbooks-doc.ts
@@ -47372,7 +48150,7 @@ var PROMPT_SPECS = [
     requireCard: true,
     steps: [
       "Call kanban_next-step for the card before any edit.",
-      "Read agent-context and the matched playbook resource.",
+      "Call context_pack with include_precheck true and read agent-context and the matched playbook resource.",
       "Verify the card and active cardtask are both in doing."
     ]
   },
@@ -47395,9 +48173,9 @@ var PROMPT_SPECS = [
     playbookType: "bug-fix",
     requireCard: true,
     steps: [
-      "Reproduce the bug with a failing test or trace before patching.",
-      "Apply the smallest root-cause fix inside the assigned worktree.",
-      "Confirm the repro passes on the real surface and record measured evidence."
+      "Check episodic_precheck and reproduce the bug with a failing test or trace before patching.",
+      "Record failed hypotheses via context_failed-attempt-record with exact technical tokens first.",
+      "Apply the smallest root-cause fix, confirm on the real surface, and record measured evidence."
     ]
   },
   {
@@ -47432,7 +48210,7 @@ var PROMPT_SPECS = [
     requireCard: true,
     steps: [
       "Confirm every required playbook step is done or skipped with an explicit reason.",
-      "Confirm real-surface proof uses measured evidence and cites a concrete principle decision.",
+      "Triage quarantined worker claims with episodic_quarantine-review and confirm measured real-surface proof.",
       "Run cross-vendor antagonist challenge and verify artifact hash matches before moving to tested."
     ]
   },
@@ -47445,6 +48223,7 @@ var PROMPT_SPECS = [
     steps: [
       "Record durable findings with workspace_kb-add and workspace_kb-publish.",
       "Call handoff_generate with exact test outcomes and remaining items.",
+      "Finish the session via context_session-finish so episodic memory consolidates.",
       "Label every claim as measured, inferred, or guess."
     ]
   }
@@ -47516,7 +48295,7 @@ function registerSdlcPrompts(server, client) {
 }
 
 // src/server.ts
-var SERVER_VERSION = "1.5.0";
+var SERVER_VERSION = "1.21.0";
 function fileUriToPath(uri) {
   if (!uri.startsWith("file://")) return null;
   try {

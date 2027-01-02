@@ -407,6 +407,7 @@ export function registerKanbanTools(server: McpServer, client: CoreClient): void
         pool: z.enum(["cloud", "local"]).optional(),
         sandbox: z.string().min(1).optional(),
         maxTurns: z.number().int().positive().optional(),
+        orgRole: z.enum(["backlog", "research", "formalizer", "executor", "perf_demon", "lander"]).optional(),
       },
     },
     fwd("swarm.start"),
